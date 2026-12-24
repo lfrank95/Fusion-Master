@@ -26,5 +26,8 @@ UI text is written in English in the code and wrapped in `_t()`; the German vers
 ## Development Status & Help Wanted
 This project is currently in active development. Since I only have my own **FA253** modules available for testing, I would greatly appreciate feedback from tests with other FusionAmp models—and ideally **USB packet captures via Wireshark** to help improve compatibility across the entire lineup.
 
+## License
+Fusion Master is free software under the [GNU General Public License v3.0](LICENSE): you may use, change and share it, and modified versions you distribute must stay under the GPL with their source code available.
+
 ## Disclaimer
 This project is an independent open-source effort and is **not affiliated with or endorsed by Hypex Electronics**. Use at your own risk—always verify and test new filter configurations at low volume to avoid damaging your drivers.
