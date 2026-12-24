@@ -13,8 +13,21 @@
 * **Browser:** A Chromium-based browser (Chrome, Edge, Brave, Opera) with **WebHID** support. Firefox and Safari are currently not supported.
 * **Linux users:** You may need to add a `udev` rule to grant your browser read/write access to the FusionAmp USB HID device.
 
+## Getting Started
+Open `index.html` in Chrome or Edge – that's the whole app in one file. Close Hypex Filter Designer before connecting, since both can't talk to the amp at the same time. The UI is in English by default; switch to German with the EN/DE selector at the top right.
+
+## Project Layout
+* `index.html` – the built app (generated, don't edit by hand)
+* `src/` – sources: `shell.html` (page and CSS), `app.js` (editor), `amp.js` (USB protocol, upload), `ws.js` (speakers, linking), `lim.js` (limiter), `sync.js` (sync), `fird.js` (FIR decomposition, phase EQ), `drv.js` (drivers & directivity), `dsp.js` (HFD-compatible biquads), `i18n.js` (German translations)
+* `build.py` – run `python3 build.py` to rebuild `index.html` from `src/`
+
+UI text is written in English in the code and wrapped in `_t()`; the German versions live in `src/i18n.js`.
+
 ## Development Status & Help Wanted
 This project is currently in active development. Since I only have my own **FA253** modules available for testing, I would greatly appreciate feedback from tests with other FusionAmp models—and ideally **USB packet captures via Wireshark** to help improve compatibility across the entire lineup.
+
+## License
+Fusion Master is free software under the [GNU General Public License v3.0](LICENSE): you may use, change and share it, and modified versions you distribute must stay under the GPL with their source code available.
 
 ## Disclaimer
 This project is an independent open-source effort and is **not affiliated with or endorsed by Hypex Electronics**. Use at your own risk—always verify and test new filter configurations at low volume to avoid damaging your drivers.
