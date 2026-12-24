@@ -1,4 +1,4 @@
-![FusionMaster Icon](Icon.png)
+<img src="Icon.png" alt="FusionMaster Icon" width="120">
 # FusionMaster
 
 **FusionMaster** is a web-based control center for Hypex FusionAmps, running directly in your browser on **Windows, macOS, and Linux**—no installation required.
