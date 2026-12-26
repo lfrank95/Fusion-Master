@@ -1286,7 +1286,7 @@ function bindEvents() {
   $('#copyTo').onchange = e => { const t = e.target.value; if (t === '') return; copyPreset(S.pi, +t); e.target.value = ''; };
   $('#legend').onchange = e => { if (e.target.id === 'vSum') S.view.sum = e.target.checked; else S.view.hide[+e.target.dataset.hide] = !e.target.checked; draw(); };
   $('#vPhase').onchange = e => { S.view.phase = e.target.checked; $('#vPhRefL').hidden = !S.view.phase; draw(); };
-  $('#vRp').onchange = e => { const v = e.target.value; S.view.rp = v === 'lp' ? 'lp' : v ? +v : null; renderAll(); };
+  $('#vRp').onchange = e => { const v = e.target.value; S.view.rp = v === 'lp' || v.startsWith('w:') ? v : v ? +v : null; renderAll(); };
   $('#vPhWay').onchange = e => { S.view.phWay = e.target.value || null; draw(); };
   $('#vPhRef').onchange = e => { const v = parseFloat(String(e.target.value).replace(',', '.')); S.view.phOff = Number.isFinite(v) ? Math.max(-5, Math.min(5, v)) : 0; e.target.value = show(S.view.phOff, 2); draw(); };
   $('#vPre').onchange = e => { S.view.pre = e.target.checked; draw(); };
