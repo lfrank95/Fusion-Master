@@ -650,16 +650,17 @@ function draw() {
   if (S.view.phase) {
     const y0 = padT + mH + gap;
     { const sel = $('#vPhWay'), names = p.channels.map(c => c.name), k = names.join('|') + LANG; if (sel && sel.dataset.k !== k) { sel.dataset.k = k;
-        sel.innerHTML = `<option value="">${_t('earliest way')}</option>` + names.map(n => `<option>${esc(n)}</option>`).join(''); }
-      if (sel) { if (S.view.phWay && !names.includes(S.view.phWay)) S.view.phWay = null; sel.value = S.view.phWay || ''; } }
+        sel.innerHTML = `<option value="">${_t('earliest way')}</option>` + names.map(n => `<option>${esc(n)}</option>`).join('') + `<option value="*">${_t('each way on its own')}</option>`; }
+      if (sel) { if (S.view.phWay && S.view.phWay !== '*' && !names.includes(S.view.phWay)) S.view.phWay = null; sel.value = S.view.phWay || ''; } }
     const PR = useMeas ? phaseRef(p, ref) : { t: (S.view.phOff || 0) / 1000, name: null }; G.phRef = PR;
     const dbs = r => r.map(h => db(h)), live = p.channels.map((ch, k) => !ch.mute);
     const top = FREQS.map((_, i) => Math.max(...resp.map((r, k) => live[k] ? db(r[i]) : -300)));
-    const unwrapC = pts => { const o = new Array(pts.length).fill(NaN); let last = null, acc = 0;
+    const perWay = S.view.phWay === '*', ARR = useMeas ? wayArrivals(p, ref) : p.channels.map(() => null); G.phArr = ARR;
+    const unwrapC = (pts, tt = PR.t) => { const o = new Array(pts.length).fill(NaN); let last = null, acc = 0;
       pts.forEach((h, i) => { if ((PR.fmax && FREQS[i] > PR.fmax) || Math.hypot(h[0], h[1]) < 1e-6) return;
-        const v = Math.atan2(h[1], h[0]) * 180 / Math.PI + 360 * FREQS[i] * PR.t; if (last === null) acc = v; else { let d = v - last; d -= 360 * Math.round(d / 360); acc += d; } last = v; o[i] = acc; }); return o; };
+        const v = Math.atan2(h[1], h[0]) * 180 / Math.PI + 360 * FREQS[i] * tt; if (last === null) acc = v; else { let d = v - last; d -= 360 * Math.round(d / 360); acc += d; } last = v; o[i] = acc; }); return o; };
     const shift = (a, s) => a.map(v => v + s);
-    const U = resp.map(unwrapC), D = resp.map(dbs);
+    const off = (S.view.phOff || 0) / 1000, U = resp.map((r, k) => unwrapC(r, perWay ? (ARR[k] != null ? ARR[k] : (chLatency(p, p.channels[k]) - ref) * 1e-6) + off : PR.t)), D = resp.map(dbs); // per way: each without its own arrival time
     const loudest = k => { let bi = -1, bv = -1e9; D[k].forEach((v, i) => { if (Number.isFinite(U[k][i]) && v > bv) { bv = v; bi = i; } }); return bi; };
     resp.forEach((_, k) => { let s = 0, j = -1;
       if (k > 0) { let best = 1e9; D[k].forEach((v, i) => { if (!Number.isFinite(U[k][i]) || !Number.isFinite(U[k - 1][i]) || Math.max(v, D[k - 1][i]) < top[i] - 20) return; const d = Math.abs(v - D[k - 1][i]); if (d < best) { best = d; j = i; } }); }
@@ -668,7 +669,7 @@ function draw() {
       U[k] = shift(U[k], s); });
     const near = (a) => { if (!resp.length) return a; let kk = 0, i0 = loudest(0); resp.forEach((_, k) => { const i = loudest(k); if (i >= 0 && D[k][i] > (i0 >= 0 ? D[kk][i0] : -1e9)) { kk = k; i0 = i; } });
       return i0 >= 0 && Number.isFinite(a[i0]) ? shift(a, 360 * Math.round((U[kk][i0] - a[i0]) / 360)) : a; };
-    const sumU = S.view.sum ? near(unwrapC(sum)) : null, decU = decR ? near(unwrapC(decR)) : null;
+    const sumU = S.view.sum && !perWay ? near(unwrapC(sum)) : null, decU = decR && !perWay ? near(unwrapC(decR)) : null; // a sum has no single arrival time of its own
     let mx = 180; resp.forEach((_, k) => { if (S.view.hide[k]) return; U[k].forEach((v, i) => { if (Number.isFinite(v) && D[k][i] > top[i] - 20) mx = Math.max(mx, Math.abs(v)); }); });
     const R = Math.min(720, Math.ceil(mx / 90) * 90), yp = d => y0 + phH * (R - d) / (2 * R), stp = R > 360 ? 180 : 90;
     grid(y0, y0 + phH);
@@ -735,7 +736,9 @@ function draw() {
       $('#readout').innerHTML = parts.join(' &nbsp;·&nbsp; ') + ' dB';
     }
   } else $('#readout').innerHTML = (useMeas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic: measurement × filters where a measurement is loaded') : _t('Electrical (filters only) · common delay removed from the phase'))
-    + (S.view.phase && G.phRef && (G.phRef.name || G.phRef.t) ? ' · ' + (G.phRef.name ? _t(S.view.phWay ? 'phase without {t} ms flight time (reference: {w})' : 'phase without {t} ms flight time (earliest way: {w})', { t: show(G.phRef.t * 1000, 2), w: esc(G.phRef.name) }) : _t('phase shifted by {t} ms', { t: show(G.phRef.t * 1000, 2) })) : '');
+    + (S.view.phase && S.view.phWay === '*' ? ' · ' + _t('phase of each way without its own arrival time – shape only, timing below') : S.view.phase && G.phRef && (G.phRef.name || G.phRef.t) ? ' · ' + (G.phRef.name ? _t(S.view.phWay ? 'phase without {t} ms flight time (reference: {w})' : 'phase without {t} ms flight time (earliest way: {w})', { t: show(G.phRef.t * 1000, 2), w: esc(G.phRef.name) }) : _t('phase shifted by {t} ms', { t: show(G.phRef.t * 1000, 2) })) : '')
+    + (S.view.phase && G.phArr && G.phArr.filter(v => v != null).length > 1 ? (() => { const A = G.phArr, t0 = Math.min(...A.filter(v => v != null));
+        return '<br>' + _t('Arrival incl. delay') + ': ' + p.channels.map((ch, k) => A[k] == null ? '' : `<b style="color:${CH_COL[k % 6]}">${esc(ch.name)}</b> ${show(A[k] * 1000, 3)} ms${A[k] - t0 > 5e-6 ? ` (+${show((A[k] - t0) * 1000, 3)})` : ''}`).filter(Boolean).join(' · '); })() : '');
 }
 function drawTime(x, W, H, p) {
   G = { handles: [] };
@@ -1203,11 +1206,16 @@ function measTau(m) {
     let num = 0, den = 0; pts.forEach(q => { num += (q[0] - sx) * (q[1] - sy); den += (q[0] - sx) ** 2; }); t = den ? -(num / den) / (2 * Math.PI) : 0; }
   return (m._tau = t);
 }
+function wayArrivals(p, ref) { // per way: arrival time (s) as the graph shows it, measured ways only
+  return p.channels.map(ch => { const m = S.meas[p.index + '/' + ch.group]; if (!m || !m.phase) return null;
+    let lat0 = 0; if (m.withFilt && m.snap) { try { lat0 = chLatency(m.snap.p, m.snap.ch); } catch (e) { lat0 = 0; } }
+    return measTau(m) + (chLatency(p, ch) - lat0 - ref) * 1e-6; });
+}
 function phaseRef(p, ref) { // the earliest way's arrival = common delay taken out of the phase plot
   let best = null, fmax = Infinity;
   p.channels.forEach((ch, k) => { const m = S.meas[p.index + '/' + ch.group]; if (!m || !m.phase) return; fmax = Math.min(fmax, m.rows[m.rows.length - 1][0]); // all measured ways, shown or not, so a curve doesn't change when others are hidden
     let lat0 = 0; if (m.withFilt && m.snap) { try { lat0 = chLatency(m.snap.p, m.snap.ch); } catch (e) { lat0 = 0; } }
-    const t = measTau(m) + (chLatency(p, ch) - lat0 - ref) * 1e-6; if (S.view.phWay ? ch.name === S.view.phWay : (!best || t < best.t)) best = { t, name: ch.name }; });
+    const t = measTau(m) + (chLatency(p, ch) - lat0 - ref) * 1e-6; if (S.view.phWay && S.view.phWay !== '*' ? ch.name === S.view.phWay : (!best || t < best.t)) best = { t, name: ch.name }; });
   const off = (S.view.phOff || 0) / 1000;
   return best ? { t: best.t + off, name: best.name, fmax } : { t: off, name: null }; // fmax: no measured phase beyond the measurements' top end
 }
