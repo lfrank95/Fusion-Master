@@ -302,8 +302,11 @@ function preRing(key, c) {
   const N = PR_NF, re = new Float64Array(N), im = new Float64Array(N);
   for (let i = 0; i < c.length; i++) re[i] = c[i];
   fft(re, im, false);
-  const mag = new Float64Array(N); let mx = 0;
-  for (let k = 0; k < N; k++) { mag[k] = Math.hypot(re[k], im[k]); mx = Math.max(mx, mag[k]); }
+  const mag = new Float64Array(N), pa = new Float64Array(N); let mx = 0;
+  for (let k = 0; k < N; k++) { mag[k] = Math.hypot(re[k], im[k]); pa[k] = Math.atan2(im[k], re[k]); mx = Math.max(mx, mag[k]); }
+  // The FIR's own timing: generated FIRs are built around their centre, file FIRs around their peak
+  let bulk = c.length >> 1; if (!String(key).startsWith('gen:')) { let m = 0; c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); bulk = i; } }); }
+  const bulkMs = bulk / S.fs * 1000;
   const floor = mx * 1e-4; // -80 dB
   for (let k = 0; k < N; k++) { re[k] = Math.log(Math.max(mag[k], floor)); im[k] = 0; }
   fft(re, im, true); // real cepstrum
@@ -313,8 +316,10 @@ function preRing(key, c) {
   for (let k = 2; k < N / 2 - 2; k++) {
     const f = k * df; if (f < 100 || f > 20000) continue;
     if (mag[k] < mx * 0.0316) continue; // only where the level is above −30 dB
-    let dp = im[k + 1] - im[k - 1]; while (dp > Math.PI) dp -= 2 * Math.PI; while (dp < -Math.PI) dp += 2 * Math.PI;
-    const tau = -dp / (2 * 2 * Math.PI * df) * 1000; // ms
+    const gd = a => { let d = a[k + 1] - a[k - 1]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return -d / (2 * 2 * Math.PI * df) * 1000; }; // ms
+    // how much earlier than a causal (minimum-phase) filter of the same magnitude this band arrives:
+    // linear phase → the whole minimum-phase delay; a phase EQ that pulls a band forward adds to it, one that holds it back takes away
+    const tau = gd(im) - (gd(pa) - bulkMs);
     pts.push([f, tau]);
   }
   // smoothed to 1/6 octave on a 1/24-octave grid, rated against the audibility threshold at the same frequency
