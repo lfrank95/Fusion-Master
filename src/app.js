@@ -761,7 +761,7 @@ function drawTime0(x, W, H, p) {
   const specs = {}; vis.forEach(k => specs[k] = chResp(p, p.channels[k], S.view.meas, ref, fr));
   const ARR = S.view.meas ? wayArrivals(p, ref) : p.channels.map(() => null);
   if (S.view.rp === 'lp') p.channels.forEach((ch, k) => { if (ARR[k] != null) return; // no measured flight time: take it from the driver positions
-    const tt = pathTo(ch, lpPos()) / 34300; ARR[k] = tt + (chLatency(p, ch) - ref) * 1e-6; if (specs[k]) specs[k] = specs[k].map((h, i) => { const w = -2 * Math.PI * fr[i] * tt; return cmul(h, [Math.cos(w), Math.sin(w)]); }); });
+    const tt = pathTo(ch, lpPos(...viewAng())) / 34300; ARR[k] = tt + (chLatency(p, ch) - ref) * 1e-6; if (specs[k]) specs[k] = specs[k].map((h, i) => { const w = -2 * Math.PI * fr[i] * tt; return cmul(h, [Math.cos(w), Math.sin(w)]); }); });
   const sumS = fr.map((_, i) => vis.reduce((a, k) => [a[0] + specs[k][i][0], a[1] + specs[k][i][1]], [0, 0]));
   const irs = {}; vis.forEach(k => irs[k] = irOf(specs[k])); const irS = irOf(sumS);
   let P = 0, pm = 0; for (let n = 0; n < N / 2; n++) if (Math.abs(irS[n]) > pm) { pm = Math.abs(irS[n]); P = n; }

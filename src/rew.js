@@ -618,10 +618,13 @@ function micPos(p, M, distM) {
   const D = distM * 100, hr = (M.h || 0) * Math.PI / 180, vr = (M.v || 0) * Math.PI / 180;
   return { x: a.x + D * Math.cos(vr) * Math.sin(hr), y: a.y + D * Math.sin(vr), z: D * Math.cos(vr) * Math.cos(hr) }; // distance counted from the baffle, as with a tape measure (and in datasheets)
 }
-function lpPos() { const g = geo(), B = baf(); return { x: B.w / 2, y: g.ear, z: g.dist }; }
+function lpPos(h = 0, v = 0) { // listening position; with an angle the ear moves round the box at the same distance
+  const g = geo(), B = baf(), hr = h * Math.PI / 180, vr = v * Math.PI / 180;
+  return { x: B.w / 2 + g.dist * Math.cos(vr) * Math.sin(hr), y: g.ear + g.dist * Math.sin(vr), z: g.dist * Math.cos(vr) * Math.cos(hr) }; }
+const viewAng = () => { const [h, v] = String(S.view.ang || '0').split('/').map(Number); return [h || 0, v || 0]; };
 const pathTo = (ch, P) => { const q = drvPos(ch); return Math.hypot(P.x - q.x, P.y - q.y, P.z - q.z); };
 function rpTarget(p, M) { const t = S.view.rp;
-  if (t === 'lp') return lpPos();
+  if (t === 'lp') return lpPos(M.h || 0, M.v || 0); // the measurement's angle carries over to the ear
   if (typeof t === 'string' && t.startsWith('w:')) { const [, w, d] = t.split(':'); return micPos(p, { aim: w, h: 0, v: 0 }, +d || 1); } // a common point in front of one way
   return micPos(p, M, t); }
 function measReproj(p, ch, m) {
