@@ -56,13 +56,8 @@ Object.assign(I18N_DE, {
   'Show the measurements taken at this mic angle': 'Messungen dieses Mikrowinkels zeigen',
   'Use all as suggested': 'Alle wie vorgeschlagen', 'suggested': 'vorgeschlagen', 'in use here': 'hier in Verwendung',
   'Convert to': 'Umrechnen auf', '1 m in front of {w}': '1 m vor {w}', '(same axis)': '(gleiche Achse)', 'own axis': 'eigene Achse',
-  'each driver on its own axis (datasheet)': 'je Treiber auf eigener Achse (Datenblatt)', 'one shared mic': 'ein gemeinsames Mikro',
-  'DEMO_OWN_TIP': 'Datenblatt: jede Solo-Messung genau die Datenblattkurve, 1 m vor ihrem eigenen Treiber – zusammenführen mit „Umrechnen auf“ (z. B. 1 m vor HF oder Hörplatz). Gemeinsames Mikro: ein Mikro an Entfernung/angepeilt/Winkel, alle Treiber von dort gesehen, mit gemessener Summe.', 'as measured': 'wie gemessen', 'listening position': 'Hörplatz', 'needs distance and aimed-at way to convert': 'zum Umrechnen fehlen Entfernung und angepeilter Weg',
-  'RP_TIP': 'Rechnet Laufzeit und Pegel jedes Wegs so um, als wäre auf diese Entfernung (gleiche Achse und Winkel) oder am Hörplatz gemessen worden. Nutzt die Mikro-Angaben der Messung und die Treiberpositionen unter „Treiber & Abstrahlung“. Zeiten exakt, Pegel nach Entfernung (nah dran nur ungefähr), Abstrahlung bei anderem Winkel wird nicht umgerechnet.',
-  'Demo data': 'Demo-Daten', 'Create demo': 'Demo erzeugen', 'sum, all ways': 'Summe, alle Wege', 'skip': 'überspringen', '(+{n} more)': '(+{n} weitere)',
-  'New measurement: “{t}” – use as:': 'Neue Messung: „{t}“ – übernehmen als:', 'REW not connected – demo only': 'REW nicht verbunden – nur Demo',
-  '{n} demo measurements are waiting – made up, not measured.': '{n} Demo-Messungen warten auf Zuordnung – erfunden, nicht gemessen.',
-  'DEMO_TIP': 'Demo-Messungen für alle Wege ohne REW: Bei drei Wegen die Datenblatt-Frequenzgänge (Scan-Speak 26W, D7608, D3004) mit Minimalphase und echter Laufzeit zum Mikro aus Entfernung, Winkeln und Treiberpositionen; Klirr und Raum sind erfunden. Nochmal erzeugen = „neu gemessen“ mit Vorher-Kurve.',
+    'RP_TIP': 'Rechnet Laufzeit und Pegel jedes Wegs so um, als wäre auf diese Entfernung (gleiche Achse und Winkel) oder am Hörplatz gemessen worden. Nutzt die Mikro-Angaben der Messung und die Treiberpositionen unter „Treiber & Abstrahlung“. Zeiten exakt, Pegel nach Entfernung (nah dran nur ungefähr), Abstrahlung bei anderem Winkel wird nicht umgerechnet.',
+  'skip': 'überspringen', '(+{n} more)': '(+{n} weitere)',
   'Mic': 'Mikro', 'Distance': 'Entfernung', 'aimed at': 'angepeilt', 'between ways': 'zwischen Wegen', 'hor.': 'hor.', 'vert.': 'vert.',
   'Horizontal angle off the aimed-at axis (+ = to the right)': 'Horizontaler Winkel zur Achse des angepeilten Treibers (+ = rechts)',
   'Vertical angle off the aimed-at axis (+ = above)': 'Vertikaler Winkel zur Achse des angepeilten Treibers (+ = oberhalb)',
@@ -79,8 +74,6 @@ Object.assign(I18N_EN, {
   'REW_HTTPS': 'This page runs over https – browsers often block requests from there to http://localhost. Open the HTML file locally.',
   'REW_SCRATCH': 'Measuring loop for preset {p}:\n\n“Send & switch” writes your changes alternately into slot {p} and into work slot {s} of “{a}”, and switches to whichever slot was just written. The slot that is playing is never written.\n\nWhatever is in slot {s} now gets overwritten. The work slot plays with the limiter of preset {p}.\n\nAllow this for the session?',
   'REW_NOREF': '“{t}” was measured without a timing reference – the frequency response is fine, but the timing between the ways is missing. Switch on loopback or the acoustic reference in REW.',
-  'DEMO_TIP': 'Demo measurements for every way without REW: with three ways the datasheet curves (Scan-Speak 26W, D7608, D3004) with minimum phase and the real flight time to the mic from distance, angles and driver positions; distortion and room are made up. Create again = “measured again”, with a ghost.',
-  'DEMO_OWN_TIP': 'Datasheet: each solo measurement is exactly the datasheet curve, 1 m in front of its own driver – bring them together with “Convert to” (e.g. 1 m in front of HF, or the listening position). Shared mic: one mic at distance/aimed-at/angles, every driver seen from there, with a measured sum.',
   'RP_TIP': 'Converts each way’s timing and level as if measured at this distance (same axis and angles) or at the listening position. Uses the measurement’s mic data and the driver positions under “Drivers & directivity”. Times exact, level by distance (only approximate close up); directivity at a different angle is not converted.',
   'DIST_EMPTY': 'No distortion data. Distortion comes with every sweep measurement taken over from REW.',
   'DIST_NOTE': 'Distortion in % of the fundamental (dB on the right). Only valid for the measuring level – below about 0.1 % you are often measuring the mic and interface instead.',
@@ -90,7 +83,7 @@ Object.assign(I18N_EN, {
 
 const REW = { port: +(localStorage.getItem('fpe.rewPort') || 4735), st: '', bad: false, list: null, sel: null, fr: null, busy: false, log: [],
   on: false, down: 0, timer: null, seen: [], target: localStorage.getItem('fpe.rewTarget') || 'sel', pend: null, last: null, ghost: true,
-  loop: { ok: {}, sent: {}, U: null }, mRef: null, pq: [], demoList: [], demoOn: false, asg: {} };
+  loop: { ok: {}, sent: {}, U: null }, mRef: null, pq: [], asg: {} };
 const rewBase = () => `http://127.0.0.1:${REW.port}`;
 function rewLog(s) { REW.log.push(`[${new Date().toISOString().slice(11, 19)}] ${s}`); if (REW.log.length > 80) REW.log.shift(); }
 
@@ -127,7 +120,7 @@ async function rewConnect() {
   }
   REW.busy = false; rewRender(); rewBarRender();
 }
-function rewStop() { clearInterval(REW.timer); REW.timer = null; REW.on = false; REW.pq = REW.pq.filter(m => m.demo); }
+function rewStop() { clearInterval(REW.timer); REW.timer = null; REW.on = false; REW.pq = []; }
 
 // New measurements show up at the end of REW's list. Anything not seen before is new;
 // if several arrive at once, only the newest is taken.
@@ -201,7 +194,6 @@ async function rewDist(id) {
   return { f: rows.map(r => +r[iF]), fund: iFu >= 0 ? rows.map(r => +r[iFu]) : null, thd: get(iT), noise: get(iN), h };
 }
 async function rewFetchMeas(m) {
-  if (m.demo) return JSON.parse(JSON.stringify(m.demo)); // a fresh copy each time, so ghosts keep the old one
   const M = await rewFetchMeas0(m);
   try { M.dist = await rewDist(m.id); } catch (e) { rewLog(`distortion failed: ${e.message}`); }
   return M;
@@ -262,7 +254,11 @@ async function rewArrived(m) {
   const v = REW.target === 'sel' ? 'k' + S.ci : REW.target;
   try { await rewAssign(m, v); } catch (e) { toast(_t('REW answered with an error: {e}', { e: e.message }), 1); }
 }
-function rewGhostReset() { if (REW.mRef !== S.meas) { REW.mRef = S.meas; S.measPrev = {}; S.measSum = {}; REW.angVer = (REW.angVer || 0) + 1; } } // new config or project: old ghosts don't belong to it
+function rewGhostReset() { if (REW.mRef !== S.meas) { REW.mRef = S.meas; S.measPrev = {}; S.measSum = {}; REW.angVer = (REW.angVer || 0) + 1; demoPurge(); } }
+function demoPurge() { // the demo is gone; made-up measurements from earlier sessions or projects go with it
+  for (const k of Object.keys(S.meas)) if (k !== '__ang' && S.meas[k] && S.meas[k].kind === 'DEMO') delete S.meas[k];
+  const A = S.meas.__ang; if (A) for (const k of Object.keys(A)) { for (const a of Object.keys(A[k])) if (A[k][a] && A[k][a].kind === 'DEMO') delete A[k][a]; if (!Object.keys(A[k]).length) delete A[k]; }
+} // new config or project: old ghosts don't belong to it
 
 // Called from draw(): ghosts of the previous measurements and the measured sum
 function rewDraw(p, line) {
@@ -314,18 +310,18 @@ async function rewSend() {
 
 // ---------- bar under the top bar (visible while connected) ----------
 function rewBarRender() {
-  const el = $('#rewBar'); if (!el) return; const vis = REW.on || REW.demoOn; el.hidden = !vis; if (!vis) { el.innerHTML = ''; return; }
+  const el = $('#rewBar'); if (!el) return; const vis = REW.on; el.hidden = !vis; if (!vis) { el.innerHTML = ''; return; }
   const p = rewCur(), tg = rewTargets(), I = rewSendInfo(), U = REW.loop.U, busy = rewBusy(), sel = p ? p.channels[S.ci] : null;
   const tip = _t('Writes this preset into the idle slot and switches the amp to it. The slot that is playing is never written.');
   const opts = [['sel', _t('selected way ({n})', { n: sel ? sel.name : '–' })], ...tg.map(t => [t.v, t.label]), ['ask', _t('ask each time')], ['off', _t('ignore')]];
-  const q = REW.pq[0], pend = q ? `<span>${_t(q.demo ? 'New measurement: “{t}” – use as:' : 'New in REW: “{t}” – use as:', { t: esc(q.title) })} ${tg.map(t => `<button class="sm ${q.suggest === t.v ? 'on' : ''}" data-rwa="${t.v}">${esc(t.label)}</button>`).join(' ')}<button class="sm ghost" data-rwa="" title="${_t('skip')}">×</button>${REW.pq.length > 1 ? ` <small class="muted">${_t('(+{n} more)', { n: REW.pq.length - 1 })}</small>` : ''}${REW.pq.length > 1 && REW.pq.every(m => m.suggest) ? ` <button class="sm blue" id="rwAllB">${_t('Use all as suggested')}</button>` : ''}</span>` : '';
+  const q = REW.pq[0], pend = q ? `<span>${_t('New in REW: “{t}” – use as:', { t: esc(q.title) })} ${tg.map(t => `<button class="sm ${q.suggest === t.v ? 'on' : ''}" data-rwa="${t.v}">${esc(t.label)}</button>`).join(' ')}<button class="sm ghost" data-rwa="" title="${_t('skip')}">×</button>${REW.pq.length > 1 ? ` <small class="muted">${_t('(+{n} more)', { n: REW.pq.length - 1 })}</small>` : ''}${REW.pq.length > 1 && REW.pq.every(m => m.suggest) ? ` <button class="sm blue" id="rwAllB">${_t('Use all as suggested')}</button>` : ''}</span>` : '';
   const last = REW.last ? `<small class="muted">${esc(_t('“{t}” → {w}', { t: REW.last.title, w: REW.last.to }))} · ${REW.last.t.toTimeString().slice(0, 5)}</small>` : '';
   const send = I ? `<label class="field" title="${tip}">${_t('Work slot')} <select id="rwScr" ${busy ? 'disabled' : ''}>${[1, 2, 3].filter(n => n !== I.home).map(n => `<option ${n === I.scr ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <button class="sm blue" id="rwSend" ${busy || WS.busy ? 'disabled' : ''} title="${tip}">${_t('Send & switch → slot {n}', { n: I.tgt })}</button>`
     : `<small class="muted">${_t('Connect an amp to send.')}</small>`;
   const prog = busy ? `<span class="rwp"><div class="upbar"><i style="width:${Math.round((U.prog || 0) * 100)}%"></i></div><small class="muted">${esc(U.msg || '')}</small></span>`
     : U && U.fin && I ? `<small class="ok">${_t('Slot {n} playing – measure now', { n: I.C.st.preset })}</small>` : '';
-  el.innerHTML = `<span class="dot ${REW.down || !REW.on ? 'off' : ''}" title="${!REW.on ? _t('REW not connected – demo only') : REW.down ? _t('REW not reachable') : 'REW'}"></span><button class="sm ghost" id="rwOpen">REW</button>
+  el.innerHTML = `<span class="dot ${REW.down ? 'off' : ''}" title="${REW.down ? _t('REW not reachable') : 'REW'}"></span><button class="sm ghost" id="rwOpen">REW</button>
     <label class="field">${_t('New measurement →')} <select id="rwTgt">${opts.map(([v, l]) => `<option value="${v}" ${v === REW.target ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     ${pend || last}<span class="sp"></span>${send}${prog}
     <label class="lg" title="${_t('Show the previous measurement of each way as a faint line')}"><input type="checkbox" id="rwGhost" ${REW.ghost ? 'checked' : ''}>${_t('Ghost')}</label>
@@ -353,11 +349,10 @@ function rewHTML() {
     ${REW.st ? `<p class="${REW.bad ? 'bad' : 'ok'}">${esc(REW.st)}</p>` : ''}
     ${list && list.length ? `<div class="db"><small class="muted">${_t('Click a way to use the measurement there; click the name for a preview.')}</small><span class="sp"></span>${REW.pq.some(m => m.suggest) ? `<button class="sm blue" id="rwAll">${_t('Use all as suggested')}</button>` : ''}</div>
       <div style="max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:3px">${list.map(m => `<div style="display:flex;gap:4px;align-items:center">
-        <button class="sm ghost ${REW.sel === m.id ? 'on' : ''}" data-rwm="${esc(m.id)}" style="text-align:left;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.title)}">${m.demo ? '' : esc(m.key) + ' · '}${esc(m.title)}</button>
+        <button class="sm ghost ${REW.sel === m.id ? 'on' : ''}" data-rwm="${esc(m.id)}" style="text-align:left;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(m.title)}">${esc(m.key)} · ${esc(m.title)}</button>
         ${tg.map(t => `<button class="sm ${REW.asg[m.id] === t.v ? 'blue' : ''}" data-rwas="${esc(m.id)}" data-v="${t.v}" title="${REW.asg[m.id] === t.v ? _t('in use here') : m.suggest === t.v ? _t('suggested') : ''}" style="min-width:34px;${m.suggest === t.v && REW.asg[m.id] !== t.v ? 'border-style:dashed;border-color:#7d8896' : ''}">${esc(t.v === 'sum' ? 'Σ' : t.label)}</button>`).join('')}</div>`).join('')}</div>` : ''}
     ${info}
     <p class="note">${_t('REW_NOTE')}</p>
-    ${demoFormHTML()}
     <div class="db"><button class="sm" id="rwCopy" ${REW.log.length ? '' : 'disabled'}>${_t('Copy details')}</button><span class="sp"></span><button class="sm" id="rwNo">${_t('Close')}</button></div></div>`;
 }
 async function rewAssign(it, v) {
@@ -367,10 +362,8 @@ async function rewAssign(it, v) {
   REW.asg[it.id] = v; REW.asgA[it.id] = a; REW.pq = REW.pq.filter(x => x !== it); rewRender(); rewBarRender(); return true;
 }
 async function rewAssignAll() { for (const it of REW.pq.filter(m => m.suggest)) { try { await rewAssign(it, it.suggest); } catch (e) { toast(e.message, 1); } } }
-const rewAllList = () => [...(REW.on && REW.list || []), ...REW.demoList];
+const rewAllList = () => REW.on && REW.list || [];
 async function rewPreview(id) {
-  const dm = REW.demoList.find(x => x.id === id);
-  if (dm) { const R = dm.demo.rows; REW.sel = id; REW.fr = { f: R.map(r => r[0]), mag: R.map(r => r[1]), ph: R.map(r => r[2]), title: dm.title }; rewRender(); return; }
   REW.sel = id; REW.fr = { msg: _t('Fetching …') }; rewRender();
   try { REW.fr = await rewFR(id); REW.fr.title = (REW.list.find(m => m.id === id) || {}).title || id; }
   catch (e) { rewLog(`FR failed: ${e.message}`); REW.fr = { msg: _t('REW answered with an error: {e}', { e: e.message }), bad: true }; }
@@ -393,16 +386,13 @@ function rewBind() {
     if (e.target.closest('#rwAll')) { rewAssignAll(); return; }
     const m = e.target.closest('[data-rwm]'); if (m && !REW.busy) { rewPreview(m.dataset.rwm); return; }
     const u = e.target.closest('[data-rwu]'); if (u && REW.fr && REW.fr.f) { const it = rewAllList().find(x => x.id === REW.sel) || { id: REW.sel, title: REW.fr.title }; rewAssign(it, u.dataset.rwu).catch(er => toast(er.message, 1)); return; }
-    if (e.target.closest('#rwDemo')) { const nv = (id, lo, hi, d) => { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
-      const angs = [...new Set(String($('#dmA').value).split(/[,;\s]+/).map(x => parseFloat(x.replace(',', '.'))).filter(Number.isFinite).map(x => Math.max(-90, Math.min(90, Math.round(x)))))];
-      if (rewDemo({ own: $('#dmOwn').value === '1', dist: nv('#dmDist', 0.1, 10, 1), aim: $('#dmAim').value, angs: angs.length ? angs : [0], h: 0, v: nv('#dmV', -90, 90, 0) })) rewClose(); return; }
     if (e.target.closest('#rwCopy')) {
       const txt = [`Fusion Master ${FPE_VER} · ${navigator.userAgent}`, ...REW.log].join('\n');
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(_t('Details copied')), () => { prompt(_t('Copy details'), txt); });
     } });
   bar.addEventListener('click', e => {
     if (e.target.closest('#rwOpen')) { rewOpen(); return; }
-    if (e.target.closest('#rwOff')) { rewStop(); REW.demoOn = false; REW.pq = []; rewBarRender(); return; }
+    if (e.target.closest('#rwOff')) { rewStop(); rewBarRender(); return; }
     if (e.target.closest('#rwSend')) { rewSend(); return; }
     if (e.target.closest('#rwAllB')) { rewAssignAll(); return; }
     const a = e.target.closest('[data-rwa]'); if (a) { const m = REW.pq[0]; if (!m) return; if (!a.dataset.rwa) { REW.pq.shift(); rewBarRender(); return; }
@@ -457,67 +447,8 @@ function rewDrawDist(x, W, H, p) {
   $('#readout').innerHTML = _t('DIST_NOTE');
 }
 
-// ---------- demo data ----------
-// Made-up measurements for every way of the current preset, so the loop, phase, timing and
-// distortion views can be tried without REW. Clearly named "Demo" and never sent anywhere.
-// With three ways they come from datasheet curves (DEMO_DRIVERS); otherwise from simple models.
-function demoMake(p, k, set, run) { // one demo driver measurement for a mic position
-  const n = p.channels.length, sheet = n === DEMO_DRIVERS.length, G = demoGeom(p, set)[k], aimName = (p.channels.find(c => c.name === set.aim) || p.channels[n - 1]).name;
-  const edge = i => 40 * Math.pow(20000 / 40, i / n), [lo, hi] = sheet ? [[30, 2000], [200, 9000], [1500, 30000]][k] : [k ? edge(k) * 0.6 : 42, Math.min(26000, edge(k + 1) * (k === n - 1 ? 1.3 : 3))];
-  const cm = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], cd = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
-  const hp2 = (f, fc, q) => { const s = [0, f / fc]; const s2 = cm(s, s); return cd(s2, [s2[0] + s[0] / q + 1, s2[1] + s[1] / q]); };
-  const lp2 = (f, fc, q) => { const s = [0, f / fc]; const s2 = cm(s, s); return cd([1, 0], [s2[0] + s[0] / q + 1, s2[1] + s[1] / q]); };
-  let rows;
-  if (sheet) rows = demoRows(DEMO_DRIVERS[k], G.ang, G.tau, G.db);
-  else { const FR = Array.from({ length: 2400 }, (_, i) => 10 * Math.pow(2400, i / 2399)), lvl = [88, 86, 91, 87, 89, 86][k % 6] + G.db - 3 * Math.pow(Math.min(90, G.ang) / 60, 2);
-    rows = FR.map(f => { let h = cm(hp2(f, lo, k ? 0.8 : 0.62), lp2(f, hi / (1 + G.ang / 60), 0.75)); const w = -2 * Math.PI * f * G.tau; h = cm(h, [Math.cos(w), Math.sin(w)]);
-      return [f, lvl + 20 * Math.log10(Math.hypot(h[0], h[1])), Math.atan2(h[1], h[0]) * 180 / Math.PI]; }); }
-  const ph = unwrapDeg(rows.map(r => r[2])); rows.forEach((r, i) => r[2] = ph[i]);
-  const df = Array.from({ length: 121 }, (_, i) => 20 * Math.pow(2, i / 12)).filter(f => f <= 20000);
-  const h2 = df.map(f => 0.08 + 2.5 * Math.pow(lo / f, 2) + 0.6 * Math.pow(f / (hi * 2.2), 3)), h3 = df.map(f => 0.04 + 1.4 * Math.pow(lo / f, 2.6) + 0.3 * Math.pow(f / (hi * 2.2), 3));
-  const mAt = f => { let j = 0; while (j < rows.length - 2 && rows[j + 1][0] < f) j++; return rows[j][1]; };
-  const nm = sheet ? DEMO_DRIVERS[k].name.replace(/^Scan-Speak \w+ /, '') : p.channels[k].name;
-  return { name: `Demo ${run}: ${nm} solo`, short: `${nm} solo`, kind: 'DEMO', rows, lf: rows.map(r => Math.log(r[0])), maxDb: Math.max(...rows.map(r => r[1])), phase: true, withFilt: false,
-    dist: { f: df, fund: df.map(mAt), thd: df.map((_, i) => Math.hypot(h2[i], h3[i]) * 1.03), noise: null, h: { 2: h2, 3: h3 } },
-    meta: { dist: set.dist, aim: aimName, h: set.h, v: set.v }, demoSrc: { run, set: { dist: set.dist, aim: aimName, h: set.h, v: set.v } } };
-}
-// Made-up measurements without REW: per mic angle a solo measurement of every driver plus the sum.
-// With three ways the drivers come from datasheet curves (DEMO_DRIVERS). Never sent anywhere.
-function rewDemo(set) {
-  const p = rewCur(); if (!p) { toast(_t('Load a config first.'), 1); return false; }
-  set = { ...DEMO_SET, ...(set || {}) }; Object.assign(DEMO_SET, set); rewGhostReset();
-  const n = p.channels.length, run = REW.demoN = (REW.demoN || 0) + 1, aimName = (p.channels.find(c => c.name === set.aim) || p.channels[n - 1]).name, items = [];
-  (set.angs && set.angs.length ? set.angs : [0]).forEach(h => {
-    const pos = { ...set, aim: aimName, h }, made = p.channels.map((ch, k) => demoMake(p, k, set.own ? { dist: 1, aim: ch.name, h, v: 0 } : pos, run)); // own: like the datasheet, 1 m on each driver's own axis
-    // measured sum at this angle (shared mic only – on each driver's own axis there is no common point)
-    const keys = p.channels.map(ch => p.index + '/' + ch.group), saved = keys.map(k => S.meas[k]); keys.forEach((k, i) => S.meas[k] = made[i]);
-    let srows = []; if (!set.own) try { const ref = Math.min(...p.channels.map(ch => chLatency(p, ch))), rs = p.channels.map(ch => chResp(p, ch, true, ref)), sc = Math.pow(10, measRef(p) / 20); // FIR responses only exist on the graph's own grid
-      srows = FREQS.map((f, i) => { const hh = rs.reduce((a, r, k) => p.channels[k].mute ? a : [a[0] + r[i][0], a[1] + r[i][1]], [0, 0]); return [f, 20 * Math.log10(Math.max(1e-9, Math.hypot(hh[0], hh[1]) * sc)) + 0.8 * Math.sin(f / 37) * Math.exp(-f / 3000), Math.atan2(hh[1], hh[0]) * 180 / Math.PI]; });
-    } finally { keys.forEach((k, i) => { if (saved[i]) S.meas[k] = saved[i]; else delete S.meas[k]; }); }
-    if (srows.length) { const sph = unwrapDeg(srows.map(r => r[2])); srows.forEach((r, i) => r[2] = sph[i]); }
-    const tag = set.own ? `1 m ${_t('own axis')} · ${angLabel(String(h))}` : `${show(set.dist, 2)} m · ${aimName} · ${angLabel(angKey(pos))}`;
-    made.forEach((m, k) => items.push({ id: `demo-${run}-${h}-${k}`, key: '', title: `Demo ${run}: ${m.short} · ${tag}`, demo: m, suggest: 'k' + k }));
-    if (!set.own) items.push({ id: `demo-${run}-${h}-sum`, key: '', title: `Demo ${run}: ${_t('sum, all ways')} · ${tag}`, suggest: 'sum',
-      demo: { name: `Demo ${run}: ${_t('sum, all ways')}`, kind: 'DEMO', rows: srows, lf: srows.map(r => Math.log(r[0])), maxDb: Math.max(...srows.map(r => r[1])), phase: true, meta: { dist: set.dist, aim: aimName, h, v: set.v } } });
-  });
-  // they show up like measurements fresh from REW: in the list, and one after another to assign
-  REW.demoList = [...REW.demoList, ...items].slice(-48); REW.pq.push(...items); REW.demoOn = true;
-  rewBarRender(); toast(_t('{n} demo measurements are waiting – made up, not measured.', { n: items.length })); return true;
-}
-function demoFormHTML() {
-  const p = rewCur(); if (!p) return '';
-  const aim = DEMO_SET.aim || p.channels[p.channels.length - 1].name;
-  return `<div class="db" style="flex-wrap:wrap"><b>${_t('Demo data')}</b>
-    <label class="field" title="${_t('DEMO_OWN_TIP')}">${_t('Mic')} <select id="dmOwn"><option value="1" ${DEMO_SET.own ? 'selected' : ''}>${_t('each driver on its own axis (datasheet)')}</option><option value="0" ${DEMO_SET.own ? '' : 'selected'}>${_t('one shared mic')}</option></select></label>
-    <label class="field">${_t('Distance')} <input id="dmDist" class="n" value="${show(DEMO_SET.dist, 2)}" style="width:52px"> m</label>
-    <label class="field">${_t('aimed at')} <select id="dmAim">${p.channels.map(ch => `<option ${ch.name === aim ? 'selected' : ''}>${esc(ch.name)}</option>`).join('')}</select></label>
-    <label class="field" title="${_t('One set of measurements per horizontal angle, separated by commas')}">${_t('hor. angles')} <input id="dmA" value="${esc((DEMO_SET.angs || [0, 30, 60]).join(', '))}" style="width:90px">°</label>
-    <label class="field" title="${_t('Vertical angle off the aimed-at axis (+ = above)')}">${_t('vert.')} <input id="dmV" class="n" value="${show(DEMO_SET.v, 0)}" style="width:44px">°</label>
-    <span class="sp"></span><button class="sm" id="rwDemo" title="${_t('DEMO_TIP')}">${_t('Create demo')}</button></div>`;
-}
 // ---------- measurement metadata: mic distance, aimed-at driver, angles ----------
-// Kept with the measurement (and so in the project). Filled in by the demo; for REW and
-// file measurements it is whatever you enter.
+// Kept with the measurement (and so in the project): whatever you enter for it.
 function measMetaHTML(p, m) {
   const M = m.meta || {}, num = (k, v, w) => `<input data-mm="${k}" class="n" value="${v == null ? '' : show(v, k === 'dist' ? 2 : 0)}" style="width:${w}px" placeholder="–">`;
   const opts = [['', '–'], ...p.channels.map(ch => [ch.name, ch.name]), ['between', _t('between ways')]];
@@ -536,42 +467,9 @@ function measMetaSet(t, k) {
   const M = { ...(m.meta || {}) }, key = t.dataset.mm;
   if (key === 'aim') M.aim = t.value || null;
   else { const v = parseFloat(String(t.value).replace(',', '.')); M[key] = Number.isFinite(v) ? v : null; }
-  let nm = m; // a demo measurement is made again for the new mic position; a real one just gets relabelled
-  if (m.kind === 'DEMO' && m.demoSrc) { nm = demoMake(p, k, { ...m.demoSrc.set, dist: M.dist || 1, aim: M.aim || m.demoSrc.set.aim, h: M.h || 0, v: M.v || 0 }, m.demoSrc.run); S.measPrev[mk] = m; }
-  nm.meta = M; if (!(nm !== m && angKey(M) !== oldA)) delete set[oldA]; set[angKey(M)] = nm; // demo at a new angle = an extra measurement there S.view.ang = angKey(M); REW.angVer = (REW.angVer || 0) + 1; measShow(p);
+  m.meta = M; delete set[oldA]; set[angKey(M)] = m; // relabelled: e.g. entering 30° makes it the way's 30° measurement
+  S.view.ang = angKey(M); REW.angVer = (REW.angVer || 0) + 1; measShow(p);
   renderAll(); if (typeof autosave === 'function') autosave();
-}
-
-// ---------- demo built from datasheet curves ----------
-// Magnitude from the datasheet (0°/30°/60° horizontal, interpolated by angle), minimum phase
-// derived from it, plus the real flight time from each driver to a mic placed by distance,
-// aimed-at driver and angles, using driver positions from "Drivers & directivity".
-const DEMO_SET = { dist: 1, aim: null, h: 0, v: 0, angs: [0, 30, 60], own: true };
-function demoMag(D, f, ang) { // dB at f for a horizontal angle 0…60°
-  const a = Math.min(60, Math.abs(ang)) / 30, i0 = Math.min(1, Math.floor(a)), t = a - i0;
-  const at = s => { const x = Math.log2(f / D.f0) * D.ppo, n = s.length - 1;
-    if (x <= 0) return s[0] + 12 * Math.log2(f / D.f0); // below the data: 12 dB/octave
-    if (x >= n) return s[n] - 12 * Math.log2(f / (D.f0 * Math.pow(2, n / D.ppo))); // above: 12 dB/octave
-    const j = Math.floor(x), u = x - j; return s[j] + (s[j + 1] - s[j]) * u; };
-  return at(D.spl[i0]) * (1 - t) + at(D.spl[i0 + 1]) * t;
-}
-function demoRows(D, ang, tau, dbOff) {
-  const N = 16384, fs = 48000, df = fs / N, re = new Float64Array(N), im = new Float64Array(N);
-  for (let k = 0; k <= N / 2; k++) { re[k] = demoMag(D, Math.max(k, 0.5) * df, ang) / 20 * Math.LN10; if (k && k < N / 2) re[N - k] = re[k]; }
-  fft(re, im, true); for (let n = 1; n < N / 2; n++) { re[n] *= 2; im[n] = 0; } for (let n = N / 2 + 1; n < N; n++) { re[n] = 0; im[n] = 0; } im[0] = 0; im[N / 2] = 0;
-  fft(re, im, false); // im: minimum phase (rad) on the linear grid
-  const ph = new Float64Array(N / 2 + 1); let acc = 0; for (let k = 1; k <= N / 2; k++) { let d = im[k] - im[k - 1]; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); acc += d; ph[k] = acc; }
-  const rows = []; for (let i = 0; i < 2000; i++) { const f = 10 * Math.pow(2300, i / 1999), x = f / df, j = Math.min(N / 2 - 1, Math.floor(x)), u = x - j;
-    rows.push([f, demoMag(D, f, ang) + dbOff, (ph[j] + (ph[j + 1] - ph[j]) * u) * 180 / Math.PI - 360 * f * tau]); }
-  return rows;
-}
-function demoGeom(p, set) { // flight time (s), level change (dB) and horizontal off-axis angle per way
-  const g = geo(), A = p.channels.find(c => c.name === set.aim) || p.channels[p.channels.length - 1];
-  const pos = ch => ({ x: bafCh(ch).x, y: geoCh(ch).h, z: -(geoCh(ch).d || 0) / 10 }); // cm
-  const a = pos(A), D = set.dist * 100, hr = set.h * Math.PI / 180, vr = set.v * Math.PI / 180;
-  const mic = { x: a.x + D * Math.cos(vr) * Math.sin(hr), y: a.y + D * Math.sin(vr), z: D * Math.cos(vr) * Math.cos(hr) };
-  return p.channels.map(ch => { const q = pos(ch), d = Math.hypot(mic.x - q.x, mic.y - q.y, mic.z - q.z);
-    return { tau: d / 34300, db: -20 * Math.log10(d / 100), ang: Math.atan2(Math.abs(mic.x - q.x), mic.z - q.z) * 180 / Math.PI, cm: d }; });
 }
 
 // ---------- measurements per angle ----------
