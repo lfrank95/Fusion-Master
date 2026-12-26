@@ -51,7 +51,9 @@ Object.assign(I18N_DE, {
   'Could not decode the impulse response.': 'Impulsantwort ließ sich nicht entschlüsseln.',
   'REW_NOREF': '„{t}“ wurde ohne Zeitreferenz gemessen – Frequenzgang stimmt, aber Laufzeiten zwischen den Wegen fehlen. In REW Loopback oder Akustik-Referenz einschalten.',
   'Distortion': 'Klirr',
-  'Demo data': 'Demo-Daten', 'Create demo': 'Demo erzeugen',
+  'Demo data': 'Demo-Daten', 'Create demo': 'Demo erzeugen', 'sum, all ways': 'Summe, alle Wege', 'skip': 'überspringen', '(+{n} more)': '(+{n} weitere)',
+  'New measurement: “{t}” – use as:': 'Neue Messung: „{t}“ – übernehmen als:', 'REW not connected – demo only': 'REW nicht verbunden – nur Demo',
+  '{n} demo measurements are waiting – made up, not measured.': '{n} Demo-Messungen warten auf Zuordnung – erfunden, nicht gemessen.',
   'DEMO_TIP': 'Demo-Messungen für alle Wege ohne REW: Bei drei Wegen die Datenblatt-Frequenzgänge (Scan-Speak 26W, D7608, D3004) mit Minimalphase und echter Laufzeit zum Mikro aus Entfernung, Winkeln und Treiberpositionen; Klirr und Raum sind erfunden. Nochmal erzeugen = „neu gemessen“ mit Vorher-Kurve.',
   'Mic': 'Mikro', 'Distance': 'Entfernung', 'aimed at': 'angepeilt', 'between ways': 'zwischen Wegen', 'hor.': 'hor.', 'vert.': 'vert.',
   'Horizontal angle off the aimed-at axis (+ = to the right)': 'Horizontaler Winkel zur Achse des angepeilten Treibers (+ = rechts)',
@@ -78,7 +80,7 @@ Object.assign(I18N_EN, {
 
 const REW = { port: +(localStorage.getItem('fpe.rewPort') || 4735), st: '', bad: false, list: null, sel: null, fr: null, busy: false, log: [],
   on: false, down: 0, timer: null, seen: [], target: localStorage.getItem('fpe.rewTarget') || 'sel', pend: null, last: null, ghost: true,
-  loop: { ok: {}, sent: {}, U: null }, mRef: null };
+  loop: { ok: {}, sent: {}, U: null }, mRef: null, pq: [], demoList: [], demoOn: false };
 const rewBase = () => `http://127.0.0.1:${REW.port}`;
 function rewLog(s) { REW.log.push(`[${new Date().toISOString().slice(11, 19)}] ${s}`); if (REW.log.length > 80) REW.log.shift(); }
 
@@ -115,7 +117,7 @@ async function rewConnect() {
   }
   REW.busy = false; rewRender(); rewBarRender();
 }
-function rewStop() { clearInterval(REW.timer); REW.timer = null; REW.on = false; REW.pend = null; }
+function rewStop() { clearInterval(REW.timer); REW.timer = null; REW.on = false; REW.pq = REW.pq.filter(m => m.demo); }
 
 // New measurements show up at the end of REW's list. Anything not seen before is new;
 // if several arrive at once, only the newest is taken.
@@ -189,6 +191,7 @@ async function rewDist(id) {
   return { f: rows.map(r => +r[iF]), fund: iFu >= 0 ? rows.map(r => +r[iFu]) : null, thd: get(iT), noise: get(iN), h };
 }
 async function rewFetchMeas(m) {
+  if (m.demo) return JSON.parse(JSON.stringify(m.demo)); // a fresh copy each time, so ghosts keep the old one
   const M = await rewFetchMeas0(m);
   try { M.dist = await rewDist(m.id); } catch (e) { rewLog(`distortion failed: ${e.message}`); }
   return M;
@@ -237,14 +240,14 @@ function rewApply(m, v) {
   rewGhostReset();
   if (v === 'sum') { S.measPrev['sum/' + p.index] = S.measSum[p.index]; S.measSum[p.index] = m; }
   else { const k = +v.slice(1), ch = p.channels[k]; if (!ch) return false; const key = p.index + '/' + ch.group;
-    m.withFilt = true; m.snap = rewSnap(p, ch); S.measPrev[key] = S.meas[key]; S.meas[key] = m; }
+    if (m.withFilt !== false) { m.withFilt = true; m.snap = rewSnap(p, ch); } S.measPrev[key] = S.meas[key]; S.meas[key] = m; }
   if (!S.view.meas) { S.view.meas = true; const cb = $('#vMeas'); if (cb) cb.checked = true; }
   REW.last = { title: m.name.replace(/^REW: /, ''), to: rewTargetLabel(v), t: new Date() };
   renderAll(); rewBarRender(); toast(m.noRef ? _t('REW_NOREF', { t: REW.last.title }) : _t('“{t}” → {w}', { t: REW.last.title, w: REW.last.to }), !!m.noRef); return true;
 }
 async function rewArrived(m) {
   if (REW.target === 'off') { rewBarRender(); return; }
-  if (REW.target === 'ask' || !rewCur()) { REW.pend = m; rewBarRender(); return; }
+  if (REW.target === 'ask' || !rewCur()) { REW.pq.push(m); rewBarRender(); return; }
   const v = REW.target === 'sel' ? 'k' + S.ci : REW.target;
   try { rewApply(await rewFetchMeas(m), v); } catch (e) { toast(_t('REW answered with an error: {e}', { e: e.message }), 1); }
 }
@@ -300,18 +303,18 @@ async function rewSend() {
 
 // ---------- bar under the top bar (visible while connected) ----------
 function rewBarRender() {
-  const el = $('#rewBar'); if (!el) return; el.hidden = !REW.on; if (!REW.on) { el.innerHTML = ''; return; }
+  const el = $('#rewBar'); if (!el) return; const vis = REW.on || REW.demoOn; el.hidden = !vis; if (!vis) { el.innerHTML = ''; return; }
   const p = rewCur(), tg = rewTargets(), I = rewSendInfo(), U = REW.loop.U, busy = rewBusy(), sel = p ? p.channels[S.ci] : null;
   const tip = _t('Writes this preset into the idle slot and switches the amp to it. The slot that is playing is never written.');
   const opts = [['sel', _t('selected way ({n})', { n: sel ? sel.name : '–' })], ...tg.map(t => [t.v, t.label]), ['ask', _t('ask each time')], ['off', _t('ignore')]];
-  const pend = REW.pend ? `<span>${_t('New in REW: “{t}” – use as:', { t: esc(REW.pend.title) })} ${tg.map(t => `<button class="sm" data-rwa="${t.v}">${esc(t.label)}</button>`).join(' ')}<button class="sm ghost" data-rwa="">×</button></span>` : '';
+  const q = REW.pq[0], pend = q ? `<span>${_t(q.demo ? 'New measurement: “{t}” – use as:' : 'New in REW: “{t}” – use as:', { t: esc(q.title) })} ${tg.map(t => `<button class="sm ${q.suggest === t.v ? 'on' : ''}" data-rwa="${t.v}">${esc(t.label)}</button>`).join(' ')}<button class="sm ghost" data-rwa="" title="${_t('skip')}">×</button>${REW.pq.length > 1 ? ` <small class="muted">${_t('(+{n} more)', { n: REW.pq.length - 1 })}</small>` : ''}</span>` : '';
   const last = REW.last ? `<small class="muted">${esc(_t('“{t}” → {w}', { t: REW.last.title, w: REW.last.to }))} · ${REW.last.t.toTimeString().slice(0, 5)}</small>` : '';
   const send = I ? `<label class="field" title="${tip}">${_t('Work slot')} <select id="rwScr" ${busy ? 'disabled' : ''}>${[1, 2, 3].filter(n => n !== I.home).map(n => `<option ${n === I.scr ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <button class="sm blue" id="rwSend" ${busy || WS.busy ? 'disabled' : ''} title="${tip}">${_t('Send & switch → slot {n}', { n: I.tgt })}</button>`
     : `<small class="muted">${_t('Connect an amp to send.')}</small>`;
   const prog = busy ? `<span class="rwp"><div class="upbar"><i style="width:${Math.round((U.prog || 0) * 100)}%"></i></div><small class="muted">${esc(U.msg || '')}</small></span>`
     : U && U.fin && I ? `<small class="ok">${_t('Slot {n} playing – measure now', { n: I.C.st.preset })}</small>` : '';
-  el.innerHTML = `<span class="dot ${REW.down ? 'off' : ''}" title="${REW.down ? _t('REW not reachable') : 'REW'}"></span><button class="sm ghost" id="rwOpen">REW</button>
+  el.innerHTML = `<span class="dot ${REW.down || !REW.on ? 'off' : ''}" title="${!REW.on ? _t('REW not connected – demo only') : REW.down ? _t('REW not reachable') : 'REW'}"></span><button class="sm ghost" id="rwOpen">REW</button>
     <label class="field">${_t('New measurement →')} <select id="rwTgt">${opts.map(([v, l]) => `<option value="${v}" ${v === REW.target ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     ${pend || last}<span class="sp"></span>${send}${prog}
     <label class="lg" title="${_t('Show the previous measurement of each way as a faint line')}"><input type="checkbox" id="rwGhost" ${REW.ghost ? 'checked' : ''}>${_t('Ghost')}</label>
@@ -328,7 +331,7 @@ function rewPlot(F) { // small log-frequency magnitude preview
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:#0f1418;border-radius:6px">${grid}<polyline points="${pts}" fill="none" stroke="#5aa9e6" stroke-width="1.4"/><text x="4" y="11" fill="#6c7884" font-size="9">${hi} dB</text></svg>`;
 }
 function rewHTML() {
-  const F = REW.fr, list = REW.list, tg = rewTargets();
+  const F = REW.fr, list = rewAllList(), tg = rewTargets();
   const info = F && F.f ? (() => { const ok = F.mag.filter(Number.isFinite);
     return `<p><small>${_t('{n} points · {a} – {b} Hz · level {lo} … {hi} dB · phase: {ph}', { n: F.f.length, a: show(F.f[0], 1), b: show(F.f[F.f.length - 1], 0), lo: show(Math.min(...ok), 1), hi: show(Math.max(...ok), 1), ph: F.ph ? _t('yes') : _t('no') })}</small></p>${rewPlot(F)}
       ${tg.length ? `<div class="db"><small>${_t('Use as:')}</small>${tg.map(t => `<button class="sm" data-rwu="${t.v}">${esc(t.label)}</button>`).join('')}</div>` : ''}`; })()
@@ -338,13 +341,16 @@ function rewHTML() {
     <div class="db"><label>${_t('Port')} <input id="rwPort" class="n" type="number" min="1024" max="65535" value="${REW.port}" style="width:80px"></label><span class="sp"></span>${REW.on ? `<button class="sm" id="rwDis">${_t('Disconnect')}</button>` : ''}<button class="sm blue" id="rwGo" ${REW.busy ? 'disabled' : ''}>${_t('Connect')}</button></div>
     ${REW.st ? `<p class="${REW.bad ? 'bad' : 'ok'}">${esc(REW.st)}</p>` : ''}
     ${list && list.length ? `<p class="muted"><small>${_t('Click a measurement to preview it.')}</small></p>
-      <div style="max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:2px">${list.map(m => `<button class="sm ${REW.sel === m.id ? 'on' : ''}" data-rwm="${esc(m.id)}" style="text-align:left">${esc(m.key)} · ${esc(m.title)}</button>`).join('')}</div>` : ''}
+      <div style="max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:2px">${list.map(m => `<button class="sm ${REW.sel === m.id ? 'on' : ''}" data-rwm="${esc(m.id)}" style="text-align:left">${m.demo ? '' : esc(m.key) + ' · '}${esc(m.title)}</button>`).join('')}</div>` : ''}
     ${info}
     <p class="note">${_t('REW_NOTE')}</p>
     ${demoFormHTML()}
     <div class="db"><button class="sm" id="rwCopy" ${REW.log.length ? '' : 'disabled'}>${_t('Copy details')}</button><span class="sp"></span><button class="sm" id="rwNo">${_t('Close')}</button></div></div>`;
 }
+const rewAllList = () => [...(REW.on && REW.list || []), ...REW.demoList];
 async function rewPreview(id) {
+  const dm = REW.demoList.find(x => x.id === id);
+  if (dm) { const R = dm.demo.rows; REW.sel = id; REW.fr = { f: R.map(r => r[0]), mag: R.map(r => r[1]), ph: R.map(r => r[2]), title: dm.title }; rewRender(); return; }
   REW.sel = id; REW.fr = { msg: _t('Fetching …') }; rewRender();
   try { REW.fr = await rewFR(id); REW.fr.title = (REW.list.find(m => m.id === id) || {}).title || id; }
   catch (e) { rewLog(`FR failed: ${e.message}`); REW.fr = { msg: _t('REW answered with an error: {e}', { e: e.message }), bad: true }; }
@@ -364,7 +370,7 @@ function rewBind() {
     if (e.target.closest('#rwGo')) { const p = +$('#rwPort').value; if (p >= 1024 && p <= 65535) { REW.port = p; localStorage.setItem('fpe.rewPort', p); } rewConnect(); return; }
     if (e.target.closest('#rwDis')) { rewStop(); REW.st = ''; REW.list = null; REW.fr = null; rewRender(); rewBarRender(); return; }
     const m = e.target.closest('[data-rwm]'); if (m && !REW.busy) { rewPreview(m.dataset.rwm); return; }
-    const u = e.target.closest('[data-rwu]'); if (u && REW.fr && REW.fr.f) { const it = REW.list.find(x => x.id === REW.sel); rewFetchMeas(it || { id: REW.sel, title: REW.fr.title }).then(M => { if (rewApply(M, u.dataset.rwu)) rewClose(); }).catch(er => toast(er.message, 1)); return; }
+    const u = e.target.closest('[data-rwu]'); if (u && REW.fr && REW.fr.f) { const it = rewAllList().find(x => x.id === REW.sel); rewFetchMeas(it || { id: REW.sel, title: REW.fr.title }).then(M => { if (rewApply(M, u.dataset.rwu)) rewClose(); }).catch(er => toast(er.message, 1)); return; }
     if (e.target.closest('#rwDemo')) { const nv = (id, lo, hi, d) => { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
       if (rewDemo({ dist: nv('#dmDist', 0.1, 10, 1), aim: $('#dmAim').value, h: nv('#dmH', -90, 90, 0), v: nv('#dmV', -90, 90, 0) })) rewClose(); return; }
     if (e.target.closest('#rwCopy')) {
@@ -373,9 +379,9 @@ function rewBind() {
     } });
   bar.addEventListener('click', e => {
     if (e.target.closest('#rwOpen')) { rewOpen(); return; }
-    if (e.target.closest('#rwOff')) { rewStop(); rewBarRender(); return; }
+    if (e.target.closest('#rwOff')) { rewStop(); REW.demoOn = false; REW.pq = []; rewBarRender(); return; }
     if (e.target.closest('#rwSend')) { rewSend(); return; }
-    const a = e.target.closest('[data-rwa]'); if (a) { const m = REW.pend; REW.pend = null; rewBarRender();
+    const a = e.target.closest('[data-rwa]'); if (a) { const m = REW.pq.shift(); rewBarRender();
       if (m && a.dataset.rwa) rewFetchMeas(m).then(M => rewApply(M, a.dataset.rwa)).catch(er => toast(_t('REW answered with an error: {e}', { e: er.message }), 1)); } });
   bar.addEventListener('change', e => { const t = e.target;
     if (t.id === 'rwTgt') { REW.target = t.value; localStorage.setItem('fpe.rewTarget', t.value); }
@@ -441,7 +447,7 @@ function rewDemo(set) {
   const cm = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], cd = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
   const hp2 = (f, fc, q) => { const s = [0, f / fc]; const s2 = cm(s, s); return cd(s2, [s2[0] + s[0] / q + 1, s2[1] + s[1] / q]); };
   const lp2 = (f, fc, q) => { const s = [0, f / fc]; const s2 = cm(s, s); return cd([1, 0], [s2[0] + s[0] / q + 1, s2[1] + s[1] / q]); };
-  p.channels.forEach((ch, k) => {
+  const made = p.channels.map((ch, k) => {
     const G = geom[k], [lo, hi] = band(k); let rows;
     if (sheet) rows = demoRows(DEMO_DRIVERS[k], G.ang, G.tau, G.db);
     else { const FR = Array.from({ length: 2400 }, (_, i) => 10 * Math.pow(2400, i / 2399)), lvl = [88, 86, 91, 87, 89, 86][k % 6] + G.db;
@@ -452,20 +458,21 @@ function rewDemo(set) {
     const h2 = df.map(f => 0.08 + 2.5 * Math.pow(lo / f, 2) + 0.6 * Math.pow(f / (hi * 2.2), 3)), h3 = df.map(f => 0.04 + 1.4 * Math.pow(lo / f, 2.6) + 0.3 * Math.pow(f / (hi * 2.2), 3));
     const mAt = f => { let j = 0; while (j < rows.length - 2 && rows[j + 1][0] < f) j++; return rows[j][1]; };
     const dist = { f: df, fund: df.map(mAt), thd: df.map((_, i) => Math.hypot(h2[i], h3[i]) * 1.03), noise: null, h: { 2: h2, 3: h3 } };
-    const key = p.index + '/' + ch.group;
-    S.measPrev[key] = S.meas[key];
-    S.meas[key] = { name: `Demo ${run}: ${sheet ? DEMO_DRIVERS[k].name : ch.name}`, kind: 'DEMO', rows, lf: rows.map(r => Math.log(r[0])), maxDb: Math.max(...rows.map(r => r[1])), phase: true, withFilt: false, dist,
-      meta: { dist: set.dist, aim: aimName, h: set.h, v: set.v } };
+    const nm = sheet ? DEMO_DRIVERS[k].name.replace(/^Scan-Speak \w+ /, '') : ch.name;
+    return { k, title: `${nm} solo`, m: { name: `Demo ${run}: ${nm} solo`, kind: 'DEMO', rows, lf: rows.map(r => Math.log(r[0])), maxDb: Math.max(...rows.map(r => r[1])), phase: true, withFilt: false, dist, meta: { dist: set.dist, aim: aimName, h: set.h, v: set.v } } };
   });
-  // measured sum: what the current filters make of the demo drivers, plus a little room ripple
-  const ref = Math.min(...p.channels.map(ch => chLatency(p, ch))), rs = p.channels.map(ch => chResp(p, ch, true, ref)), sc = Math.pow(10, measRef(p) / 20); // FIR responses only exist on the graph's own grid
-  const srows = FREQS.map((f, i) => { const h = rs.reduce((a, r, k) => p.channels[k].mute ? a : [a[0] + r[i][0], a[1] + r[i][1]], [0, 0]); return [f, 20 * Math.log10(Math.max(1e-9, Math.hypot(h[0], h[1]) * sc)) + 0.8 * Math.sin(f / 37) * Math.exp(-f / 3000), Math.atan2(h[1], h[0]) * 180 / Math.PI]; });
+  // measured sum: what the current filters make of these drivers, plus a little room ripple
+  const keys = p.channels.map(ch => p.index + '/' + ch.group), saved = keys.map(k => S.meas[k]); keys.forEach((k, i) => S.meas[k] = made[i].m);
+  let srows; try { const ref = Math.min(...p.channels.map(ch => chLatency(p, ch))), rs = p.channels.map(ch => chResp(p, ch, true, ref)), sc = Math.pow(10, measRef(p) / 20); // FIR responses only exist on the graph's own grid
+    srows = FREQS.map((f, i) => { const h = rs.reduce((a, r, k) => p.channels[k].mute ? a : [a[0] + r[i][0], a[1] + r[i][1]], [0, 0]); return [f, 20 * Math.log10(Math.max(1e-9, Math.hypot(h[0], h[1]) * sc)) + 0.8 * Math.sin(f / 37) * Math.exp(-f / 3000), Math.atan2(h[1], h[0]) * 180 / Math.PI]; });
+  } finally { keys.forEach((k, i) => { if (saved[i]) S.meas[k] = saved[i]; else delete S.meas[k]; }); }
   const sph = unwrapDeg(srows.map(r => r[2])); srows.forEach((r, i) => r[2] = sph[i]);
-  S.measPrev['sum/' + p.index] = S.measSum[p.index];
-  S.measSum[p.index] = { name: `Demo ${run}: Σ`, kind: 'DEMO', rows: srows, lf: srows.map(r => Math.log(r[0])), maxDb: Math.max(...srows.map(r => r[1])), phase: true, meta: { dist: set.dist, aim: aimName, h: set.h, v: set.v } };
-  if (!S.view.meas) { S.view.meas = true; const cb = $('#vMeas'); if (cb) cb.checked = true; }
-  REW.last = { title: `Demo ${run}`, to: `${show(set.dist, 2)} m · ${aimName} · ${show(set.h, 0)}°/${show(set.v, 0)}°`, t: new Date() };
-  renderAll(); rewBarRender(); toast(_t('Demo measurements loaded – they are made up, not measured.')); return true;
+  made.push({ k: 'sum', title: _t('sum, all ways'), m: { name: `Demo ${run}: ${_t('sum, all ways')}`, kind: 'DEMO', rows: srows, lf: srows.map(r => Math.log(r[0])), maxDb: Math.max(...srows.map(r => r[1])), phase: true, meta: { dist: set.dist, aim: aimName, h: set.h, v: set.v } } });
+  // they show up like measurements fresh from REW: in the list, and one after another to assign
+  const tag = `${show(set.dist, 2)} m · ${aimName} · ${show(set.h, 0)}°/${show(set.v, 0)}°`;
+  const items = made.map(x => ({ id: `demo-${run}-${x.k}`, key: '', title: `Demo ${run}: ${x.title} · ${tag}`, demo: x.m, suggest: x.k === 'sum' ? 'sum' : 'k' + x.k }));
+  REW.demoList = [...REW.demoList, ...items].slice(-24); REW.pq.push(...items); REW.demoOn = true;
+  rewBarRender(); toast(_t('{n} demo measurements are waiting – made up, not measured.', { n: items.length })); return true;
 }
 function demoFormHTML() {
   const p = rewCur(); if (!p) return '';
