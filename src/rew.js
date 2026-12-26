@@ -50,6 +50,11 @@ Object.assign(I18N_DE, {
   'REW_UNSYNCED': 'Achtung: Der Amp spielt Slot {n}, der nicht dem Editor entspricht. Die Messung wird so verrechnet, als liefen die Editor-Filter. Erst „Senden & umschalten“, dann messen.',
   'Could not decode the impulse response.': 'Impulsantwort ließ sich nicht entschlüsseln.',
   'REW_NOREF': '„{t}“ wurde ohne Zeitreferenz gemessen – Frequenzgang stimmt, aber Laufzeiten zwischen den Wegen fehlen. In REW Loopback oder Akustik-Referenz einschalten.',
+  'Distortion': 'Klirr',
+  'Harmonic distortion from REW sweeps': 'Klirrfaktor aus REW-Sweeps',
+  'DIST_EMPTY': 'Keine Klirrdaten. Klirr kommt mit jeder Sweep-Messung, die aus REW übernommen wird.',
+  'DIST_NOTE': 'Klirr in % des Grundtons (rechts in dB). Gilt nur für den Messpegel – unter etwa 0,1 % misst man oft eher Mikro und Interface.',
+  'at': 'bei',
   'REW_NOTE': 'Messen in REW, Fusion Master übernimmt jede neue Messung automatisch. Für Laufzeiten zwischen den Wegen in REW mit fester Zeitreferenz messen (Loopback oder Akustik-Referenz).',
 });
 Object.assign(I18N_EN, {
@@ -58,6 +63,8 @@ Object.assign(I18N_EN, {
   'REW_HTTPS': 'This page runs over https – browsers often block requests from there to http://localhost. Open the HTML file locally.',
   'REW_SCRATCH': 'Measuring loop for preset {p}:\n\n“Send & switch” writes your changes alternately into slot {p} and into work slot {s} of “{a}”, and switches to whichever slot was just written. The slot that is playing is never written.\n\nWhatever is in slot {s} now gets overwritten. The work slot plays with the limiter of preset {p}.\n\nAllow this for the session?',
   'REW_NOREF': '“{t}” was measured without a timing reference – the frequency response is fine, but the timing between the ways is missing. Switch on loopback or the acoustic reference in REW.',
+  'DIST_EMPTY': 'No distortion data. Distortion comes with every sweep measurement taken over from REW.',
+  'DIST_NOTE': 'Distortion in % of the fundamental (dB on the right). Only valid for the measuring level – below about 0.1 % you are often measuring the mic and interface instead.',
   'REW_UNSYNCED': 'Heads-up: the amp is playing slot {n}, which does not match the editor. The measurement is treated as if the editor filters were playing. Use “Send & switch” first, then measure.',
   'REW_NOTE': 'Measure in REW; Fusion Master picks up every new measurement by itself. For timing between the ways, measure in REW with a fixed timing reference (loopback or acoustic reference).',
 });
@@ -158,8 +165,29 @@ function rewIRSpec(I) { // same maths as the impulse-response import in parseMea
     rows.push([fk, 20 * Math.log10(Math.max(1e-12, Math.hypot(hr, hi))), Math.atan2(hi, hr) * 180 / Math.PI]); }
   return rows;
 }
-// Phase from the impulse response, absolute level (dB SPL) from REW's own frequency response
+// Distortion of a sweep: a table with columnHeaders like "Freq (Hz)", "Fundamental (dB)", "THD (%)",
+// "Noise (%)", "H2 (%)" … "H9 (%)". Kept as percent of the fundamental, whatever unit REW sends.
+async function rewDist(id) {
+  const r = await rewGet(`/measurements/${encodeURIComponent(id)}/distortion`); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json(), hd = j.columnHeaders || []; let rows = j.data || [];
+  if (rows.length && !Array.isArray(rows[0])) { const n = hd.length, o = []; for (let i = 0; i + n <= rows.length; i += n) o.push(rows.slice(i, i + n)); rows = o; }
+  rewLog(`distortion #${id}: ${rows.length} rows · ${hd.join(' | ')}`);
+  const col = re => hd.findIndex(h => re.test(h)), unit = i => ((hd[i] || '').match(/\(([^)]*)\)/) || [])[1] || '';
+  const iF = col(/^\s*freq/i), iFu = col(/^\s*fund/i), iT = col(/^\s*thd(?!\s*\+)/i), iN = col(/^\s*noise/i);
+  if (iF < 0 || !rows.length) return null;
+  const pct = (v, u, fu) => { if (!Number.isFinite(v)) return NaN; if (/%/.test(u) || !u) return v;
+    const rel = /db/i.test(u) && v > 0 && Number.isFinite(fu) ? v - fu : v; return 100 * Math.pow(10, rel / 20); }; // dB: relative, or absolute SPL above 0
+  const get = i => i < 0 ? null : rows.map(r => pct(+r[i], unit(i), iFu >= 0 ? +r[iFu] : NaN));
+  const h = {}; hd.forEach((t, i) => { const mm = /^\s*H(\d+)/i.exec(t); if (mm) h[mm[1]] = get(i); });
+  return { f: rows.map(r => +r[iF]), fund: iFu >= 0 ? rows.map(r => +r[iFu]) : null, thd: get(iT), noise: get(iN), h };
+}
 async function rewFetchMeas(m) {
+  const M = await rewFetchMeas0(m);
+  try { M.dist = await rewDist(m.id); } catch (e) { rewLog(`distortion failed: ${e.message}`); }
+  return M;
+}
+// Phase from the impulse response, absolute level (dB SPL) from REW's own frequency response
+async function rewFetchMeas0(m) {
   let F = null, rows = null, tref = '', src = 'FR';
   try { F = await rewFR(m.id); } catch (e) { rewLog(`FR failed: ${e.message}`); }
   try { const I = await rewIR(m.id); rows = rewIRSpec(I); tref = I.tref; src = 'IR'; } catch (e) { rewLog(`IR failed: ${e.message} – using the frequency response`); }
@@ -345,3 +373,42 @@ function rewBind() {
     const k = `${S.pi}/${S.ci}/${AMP && AMP.st ? AMP.st.preset : ''}/${!!(AMP && AMP.dev)}/${WS.busy}/${LANG}`; if (k !== REW._bk) { REW._bk = k; rewBarRender(); } }, 500);
 }
 document.addEventListener('DOMContentLoaded', rewBind);
+
+// ---------- distortion view ----------
+// Log % axis (0.01 … 100 %, i.e. −80 … 0 dB below the fundamental). Per way: THD solid,
+// H2 dashed, H3 dotted; the previous measurement's THD as a ghost; the measured sum in white.
+function rewDrawDist(x, W, H, p) {
+  G = { handles: [] };
+  const padL = 52, padR = 44, padT = 10, padB = 22, mH = H - padT - padB, P0 = 0.01, P1 = 100;
+  const fx = f => padL + (W - padL - padR) * Math.log(f / FMIN) / Math.log(FMAX / FMIN), yp = v => padT + mH * Math.log(P1 / v) / Math.log(P1 / P0);
+  G.xf = px => FMIN * Math.pow(FMAX / FMIN, (px - padL) / (W - padL - padR));
+  x.font = '11px ui-monospace, Consolas, monospace'; x.textBaseline = 'middle';
+  for (let d = 1; d <= 10000; d *= 10) for (let k = 1; k < 10; k++) { const f = d * k; if (f < FMIN || f > FMAX) continue;
+    x.strokeStyle = k === 1 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(fx(f) + .5, padT); x.lineTo(fx(f) + .5, padT + mH); x.stroke(); }
+  for (let e = -2; e <= 2; e++) for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v < P0 || v > P1) continue; const y = Math.round(yp(v)) + .5;
+    x.strokeStyle = m === 1 ? '#2c3540' : '#1a2027'; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - padR, y); x.stroke();
+    if (m === 1) { x.fillStyle = '#7d8896'; x.textAlign = 'right'; x.fillText(show(v, Math.max(0, -e)) + ' %', padL - 6, y); x.textAlign = 'left'; x.fillText(20 * (e - 2) + ' dB', W - padR + 6, y); } }
+  x.fillStyle = '#7d8896'; x.textAlign = 'center';
+  for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) x.fillText(f >= 1000 ? f / 1000 + 'k' : f, fx(f), H - 10);
+  const curve = (D, arr, col, w, dash) => { if (!arr) return; x.save(); x.beginPath(); x.rect(padL, padT, W - padL - padR, mH); x.clip(); x.strokeStyle = col; x.lineWidth = w; x.setLineDash(dash || []); x.beginPath(); let on = false;
+    D.f.forEach((f, i) => { const v = arr[i]; if (!(f >= FMIN && f <= FMAX) || !(v > 0)) { on = false; return; } const X = fx(f), Y = yp(Math.max(P0 / 2, Math.min(P1 * 2, v))); on ? x.lineTo(X, Y) : x.moveTo(X, Y); on = true; }); x.stroke(); x.restore(); };
+  const ser = [];
+  p.channels.forEach((ch, k) => { if (S.view.hide[k]) return; const key = p.index + '/' + ch.group, m = S.meas[key], g = S.measPrev && S.measPrev[key];
+    if (REW.ghost && g && g.dist) curve(g.dist, g.dist.thd, CH_COL[k % 6] + '55', 1.1, [2, 3]);
+    if (m && m.dist) ser.push({ D: m.dist, col: CH_COL[k % 6], w: k === S.ci ? 2.2 : 1.5, name: ch.name }); });
+  const ms = S.measSum && S.measSum[p.index], gs = S.measPrev && S.measPrev['sum/' + p.index];
+  if (REW.ghost && gs && gs.dist) curve(gs.dist, gs.dist.thd, '#e9edf155', 1.1, [2, 3]);
+  if (ms && ms.dist) ser.push({ D: ms.dist, col: '#e9edf1', w: 1.6, name: 'Σ' });
+  ser.forEach(s => { curve(s.D, s.D.h[2], s.col + 'cc', 1.1, [5, 3]); curve(s.D, s.D.h[3], s.col + 'cc', 1.1, [1.5, 3]); curve(s.D, s.D.thd, s.col, s.w); });
+  if (!ser.length) { x.fillStyle = '#7d8896'; x.textAlign = 'center'; x.fillText(_t('DIST_EMPTY'), padL + (W - padL - padR) / 2, padT + mH / 2); }
+  else { x.textAlign = 'left'; x.fillStyle = '#aab4bf'; const lx = padL + 8; let ly = padT + 10; // key to the line styles
+    [['THD', []], ['H2', [5, 3]], ['H3', [1.5, 3]]].forEach(([t, d]) => { x.strokeStyle = '#aab4bf'; x.lineWidth = 1.3; x.setLineDash(d); x.beginPath(); x.moveTo(lx, ly); x.lineTo(lx + 22, ly); x.stroke(); x.setLineDash([]); x.fillText(t, lx + 28, ly); ly += 14; }); }
+  const fmt = v => !(v > 0) ? '–' : v >= 10 ? show(v, 0) : v >= 1 ? show(v, 1) : v >= 0.1 ? show(v, 2) : show(v, 3);
+  if (S.cursor && ser.length) { const f = G.xf(S.cursor.px);
+    if (f >= FMIN && f <= FMAX) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, padT + mH); x.stroke(); x.setLineDash([]);
+      const parts = [fShow(f) + ' Hz'];
+      ser.forEach(s => { const D = s.D; let i = 0, bd = 1e9; D.f.forEach((v, j) => { const d = Math.abs(Math.log(v / f)); if (d < bd) { bd = d; i = j; } }); if (bd > 0.2) return;
+        parts.push(`<b style="color:${s.col}">${esc(s.name)}</b> THD ${fmt(D.thd && D.thd[i])} % (H2 ${fmt(D.h[2] && D.h[2][i])}, H3 ${fmt(D.h[3] && D.h[3][i])})${D.fund ? ` ${_t('at')} ${show(D.fund[i], 0)} dB` : ''}`); });
+      $('#readout').innerHTML = parts.join(' &nbsp;·&nbsp; '); return; } }
+  $('#readout').innerHTML = _t('DIST_NOTE');
+}

@@ -606,6 +606,7 @@ function draw() {
   const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
   const p = S.model.presets[S.pi];
   if (S.view.time) return drawTime(x, W, H, p);
+  if (S.view.dist) return rewDrawDist(x, W, H, p);
   const useMeas = S.view.meas;
   const ref = Math.min(...p.channels.map(ch => chLatency(p, ch)));
   const resp = p.channels.map(ch => chResp(p, ch.mute ? { ...ch, mute: false } : ch, useMeas, ref)); // show muted ways faded
@@ -776,7 +777,7 @@ function renderAll() {
   $('#chans').innerHTML = chHTML(p, p.channels[S.ci], S.ci);
   $('#ltCh').innerHTML = p.channels.map((ch, k) => `<option value="${k}" ${k === S.ci ? 'selected' : ''}>${esc(ch.name)}</option>`).join('');
   renderReport(); renderAssist(); renderGeo(); renderBaf(); renderTiming(); renderEq(); renderLim(); updUndo(); draw();
-  $$('#vMode button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'time') === !!S.view.time));
+  $$('#vMode button').forEach(b => b.classList.toggle('on', b.dataset.v === (S.view.dist ? 'dist' : S.view.time ? 'time' : 'freq')));
 }
 function chassisOf(ch) { if (typeof DRV === 'undefined' || !DRV.list) return ''; const d = DRV.list.find(x => x.assign === ch.name); return d ? d.name : ''; }
 const chAudible = (p, k) => { if (typeof AMP !== 'undefined' && AMP.dev && AMP.st && AMP.um != null && WS.cur.members.includes(AMP.info.serial)) return !((ampEff(AMP) >> (+p.channels[k].group - 1)) & 1); return !p.channels[k].mute; };
@@ -1205,7 +1206,7 @@ function bindEvents() {
   $('#vPre').onchange = e => { S.view.pre = e.target.checked; draw(); };
   $('#vBaf2').onchange = e => { S.view.baf = e.target.checked; const c = $('#vBaf'); if (c) c.checked = e.target.checked; draw(); };
   $('#vMeas').onchange = e => { S.view.meas = e.target.checked; draw(); renderAssist(); };
-  $('#vMode').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view.time = b.dataset.v === 'time'; $$('#vMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fOnly').style.display = S.view.time ? 'none' : ''; draw(); };
+  $('#vMode').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view.time = b.dataset.v === 'time'; S.view.dist = b.dataset.v === 'dist'; $$('#vMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fOnly').style.display = S.view.time || S.view.dist ? 'none' : ''; draw(); };
   $('#assist').onclick = e => { const b = e.target.closest('[data-assist]'); if (b) applyAssist(+b.dataset.assist); };
   const geoBox = $('#geobox');
   geoBox.addEventListener('change', e => { const t = e.target, g = geo(), B = baf();
