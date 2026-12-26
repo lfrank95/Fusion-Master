@@ -55,6 +55,8 @@ Object.assign(I18N_DE, {
   'hor. angles': 'hor. Winkel', 'One set of measurements per horizontal angle, separated by commas': 'Je horizontalem Winkel ein Satz Messungen, mit Komma getrennt',
   'Show the measurements taken at this mic angle': 'Messungen dieses Mikrowinkels zeigen',
   'Use all as suggested': 'Alle wie vorgeschlagen', 'suggested': 'vorgeschlagen', 'in use here': 'hier in Verwendung',
+  'Convert to': 'Umrechnen auf', 'as measured': 'wie gemessen', 'listening position': 'Hörplatz', 'needs distance and aimed-at way to convert': 'zum Umrechnen fehlen Entfernung und angepeilter Weg',
+  'RP_TIP': 'Rechnet Laufzeit und Pegel jedes Wegs so um, als wäre auf diese Entfernung (gleiche Achse und Winkel) oder am Hörplatz gemessen worden. Nutzt die Mikro-Angaben der Messung und die Treiberpositionen unter „Treiber & Abstrahlung“. Zeiten exakt, Pegel nach Entfernung (nah dran nur ungefähr), Abstrahlung bei anderem Winkel wird nicht umgerechnet.',
   'Demo data': 'Demo-Daten', 'Create demo': 'Demo erzeugen', 'sum, all ways': 'Summe, alle Wege', 'skip': 'überspringen', '(+{n} more)': '(+{n} weitere)',
   'New measurement: “{t}” – use as:': 'Neue Messung: „{t}“ – übernehmen als:', 'REW not connected – demo only': 'REW nicht verbunden – nur Demo',
   '{n} demo measurements are waiting – made up, not measured.': '{n} Demo-Messungen warten auf Zuordnung – erfunden, nicht gemessen.',
@@ -76,6 +78,7 @@ Object.assign(I18N_EN, {
   'REW_SCRATCH': 'Measuring loop for preset {p}:\n\n“Send & switch” writes your changes alternately into slot {p} and into work slot {s} of “{a}”, and switches to whichever slot was just written. The slot that is playing is never written.\n\nWhatever is in slot {s} now gets overwritten. The work slot plays with the limiter of preset {p}.\n\nAllow this for the session?',
   'REW_NOREF': '“{t}” was measured without a timing reference – the frequency response is fine, but the timing between the ways is missing. Switch on loopback or the acoustic reference in REW.',
   'DEMO_TIP': 'Demo measurements for every way without REW: with three ways the datasheet curves (Scan-Speak 26W, D7608, D3004) with minimum phase and the real flight time to the mic from distance, angles and driver positions; distortion and room are made up. Create again = “measured again”, with a ghost.',
+  'RP_TIP': 'Converts each way’s timing and level as if measured at this distance (same axis and angles) or at the listening position. Uses the measurement’s mic data and the driver positions under “Drivers & directivity”. Times exact, level by distance (only approximate close up); directivity at a different angle is not converted.',
   'DIST_EMPTY': 'No distortion data. Distortion comes with every sweep measurement taken over from REW.',
   'DIST_NOTE': 'Distortion in % of the fundamental (dB on the right). Only valid for the measuring level – below about 0.1 % you are often measuring the mic and interface instead.',
   'REW_UNSYNCED': 'Heads-up: the amp is playing slot {n}, which does not match the editor. The measurement is treated as if the editor filters were playing. Use “Send & switch” first, then measure.',
@@ -518,7 +521,9 @@ function measMetaHTML(p, m) {
     <label class="field">${_t('Distance')} ${num('dist', M.dist, 52)} m</label>
     <label class="field">${_t('aimed at')} <select data-mm="aim">${opts.map(([v, l]) => `<option value="${esc(v)}" ${(M.aim || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     <label class="field" title="${_t('Horizontal angle off the aimed-at axis (+ = to the right)')}">${_t('hor.')} ${num('h', M.h, 44)}°</label>
-    <label class="field" title="${_t('Vertical angle off the aimed-at axis (+ = above)')}">${_t('vert.')} ${num('v', M.v, 44)}°</label></div>`;
+    <label class="field" title="${_t('Vertical angle off the aimed-at axis (+ = above)')}">${_t('vert.')} ${num('v', M.v, 44)}°</label>
+    ${(() => { if (!S.view.rp) return ''; const ch = p.channels.find(c => S.meas[p.index + '/' + c.group] === m), R = ch && measReproj(p, ch, m);
+      return R ? `<small class="mono muted" title="${_t('RP_TIP')}">→ ${S.view.rp === 'lp' ? _t('listening position') : S.view.rp + ' m'}: ${R.dt >= 0 ? '+' : ''}${show(R.dt * 1000, 3)} ms · ${show(20 * Math.log10(R.g), 1)} dB</small>` : `<small class="warn">${_t('needs distance and aimed-at way to convert')}</small>`; })()}</div>`;
 }
 function measMetaSet(t, k) {
   const p = rewCur(); if (!p || k == null) return; const m = S.meas[p.index + '/' + p.channels[k].group]; if (!m) return;
@@ -594,3 +599,24 @@ function rewAngUI(p) { // called at the start of draw()
 }
 document.addEventListener('DOMContentLoaded', () => { const el = $('#vAng'); if (el) el.addEventListener('click', e => { const b = e.target.closest('[data-ang]'); if (!b || !S.model) return;
   S.view.ang = b.dataset.ang; REW.angVer = (REW.angVer || 0) + 1; renderAll(); }); });
+
+// ---------- converting a measurement to another mic position ----------
+// From the mic data (distance, aimed-at way, angles) and the driver positions in "Drivers & directivity":
+// each way's path to the real mic and to the wanted one (N m on the same axis and angles, or the
+// listening position). Time follows the path difference exactly; level by distance (point source,
+// so close up – roughly under 3× the cone size – only approximate). Directivity at the new angle isn't
+// changed: magnitude stays what the mic saw.
+function drvPos(ch) { return { x: bafCh(ch).x, y: geoCh(ch).h, z: -(geoCh(ch).d || 0) / 10 }; } // cm
+function micPos(p, M, distM) {
+  const A = p.channels.find(c => c.name === M.aim), pts = A ? [drvPos(A)] : p.channels.map(drvPos);
+  const a = { x: pts.reduce((s, q) => s + q.x, 0) / pts.length, y: pts.reduce((s, q) => s + q.y, 0) / pts.length, z: pts.reduce((s, q) => s + q.z, 0) / pts.length };
+  const D = distM * 100, hr = (M.h || 0) * Math.PI / 180, vr = (M.v || 0) * Math.PI / 180;
+  return { x: a.x + D * Math.cos(vr) * Math.sin(hr), y: a.y + D * Math.sin(vr), z: a.z + D * Math.cos(vr) * Math.cos(hr) };
+}
+function lpPos() { const g = geo(), B = baf(); return { x: B.w / 2, y: g.ear, z: g.dist }; }
+const pathTo = (ch, P) => { const q = drvPos(ch); return Math.hypot(P.x - q.x, P.y - q.y, P.z - q.z); };
+function measReproj(p, ch, m) {
+  const t = S.view.rp, M = m && m.meta; if (!t || !M || !(M.dist > 0) || !M.aim) return null;
+  const d0 = pathTo(ch, micPos(p, M, M.dist)), d1 = pathTo(ch, t === 'lp' ? lpPos() : micPos(p, M, t));
+  return { dt: (d1 - d0) / 34300, g: d0 / d1 };
+}

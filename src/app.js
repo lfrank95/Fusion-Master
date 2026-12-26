@@ -400,10 +400,11 @@ function chResp(p, ch, withMeas, refUs, freqs) {
   const m = withMeas ? S.meas[p.index + '/' + ch.group] : null;
   if (bafOn(ch)) { const hb = baffleResp(ch, freqs); for (let i = 0; i < e.length; i++) e[i] = cmul(e[i], hb[i]); }
   if (!m) return e;
-  const sc = Math.pow(10, -measRef(p) / 20);
+  const sc = Math.pow(10, -measRef(p) / 20), RP = typeof measReproj === 'function' ? measReproj(p, ch, m) : null; // RP: as if measured elsewhere (time and level per way)
   // "measured with filters": measurement / filters at load time × filters now
   const e0 = m.withFilt ? elecResp(m.snap.p, m.snap.ch, freqs, refUs, 0) : null;
   return freqs.map((f, i) => { let h = measAt(m, Math.max(f, 1)); h = [h[0] * sc, h[1] * sc];
+    if (RP) { const w = -2 * Math.PI * f * RP.dt; h = cmul(h, [RP.g * Math.cos(w), RP.g * Math.sin(w)]); }
     if (e0) { const a0 = Math.hypot(...e0[i]), d = a0 >= 1e-4 ? e0[i] : a0 > 0 ? [e0[i][0] / a0 * 1e-4, e0[i][1] / a0 * 1e-4] : [1e-4, 0]; return cmul(h, cdiv(e[i], d)); }
     return cmul(h, e[i]); });
 }
@@ -1223,7 +1224,8 @@ function measTau(m) {
 function wayArrivals(p, ref) { // per way: arrival time (s) as the graph shows it, measured ways only
   return p.channels.map(ch => { const m = S.meas[p.index + '/' + ch.group]; if (!m || !m.phase) return null;
     let lat0 = 0; if (m.withFilt && m.snap) { try { lat0 = chLatency(m.snap.p, m.snap.ch); } catch (e) { lat0 = 0; } }
-    return measTau(m) + (chLatency(p, ch) - lat0 - ref) * 1e-6; });
+    const RP = typeof measReproj === 'function' ? measReproj(p, ch, m) : null;
+    return measTau(m) + (RP ? RP.dt : 0) + (chLatency(p, ch) - lat0 - ref) * 1e-6; });
 }
 function phaseRef(p, ref) { // the earliest way's arrival = common delay taken out of the phase plot
   let best = null, fmax = Infinity;
@@ -1284,6 +1286,7 @@ function bindEvents() {
   $('#copyTo').onchange = e => { const t = e.target.value; if (t === '') return; copyPreset(S.pi, +t); e.target.value = ''; };
   $('#legend').onchange = e => { if (e.target.id === 'vSum') S.view.sum = e.target.checked; else S.view.hide[+e.target.dataset.hide] = !e.target.checked; draw(); };
   $('#vPhase').onchange = e => { S.view.phase = e.target.checked; $('#vPhRefL').hidden = !S.view.phase; draw(); };
+  $('#vRp').onchange = e => { const v = e.target.value; S.view.rp = v === 'lp' ? 'lp' : v ? +v : null; renderAll(); };
   $('#vPhWay').onchange = e => { S.view.phWay = e.target.value || null; draw(); };
   $('#vPhRef').onchange = e => { const v = parseFloat(String(e.target.value).replace(',', '.')); S.view.phOff = Number.isFinite(v) ? Math.max(-5, Math.min(5, v)) : 0; e.target.value = show(S.view.phOff, 2); draw(); };
   $('#vPre').onchange = e => { S.view.pre = e.target.checked; draw(); };
