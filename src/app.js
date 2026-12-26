@@ -350,7 +350,9 @@ function firResp(key) {
 }
 function chLatency(p, ch) { // µs
   let t = p.gdelay + ch.delay;
-  const fc = firCoefs(p, ch); if (fc && fc.c.length) { const c = fc.c; let m = 0, mi = 0; c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); mi = i; } }); t += mi / S.fs * 1e6; }
+  const fc = firCoefs(p, ch); if (fc && fc.c.length) { const c = fc.c; let m = 0, mi = 0;
+    if (ch.fir && ch.fir.src === 'gen') mi = c.length >> 1; // generated FIRs are built around their centre; a phase EQ moves the peak but not the timing
+    else c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); mi = i; } }); t += mi / S.fs * 1e6; }
   if (inFirOn(p)) { const c = S.firData[p.infir.key]; let m = 0, mi = 0; c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); mi = i; } }); t += mi / S.fs * 1e6; }
   return t;
 }
