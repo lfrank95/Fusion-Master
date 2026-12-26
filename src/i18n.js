@@ -3,6 +3,7 @@
 // Long texts use an ID as key (e.g. 'LIM_NOTE'); their English version is in I18N_EN.
 // Placeholders: _t('Preset {n} read', { n: 2 }).
 const I18N_DE = {
+  'auto': 'auto', 'Phase range, centred on 0°': 'Phasenbereich, um 0° zentriert', 'Phase incl. delay, crossover and flight time (reference: earliest way, {t} ms)': 'Phase inkl. Delay, Weiche und Laufzeit (Bezug: frühester Weg, {t} ms)',
   'emulate distance': 'Abstand emulieren',
   'converted': 'umgerechnet', 'TRP_TIP': 'An: Zeiten auf die Mikroposition unter „Umrechnen auf“ umgerechnet (ohne Wahl: 1 m vor dem obersten Weg). Aus: Zeiten wie gemessen.', 'times converted to the chosen mic position': 'Zeiten auf die gewählte Mikroposition umgerechnet',
   'Group delay': 'Gruppenlaufzeit', 'group delay': 'Gruppenlaufzeit',
