@@ -3,6 +3,7 @@
 // Long texts use an ID as key (e.g. 'LIM_NOTE'); their English version is in I18N_EN.
 // Placeholders: _t('Preset {n} read', { n: 2 }).
 const I18N_DE = {
+  'earliest way': 'frühester Weg', 'phase without {t} ms flight time (reference: {w})': 'Phase ohne {t} ms Laufzeit (Bezug: {w})',
   'Reference': 'Bezug', 'PHREF_TIP': 'Verschiebt den Zeitbezug der Phasendarstellung für alle Wege gleich (nur Anzeige, ändert nichts am Klang). 0 = frühester gemessener Weg liegt flach.',
   'phase without {t} ms flight time (earliest way: {w})': 'Phase ohne {t} ms Laufzeit (frühester Weg: {w})', 'phase shifted by {t} ms': 'Phase um {t} ms verschoben',
   'Impulse': 'Impuls', 'Step': 'Sprung',
