@@ -3,6 +3,7 @@
 // Long texts use an ID as key (e.g. 'LIM_NOTE'); their English version is in I18N_EN.
 // Placeholders: _t('Preset {n} read', { n: 2 }).
 const I18N_DE = {
+  'Group delay': 'Gruppenlaufzeit', 'group delay': 'Gruppenlaufzeit',
   'real flight time': 'echte Laufzeit', 'from the timing reference': 'ab Zeitbezug der Messung',
   'TABS_TIP': 'An: Impulse an ihrer echten Ankunft, 0 ms = Zeitbezug der Messung. Aus: 0 ms = Spitze der Summe.',
   'impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out': 'Impuls und Sprung an ihrer echten Ankunft: 0 ms = Zeitbezug der Messung, gemeinsame DSP-Latenz von {l} ms abgezogen',

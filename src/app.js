@@ -766,22 +766,55 @@ function drawTime(x, W, H, p) {
   const n0 = Math.max(0, P - pre), n1 = Math.min(N - 1, P + post);
   const step = a => { const o = new Float64Array(n1 - n0 + 1); let acc = 0; for (let n = 0; n < n0; n++) acc += a[n]; for (let n = n0; n <= n1; n++) { acc += a[n]; o[n - n0] = acc; } return o; };
   const stS = step(irS), sm = Math.max(...stS.map(Math.abs)) || 1;
-  const padL = 44, padR = 12, padT = 10, padB = 22, gap = 22, h2 = (H - padT - padB - gap) / 2;
-  const tx = n => padL + (W - padL - padR) * (n - n0) / (n1 - n0), y1 = v => padT + h2 / 2 - v * h2 / 2 * 0.95, y2 = v => padT + h2 + gap + h2 / 2 - v * h2 / 2 * 0.95;
+  // three layers: impulse and step on a time axis, group delay (phase turned into time) on a frequency axis
+  const padL = 44, padR = 12, padT = 10, padB = 22, gap = 16, av = H - padT - padB - 2 * gap - 16, h2 = av * 0.29, hg = av - 2 * h2;
+  const T2 = padT + h2 + gap, TL = T2 + h2 + 12, T3 = T2 + h2 + gap + 16; // step top, time labels, group delay top
+  const tx = n => padL + (W - padL - padR) * (n - n0) / (n1 - n0), y1 = v => padT + h2 / 2 - v * h2 / 2 * 0.95, y2 = v => T2 + h2 / 2 - v * h2 / 2 * 0.95;
   x.font = '11px ui-monospace, Consolas, monospace'; x.textBaseline = 'middle';
   const ms0 = Math.ceil((n0 - P) / S.fs * 1000), ms1 = Math.floor((n1 - P) / S.fs * 1000);
-  for (let ms = ms0; ms <= ms1; ms++) { const X = Math.round(tx(P + ms * S.fs / 1000)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, padT); x.lineTo(X, padT + h2); x.moveTo(X, padT + h2 + gap); x.lineTo(X, H - padB); x.stroke();
-    x.fillStyle = '#7d8896'; x.textAlign = 'center'; x.fillText(ms + ' ms', X, H - 10); }
+  for (let ms = ms0; ms <= ms1; ms++) { const X = Math.round(tx(P + ms * S.fs / 1000)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, padT); x.lineTo(X, padT + h2); x.moveTo(X, T2); x.lineTo(X, T2 + h2); x.stroke();
+    x.fillStyle = '#7d8896'; x.textAlign = 'center'; x.fillText(ms + ' ms', X, TL); }
   [[y1, _t('Impulse')], [y2, _t('Step')]].forEach(([y, l]) => { x.strokeStyle = '#2c3540'; x.beginPath(); x.moveTo(padL, Math.round(y(0)) + .5); x.lineTo(W - padR, Math.round(y(0)) + .5); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = 'left'; x.fillText(l, padL + 4, y(0.9)); });
-  const plot = (arr, y, col, lw, dash, off) => { x.save(); x.beginPath(); x.rect(padL, 0, W - padL - padR, H); x.clip(); x.strokeStyle = col; x.lineWidth = lw; x.setLineDash(dash || []); x.beginPath();
+  const plot = (arr, y, col, lw, dash, off) => { x.save(); x.beginPath(); x.rect(padL, 0, W - padL - padR, T2 + h2); x.clip(); x.strokeStyle = col; x.lineWidth = lw; x.setLineDash(dash || []); x.beginPath();
     for (let n = n0; n <= n1; n++) { const v = off ? arr[n - n0] : arr[n]; const X = tx(n), Y = y(v); n === n0 ? x.moveTo(X, Y) : x.lineTo(X, Y); } x.stroke(); x.restore(); };
   vis.forEach(k => { plot(irs[k].map(v => v / pm), y1, CH_COL[k % 6], k === S.ci ? 1.6 : 1.1); plot([...step(irs[k])].map(v => v / sm), y2, CH_COL[k % 6], k === S.ci ? 1.6 : 1.1, null, true); });
   if (S.view.sum) { plot(irS.map(v => v / pm), y1, '#e9edf1', 1.4, [5, 3]); plot([...stS].map(v => v / sm), y2, '#e9edf1', 1.6, [5, 3], true); }
   if (abs) p.channels.forEach((ch, k) => { const v = ARR[k]; if (v == null || S.view.hide[k]) return; const X = Math.round(tx(v * S.fs)) + .5; // arrival markers
-    x.save(); x.strokeStyle = CH_COL[k % 6]; x.globalAlpha = .7; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X, padT); x.lineTo(X, H - padB); x.stroke(); x.restore();
+    x.save(); x.strokeStyle = CH_COL[k % 6]; x.globalAlpha = .7; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X, padT); x.lineTo(X, T2 + h2); x.stroke(); x.restore();
     x.fillStyle = CH_COL[k % 6]; x.textAlign = 'left'; x.fillText(`${ch.name} ${show(v * 1000, 3)}`, X + 3, padT + 10 + 12 * k); });
-  G.time = { tx, n0, n1, P };
-  if (S.cursor) { const n = n0 + (S.cursor.px - padL) / (W - padL - padR) * (n1 - n0); if (n >= n0 && n <= n1) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, H - padB); x.stroke(); x.setLineDash([]);
+  // group delay: −dφ/dω of every way and of the sum, with the same time origin as above (so the
+  // real or converted flight time is in it), smoothed to 1/24 octave, faded where a way doesn't count
+  const df = S.fs / N, gdOf = spec => { const o = []; for (let f = 20; f <= 20000; f *= Math.pow(2, 1 / 24)) { const a = Math.max(1, Math.floor(f / 1.03 / df)), b = Math.min(N / 2 - 2, Math.ceil(f * 1.03 / df));
+      let sw = 0, sg = 0, sm2 = 0; for (let i = a; i <= b; i++) { const u = spec[i + 1], v = spec[i - 1], re = u[0] * v[0] + u[1] * v[1], im = u[1] * v[0] - u[0] * v[1], w = spec[i][0] ** 2 + spec[i][1] ** 2;
+        sg += w * -Math.atan2(im, re) / (2 * Math.PI * 2 * df); sw += w; sm2 += w; }
+      o.push([f, sw ? sg / sw * 1000 - P / S.fs * 1000 : NaN, 10 * Math.log10(sm2 / Math.max(1, b - a + 1) + 1e-30)]); } return o; };
+  const GD = {}; vis.forEach(k => GD[k] = gdOf(specs[k])); const GS = S.view.sum ? gdOf(sumS) : null;
+  const topL = (GD[vis[0]] || []).map((_, i) => Math.max(...vis.map(k => GD[k][i][2])));
+  const relv = []; vis.forEach(k => GD[k].forEach((g, i) => { if (g[2] > topL[i] - 20 && Number.isFinite(g[1])) relv.push(g[1]); })); relv.sort((a, b) => a - b);
+  let g0 = relv.length ? relv[Math.floor(relv.length * 0.02)] : -1, g1 = relv.length ? relv[Math.floor(relv.length * 0.98)] : 5;
+  if (abs) { g0 = Math.min(...arr) * 1000 - 0.5; g1 = Math.max(...arr) * 1000 + 2.5; } // around the arrivals: the bass's long group delay below ~50 Hz runs off the top
+  else { g0 = Math.max(g0, -1); g1 = Math.min(g1, 4); }
+  g0 = Math.floor(g0 * 2) / 2; g1 = Math.ceil(g1 * 2) / 2; if (g1 - g0 < 1) g1 = g0 + 1;
+  const gfx = f => padL + (W - padL - padR) * Math.log(f / 20) / Math.log(1000), gy = v => T3 + hg * (g1 - v) / (g1 - g0);
+  for (let d = 10; d <= 10000; d *= 10) for (let m = 1; m < 10; m++) { const f = d * m; if (f < 20 || f > 20000) continue; x.strokeStyle = m === 1 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(gfx(f) + .5, T3); x.lineTo(gfx(f) + .5, T3 + hg); x.stroke(); }
+  const gst = g1 - g0 > 6 ? 2 : g1 - g0 > 3 ? 1 : 0.5; x.textAlign = 'right';
+  for (let v = Math.ceil(g0 / gst) * gst; v <= g1; v += gst) { const y = Math.round(gy(v)) + .5; x.strokeStyle = '#1c232b'; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - padR, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(show(v, gst < 1 ? 1 : 0), padL - 4, y); }
+  x.textAlign = 'center'; x.fillStyle = '#7d8896'; for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) x.fillText(f >= 1000 ? f / 1000 + 'k' : f, gfx(f), H - 10);
+  x.textAlign = 'left'; x.fillText(_t('Group delay') + ' (ms)', padL + 4, T3 + 10);
+  const gplot = (A, col, lw, dash, faded) => { x.save(); x.beginPath(); x.rect(padL, T3, W - padL - padR, hg); x.clip(); x.lineWidth = lw; x.setLineDash(dash || []);
+    for (const strong of [false, true]) { x.strokeStyle = strong ? col : col.slice(0, 7) + '40'; x.beginPath(); let on = false;
+      A.forEach((g, i) => { const ok = Number.isFinite(g[1]) && (!strong || !faded || !faded[i]); if (!ok) { on = false; return; } const X = gfx(g[0]), Y = gy(g[1]); on ? x.lineTo(X, Y) : x.moveTo(X, Y); on = true; }); x.stroke(); }
+    x.restore(); };
+  if (abs) p.channels.forEach((ch, k) => { const v = ARR[k]; if (v == null || S.view.hide[k]) return; const Y = Math.round(gy(v * 1000)) + .5; // arrival = pure flight time
+    x.save(); x.strokeStyle = CH_COL[k % 6]; x.globalAlpha = .5; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(padL, Y); x.lineTo(W - padR, Y); x.stroke(); x.restore(); });
+  vis.forEach(k => gplot(GD[k], CH_COL[k % 6], k === S.ci ? 1.8 : 1.2, null, GD[k].map((g, i) => g[2] <= topL[i] - 20)));
+  if (GS) gplot(GS, '#e9edf1', 1.3, [5, 3]);
+  G.time = { tx, n0, n1, P, T3 };
+  if (S.cursor && S.cursor.py >= T3) { const f = 20 * Math.pow(1000, (S.cursor.px - padL) / (W - padL - padR));
+    if (f >= 20 && f <= 20000) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, T3); x.lineTo(S.cursor.px + .5, T3 + hg); x.stroke(); x.setLineDash([]);
+      const j = Math.max(0, Math.min((GD[vis[0]] || []).length - 1, Math.round(Math.log2(f / 20) * 24)));
+      $('#readout').innerHTML = [fShow(f) + ' Hz', ...vis.map(k => `<b style="color:${CH_COL[k % 6]}">${esc(p.channels[k].name)}</b> ${show(GD[k][j][1], 3)} ms`), ...(GS ? [`<b>Σ</b> ${show(GS[j][1], 3)} ms`] : [])].join(' &nbsp;·&nbsp; ') + ' ' + _t('group delay'); return; } }
+  if (S.cursor) { const n = n0 + (S.cursor.px - padL) / (W - padL - padR) * (n1 - n0); if (n >= n0 && n <= n1) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, T2 + h2); x.stroke(); x.setLineDash([]);
     $('#readout').innerHTML = `t = ${show((n - P) / S.fs * 1000, 3)} ms (${Math.round(n - P)} smp) ${abs ? _t('from the timing reference') : _t('relative to the sum peak')}`; } }
   else $('#readout').innerHTML = (S.view.meas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic (measurement × filters)') : _t('Electrical (filters only)')) + ' · ' + (abs ? _t('impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out', { l: show(ref / 1000, 2) }) : _t('impulse and step, 0 ms = peak of the sum, above 20 kHz faded out'));
 }
