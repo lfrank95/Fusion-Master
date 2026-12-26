@@ -3,6 +3,7 @@
 // Long texts use an ID as key (e.g. 'LIM_NOTE'); their English version is in I18N_EN.
 // Placeholders: _t('Preset {n} read', { n: 2 }).
 const I18N_DE = {
+  'Impulse': 'Impuls', 'Step': 'Sprung',
 "0° in box (fc {f} Hz, Qtc {q})": "0° im Gehäuse (fc {f} Hz, Qtc {q})",
 "0° only – directivity unknown": "nur 0° – Bündelung unbekannt",
 "1 preset loaded into the editor": "1 Preset in den Editor übernommen",

@@ -51,6 +51,9 @@ Object.assign(I18N_DE, {
   'Could not decode the impulse response.': 'Impulsantwort ließ sich nicht entschlüsseln.',
   'REW_NOREF': '„{t}“ wurde ohne Zeitreferenz gemessen – Frequenzgang stimmt, aber Laufzeiten zwischen den Wegen fehlen. In REW Loopback oder Akustik-Referenz einschalten.',
   'Distortion': 'Klirr',
+  'Demo data': 'Demo-Daten',
+  'DEMO_TIP': 'Erfundene Messungen für alle Wege (Rohtreiber mit Laufzeit, Klirr und gemessene Summe), zum Ausprobieren ohne REW. Nochmal klicken = „neu gemessen“ mit Vorher-Kurve.',
+  'Demo measurements loaded – they are made up, not measured.': 'Demo-Messungen geladen – erfunden, nicht gemessen.',
   'Harmonic distortion from REW sweeps': 'Klirrfaktor aus REW-Sweeps',
   'DIST_EMPTY': 'Keine Klirrdaten. Klirr kommt mit jeder Sweep-Messung, die aus REW übernommen wird.',
   'DIST_NOTE': 'Klirr in % des Grundtons (rechts in dB). Gilt nur für den Messpegel – unter etwa 0,1 % misst man oft eher Mikro und Interface.',
@@ -63,6 +66,7 @@ Object.assign(I18N_EN, {
   'REW_HTTPS': 'This page runs over https – browsers often block requests from there to http://localhost. Open the HTML file locally.',
   'REW_SCRATCH': 'Measuring loop for preset {p}:\n\n“Send & switch” writes your changes alternately into slot {p} and into work slot {s} of “{a}”, and switches to whichever slot was just written. The slot that is playing is never written.\n\nWhatever is in slot {s} now gets overwritten. The work slot plays with the limiter of preset {p}.\n\nAllow this for the session?',
   'REW_NOREF': '“{t}” was measured without a timing reference – the frequency response is fine, but the timing between the ways is missing. Switch on loopback or the acoustic reference in REW.',
+  'DEMO_TIP': 'Made-up measurements for every way (raw drivers with delay, distortion and a measured sum) to try things out without REW. Click again = “measured again”, with a ghost.',
   'DIST_EMPTY': 'No distortion data. Distortion comes with every sweep measurement taken over from REW.',
   'DIST_NOTE': 'Distortion in % of the fundamental (dB on the right). Only valid for the measuring level – below about 0.1 % you are often measuring the mic and interface instead.',
   'REW_UNSYNCED': 'Heads-up: the amp is playing slot {n}, which does not match the editor. The measurement is treated as if the editor filters were playing. Use “Send & switch” first, then measure.',
@@ -248,7 +252,10 @@ function rewDraw(p, line) {
   if (!S.view.meas) return; rewGhostReset();
   const sc = Math.pow(10, -measRef(p) / 20), anyWay = p.channels.some(ch => S.meas[p.index + '/' + ch.group]);
   const pts = (m, s) => FREQS.map(f => { const h = measAt(m, Math.max(f, 1)); return [h[0] * s, h[1] * s]; });
-  if (REW.ghost) p.channels.forEach((ch, k) => { const g = S.measPrev[p.index + '/' + ch.group]; if (g && !S.view.hide[k]) line(pts(g, sc), CH_COL[k % 6] + '66', 1.1, [2, 3]); });
+  const ref = Math.min(...p.channels.map(ch => chLatency(p, ch)));
+  if (REW.ghost) p.channels.forEach((ch, k) => { const key = p.index + '/' + ch.group, g = S.measPrev[key]; if (!g || S.view.hide[k]) return;
+    if (g.withFilt === false) { const cur = S.meas[key]; S.meas[key] = g; try { line(chResp(p, ch, true, ref), CH_COL[k % 6] + '66', 1.1, [2, 3]); } finally { S.meas[key] = cur; } } // raw driver: show it through today's filters
+    else line(pts(g, sc), CH_COL[k % 6] + '66', 1.1, [2, 3]); });
   const ms = S.measSum[p.index]; if (!ms) return; const ss = anyWay ? sc : Math.pow(10, -ms.maxDb / 20);
   const g = REW.ghost && S.measPrev['sum/' + p.index]; if (g) line(pts(g, ss), '#e9edf155', 1.1, [2, 3]);
   line(pts(ms, ss), '#e9edf1', 1.5);
@@ -330,7 +337,7 @@ function rewHTML() {
       <div style="max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:2px">${list.map(m => `<button class="sm ${REW.sel === m.id ? 'on' : ''}" data-rwm="${esc(m.id)}" style="text-align:left">${esc(m.key)} · ${esc(m.title)}</button>`).join('')}</div>` : ''}
     ${info}
     <p class="note">${_t('REW_NOTE')}</p>
-    <div class="db"><button class="sm" id="rwCopy" ${REW.log.length ? '' : 'disabled'}>${_t('Copy details')}</button><span class="sp"></span><button class="sm" id="rwNo">${_t('Close')}</button></div></div>`;
+    <div class="db"><button class="sm" id="rwCopy" ${REW.log.length ? '' : 'disabled'}>${_t('Copy details')}</button><button class="sm" id="rwDemo" title="${_t('DEMO_TIP')}">${_t('Demo data')}</button><span class="sp"></span><button class="sm" id="rwNo">${_t('Close')}</button></div></div>`;
 }
 async function rewPreview(id) {
   REW.sel = id; REW.fr = { msg: _t('Fetching …') }; rewRender();
@@ -353,6 +360,7 @@ function rewBind() {
     if (e.target.closest('#rwDis')) { rewStop(); REW.st = ''; REW.list = null; REW.fr = null; rewRender(); rewBarRender(); return; }
     const m = e.target.closest('[data-rwm]'); if (m && !REW.busy) { rewPreview(m.dataset.rwm); return; }
     const u = e.target.closest('[data-rwu]'); if (u && REW.fr && REW.fr.f) { const it = REW.list.find(x => x.id === REW.sel); rewFetchMeas(it || { id: REW.sel, title: REW.fr.title }).then(M => { if (rewApply(M, u.dataset.rwu)) rewClose(); }).catch(er => toast(er.message, 1)); return; }
+    if (e.target.closest('#rwDemo')) { if (rewDemo()) rewClose(); return; }
     if (e.target.closest('#rwCopy')) {
       const txt = [`Fusion Master ${FPE_VER} · ${navigator.userAgent}`, ...REW.log].join('\n');
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(_t('Details copied')), () => { prompt(_t('Copy details'), txt); });
@@ -411,4 +419,39 @@ function rewDrawDist(x, W, H, p) {
         parts.push(`<b style="color:${s.col}">${esc(s.name)}</b> THD ${fmt(D.thd && D.thd[i])} % (H2 ${fmt(D.h[2] && D.h[2][i])}, H3 ${fmt(D.h[3] && D.h[3][i])})${D.fund ? ` ${_t('at')} ${show(D.fund[i], 0)} dB` : ''}`); });
       $('#readout').innerHTML = parts.join(' &nbsp;·&nbsp; '); return; } }
   $('#readout').innerHTML = _t('DIST_NOTE');
+}
+
+// ---------- demo data ----------
+// Made-up raw drivers for every way of the current preset, so the loop, phase, timing and
+// distortion views can be tried without REW. Clearly named "Demo" and never sent anywhere.
+function rewDemo() {
+  const p = rewCur(); if (!p) { toast(_t('Load a config first.'), 1); return false; }
+  rewGhostReset(); const n = p.channels.length, run = REW.demoN = (REW.demoN || 0) + 1, alt = run % 2 === 0;
+  const edge = i => 40 * Math.pow(20000 / 40, i / n);
+  const cm = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], cd = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+  const hp2 = (f, fc, q) => { const s = [0, f / fc]; const s2 = cm(s, s); return cd(s2, [s2[0] + s[0] / q + 1, s2[1] + s[1] / q]); };
+  const lp2 = (f, fc, q) => { const s = [0, f / fc]; const s2 = cm(s, s); return cd([1, 0], [s2[0] + s[0] / q + 1, s2[1] + s[1] / q]); };
+  const pk = (f, fc, q, g) => { const A = Math.pow(10, g / 40), s = [0, f / fc], s2 = cm(s, s); return cd([s2[0] + s[0] * A / q + 1, s2[1] + s[1] * A / q], [s2[0] + s[0] / (A * q) + 1, s2[1] + s[1] / (A * q)]); };
+  const FR = Array.from({ length: 700 }, (_, i) => 10 * Math.pow(2400, i / 699));
+  p.channels.forEach((ch, k) => {
+    const lo = k ? edge(k) * 0.6 : 42, hi = Math.min(26000, edge(k + 1) * (k === n - 1 ? 1.3 : 3)), lvl = [88, 86, 91, 87, 89, 86][k % 6] + (alt ? -0.4 : 0), d = 0.0031 - 0.00012 * k;
+    const rows = FR.map(f => { let h = cm(hp2(f, lo, k ? 0.8 : 0.62), lp2(f, hi, 0.75)); h = cm(h, pk(f, hi * 1.6, 4, 6)); if (k === n - 1) h = cm(h, pk(f, lo * 1.15, 2.5, 3));
+      const w = -2 * Math.PI * f * d, e = [Math.cos(w), Math.sin(w)]; h = cm(h, e); return [f, lvl + 20 * Math.log10(Math.hypot(h[0], h[1])), Math.atan2(h[1], h[0]) * 180 / Math.PI]; });
+    const ph = unwrapDeg(rows.map(r => r[2])); rows.forEach((r, i) => r[2] = ph[i]);
+    const df = Array.from({ length: 121 }, (_, i) => 20 * Math.pow(2, i / 12)).filter(f => f <= 20000), sc = alt ? 0.8 : 1;
+    const h2 = df.map(f => sc * (0.08 + 2.5 * Math.pow(lo / f, 2) + 0.6 * Math.pow(f / (hi * 2.2), 3))), h3 = df.map(f => sc * (0.04 + 1.4 * Math.pow(lo / f, 2.6) + 0.3 * Math.pow(f / (hi * 2.2), 3)));
+    const dist = { f: df, fund: df.map(f => lvl + 20 * Math.log10(Math.hypot(...cm(hp2(f, lo, 0.7), lp2(f, hi, 0.75))))), thd: df.map((_, i) => Math.hypot(h2[i], h3[i]) * 1.03), noise: null, h: { 2: h2, 3: h3 } };
+    const key = p.index + '/' + ch.group;
+    S.measPrev[key] = S.meas[key];
+    S.meas[key] = { name: `Demo ${run}: ${ch.name}`, kind: 'DEMO', rows, lf: rows.map(r => Math.log(r[0])), maxDb: Math.max(...rows.map(r => r[1])), phase: true, withFilt: false, dist };
+  });
+  // measured sum: what the current filters make of the demo drivers, plus a little room ripple
+  const ref = Math.min(...p.channels.map(ch => chLatency(p, ch))), rs = p.channels.map(ch => chResp(p, ch, true, ref)), sc = Math.pow(10, measRef(p) / 20); // FIR responses only exist on the graph's own grid
+  const srows = FREQS.map((f, i) => { const h = rs.reduce((a, r, k) => p.channels[k].mute ? a : [a[0] + r[i][0], a[1] + r[i][1]], [0, 0]); return [f, 20 * Math.log10(Math.max(1e-9, Math.hypot(h[0], h[1]) * sc)) + 0.8 * Math.sin(f / 37) * Math.exp(-f / 3000), Math.atan2(h[1], h[0]) * 180 / Math.PI]; });
+  const sph = unwrapDeg(srows.map(r => r[2])); srows.forEach((r, i) => r[2] = sph[i]);
+  S.measPrev['sum/' + p.index] = S.measSum[p.index];
+  S.measSum[p.index] = { name: `Demo ${run}: Σ`, kind: 'DEMO', rows: srows, lf: srows.map(r => Math.log(r[0])), maxDb: Math.max(...srows.map(r => r[1])), phase: true };
+  if (!S.view.meas) { S.view.meas = true; const cb = $('#vMeas'); if (cb) cb.checked = true; }
+  REW.last = { title: `Demo ${run}`, to: p.channels.map(c => c.name).join('/') + ' + Σ', t: new Date() };
+  renderAll(); rewBarRender(); toast(_t('Demo measurements loaded – they are made up, not measured.')); return true;
 }

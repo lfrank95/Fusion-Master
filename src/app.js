@@ -729,7 +729,7 @@ function drawTime(x, W, H, p) {
   x.font = '11px ui-monospace, Consolas, monospace'; x.textBaseline = 'middle';
   for (let ms = -3; ms <= 12; ms++) { const X = Math.round(tx(P + ms * S.fs / 1000)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, padT); x.lineTo(X, padT + h2); x.moveTo(X, padT + h2 + gap); x.lineTo(X, H - padB); x.stroke();
     x.fillStyle = '#7d8896'; x.textAlign = 'center'; if (ms % 1 === 0) x.fillText(ms + ' ms', X, H - 10); }
-  [[y1, 'Impuls'], [y2, 'Sprung']].forEach(([y, l]) => { x.strokeStyle = '#2c3540'; x.beginPath(); x.moveTo(padL, Math.round(y(0)) + .5); x.lineTo(W - padR, Math.round(y(0)) + .5); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = 'left'; x.fillText(l, padL + 4, y(0.9)); });
+  [[y1, _t('Impulse')], [y2, _t('Step')]].forEach(([y, l]) => { x.strokeStyle = '#2c3540'; x.beginPath(); x.moveTo(padL, Math.round(y(0)) + .5); x.lineTo(W - padR, Math.round(y(0)) + .5); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = 'left'; x.fillText(l, padL + 4, y(0.9)); });
   const plot = (arr, y, col, lw, dash, off) => { x.save(); x.beginPath(); x.rect(padL, 0, W - padL - padR, H); x.clip(); x.strokeStyle = col; x.lineWidth = lw; x.setLineDash(dash || []); x.beginPath();
     for (let n = n0; n <= n1; n++) { const v = off ? arr[n - n0] : arr[n]; const X = tx(n), Y = y(v); n === n0 ? x.moveTo(X, Y) : x.lineTo(X, Y); } x.stroke(); x.restore(); };
   vis.forEach(k => { plot(irs[k].map(v => v / pm), y1, CH_COL[k % 6], k === S.ci ? 1.6 : 1.1); plot([...step(irs[k])].map(v => v / sm), y2, CH_COL[k % 6], k === S.ci ? 1.6 : 1.1, null, true); });
