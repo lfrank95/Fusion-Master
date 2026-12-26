@@ -3,6 +3,9 @@
 // Long texts use an ID as key (e.g. 'LIM_NOTE'); their English version is in I18N_EN.
 // Placeholders: _t('Preset {n} read', { n: 2 }).
 const I18N_DE = {
+  'real flight time': 'echte Laufzeit', 'from the timing reference': 'ab Zeitbezug der Messung',
+  'TABS_TIP': 'An: Impulse an ihrer echten Ankunft, 0 ms = Zeitbezug der Messung. Aus: 0 ms = Spitze der Summe.',
+  'impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out': 'Impuls und Sprung an ihrer echten Ankunft: 0 ms = Zeitbezug der Messung, gemeinsame DSP-Latenz von {l} ms abgezogen',
   'each way on its own': 'jeder Weg für sich', 'Arrival incl. delay': 'Ankunft inkl. Delay', 'phase of each way without its own arrival time – shape only, timing below': 'Phase jedes Wegs ohne seine eigene Ankunftszeit – nur die Form, Laufzeiten darunter',
   'earliest way': 'frühester Weg', 'phase without {t} ms flight time (reference: {w})': 'Phase ohne {t} ms Laufzeit (Bezug: {w})',
   'Reference': 'Bezug', 'PHREF_TIP': 'Verschiebt den Zeitbezug der Phasendarstellung für alle Wege gleich (nur Anzeige, ändert nichts am Klang). 0 = frühester gemessener Weg liegt flach.',
@@ -727,6 +730,7 @@ const I18N_DE = {
 "“Read presets” reads delays, biquads and checksums of all three presets (takes a few seconds). With a config loaded, they are compared.": "„Presets lesen“ liest Delays, Biquads und Prüfsummen aller drei Presets (dauert ein paar Sekunden). Mit geladener Config wird verglichen."
 };
 const I18N_EN = {
+  'TABS_TIP': 'On: impulses at their real arrival, 0 ms = timing reference of the measurement. Off: 0 ms = peak of the sum.',
   'PHREF_TIP': 'Shifts the time reference of the phase plot equally for all ways (display only, changes nothing you hear). 0 = the earliest measured way lies flat.',
 "BAF_NOTE": "Edge diffraction: edges act as secondary sources (−½, weighted by angle), with piston directivity (Sd) and a simplified round-over. Listening position is horizontally centred in front of the baffle. Room, floor bounce, steps and felt aren't modelled.",
 "COPY_NOTE": "Copies all filters (IIR and FIR, phase EQ included), polarity and the mode. The amps' volume and master delay stay as they are. Afterwards the target is changed in the editor but <b>not uploaded yet</b> – Ctrl+Z in that speaker undoes it.",

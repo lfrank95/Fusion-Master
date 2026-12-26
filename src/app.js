@@ -757,23 +757,32 @@ function drawTime(x, W, H, p) {
   const sumS = fr.map((_, i) => vis.reduce((a, k) => [a[0] + specs[k][i][0], a[1] + specs[k][i][1]], [0, 0]));
   const irs = {}; vis.forEach(k => irs[k] = irOf(specs[k])); const irS = irOf(sumS);
   let P = 0, pm = 0; for (let n = 0; n < N / 2; n++) if (Math.abs(irS[n]) > pm) { pm = Math.abs(irS[n]); P = n; }
-  const pre = Math.round(0.003 * S.fs), post = Math.round(0.012 * S.fs), n0 = Math.max(0, P - pre), n1 = Math.min(N - 1, P + post);
+  // real flight time: 0 ms = the measurement's timing reference (the DSP latency all ways share is taken out),
+  // each way sits where it really arrives. Otherwise 0 ms = peak of the sum.
+  const ARR = S.view.meas ? wayArrivals(p, ref) : [], arr = ARR.filter(v => v != null), abs = !S.view.tRel && arr.length > 0;
+  let pre = Math.round(0.003 * S.fs), post = Math.round(0.012 * S.fs);
+  if (abs) { const a0 = Math.min(...arr), a1 = Math.max(...arr); P = 0; pre = -Math.round(Math.max(0, a0 - 0.0015) * S.fs); post = Math.round((a1 + 0.008) * S.fs); }
+  const n0 = Math.max(0, P - pre), n1 = Math.min(N - 1, P + post);
   const step = a => { const o = new Float64Array(n1 - n0 + 1); let acc = 0; for (let n = 0; n < n0; n++) acc += a[n]; for (let n = n0; n <= n1; n++) { acc += a[n]; o[n - n0] = acc; } return o; };
   const stS = step(irS), sm = Math.max(...stS.map(Math.abs)) || 1;
   const padL = 44, padR = 12, padT = 10, padB = 22, gap = 22, h2 = (H - padT - padB - gap) / 2;
   const tx = n => padL + (W - padL - padR) * (n - n0) / (n1 - n0), y1 = v => padT + h2 / 2 - v * h2 / 2 * 0.95, y2 = v => padT + h2 + gap + h2 / 2 - v * h2 / 2 * 0.95;
   x.font = '11px ui-monospace, Consolas, monospace'; x.textBaseline = 'middle';
-  for (let ms = -3; ms <= 12; ms++) { const X = Math.round(tx(P + ms * S.fs / 1000)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, padT); x.lineTo(X, padT + h2); x.moveTo(X, padT + h2 + gap); x.lineTo(X, H - padB); x.stroke();
-    x.fillStyle = '#7d8896'; x.textAlign = 'center'; if (ms % 1 === 0) x.fillText(ms + ' ms', X, H - 10); }
+  const ms0 = Math.ceil((n0 - P) / S.fs * 1000), ms1 = Math.floor((n1 - P) / S.fs * 1000);
+  for (let ms = ms0; ms <= ms1; ms++) { const X = Math.round(tx(P + ms * S.fs / 1000)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, padT); x.lineTo(X, padT + h2); x.moveTo(X, padT + h2 + gap); x.lineTo(X, H - padB); x.stroke();
+    x.fillStyle = '#7d8896'; x.textAlign = 'center'; x.fillText(ms + ' ms', X, H - 10); }
   [[y1, _t('Impulse')], [y2, _t('Step')]].forEach(([y, l]) => { x.strokeStyle = '#2c3540'; x.beginPath(); x.moveTo(padL, Math.round(y(0)) + .5); x.lineTo(W - padR, Math.round(y(0)) + .5); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = 'left'; x.fillText(l, padL + 4, y(0.9)); });
   const plot = (arr, y, col, lw, dash, off) => { x.save(); x.beginPath(); x.rect(padL, 0, W - padL - padR, H); x.clip(); x.strokeStyle = col; x.lineWidth = lw; x.setLineDash(dash || []); x.beginPath();
     for (let n = n0; n <= n1; n++) { const v = off ? arr[n - n0] : arr[n]; const X = tx(n), Y = y(v); n === n0 ? x.moveTo(X, Y) : x.lineTo(X, Y); } x.stroke(); x.restore(); };
   vis.forEach(k => { plot(irs[k].map(v => v / pm), y1, CH_COL[k % 6], k === S.ci ? 1.6 : 1.1); plot([...step(irs[k])].map(v => v / sm), y2, CH_COL[k % 6], k === S.ci ? 1.6 : 1.1, null, true); });
   if (S.view.sum) { plot(irS.map(v => v / pm), y1, '#e9edf1', 1.4, [5, 3]); plot([...stS].map(v => v / sm), y2, '#e9edf1', 1.6, [5, 3], true); }
+  if (abs) p.channels.forEach((ch, k) => { const v = ARR[k]; if (v == null || S.view.hide[k]) return; const X = Math.round(tx(v * S.fs)) + .5; // arrival markers
+    x.save(); x.strokeStyle = CH_COL[k % 6]; x.globalAlpha = .7; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X, padT); x.lineTo(X, H - padB); x.stroke(); x.restore();
+    x.fillStyle = CH_COL[k % 6]; x.textAlign = 'left'; x.fillText(`${ch.name} ${show(v * 1000, 3)}`, X + 3, padT + 10 + 12 * k); });
   G.time = { tx, n0, n1, P };
   if (S.cursor) { const n = n0 + (S.cursor.px - padL) / (W - padL - padR) * (n1 - n0); if (n >= n0 && n <= n1) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, H - padB); x.stroke(); x.setLineDash([]);
-    $('#readout').innerHTML = `t = ${show((n - P) / S.fs * 1000, 3)} ms (${Math.round(n - P)} smp) ${_t('relative to the sum peak')}`; } }
-  else $('#readout').innerHTML = (S.view.meas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic (measurement × filters)') : _t('Electrical (filters only)')) + ' · ' + _t('impulse and step, 0 ms = peak of the sum, above 20 kHz faded out');
+    $('#readout').innerHTML = `t = ${show((n - P) / S.fs * 1000, 3)} ms (${Math.round(n - P)} smp) ${abs ? _t('from the timing reference') : _t('relative to the sum peak')}`; } }
+  else $('#readout').innerHTML = (S.view.meas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic (measurement × filters)') : _t('Electrical (filters only)')) + ' · ' + (abs ? _t('impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out', { l: show(ref / 1000, 2) }) : _t('impulse and step, 0 ms = peak of the sum, above 20 kHz faded out'));
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -1280,7 +1289,8 @@ function bindEvents() {
   $('#vPre').onchange = e => { S.view.pre = e.target.checked; draw(); };
   $('#vBaf2').onchange = e => { S.view.baf = e.target.checked; const c = $('#vBaf'); if (c) c.checked = e.target.checked; draw(); };
   $('#vMeas').onchange = e => { S.view.meas = e.target.checked; draw(); renderAssist(); };
-  $('#vMode').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view.time = b.dataset.v === 'time'; S.view.dist = b.dataset.v === 'dist'; $$('#vMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fOnly').style.display = S.view.time || S.view.dist ? 'none' : ''; draw(); };
+  $('#vMode').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view.time = b.dataset.v === 'time'; S.view.dist = b.dataset.v === 'dist'; $$('#vMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fOnly').style.display = S.view.time || S.view.dist ? 'none' : ''; $('#tOnly').style.display = S.view.time ? '' : 'none'; draw(); };
+  $('#vTAbs').onchange = e => { S.view.tRel = !e.target.checked; draw(); };
   $('#assist').onclick = e => { const b = e.target.closest('[data-assist]'); if (b) applyAssist(+b.dataset.assist); };
   const geoBox = $('#geobox');
   geoBox.addEventListener('change', e => { const t = e.target, g = geo(), B = baf();
