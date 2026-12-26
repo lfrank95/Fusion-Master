@@ -206,6 +206,7 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
 /* link dialog */
 #wsDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}
 #wsDlg[hidden]{display:none}
+#rewDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}#rewDlg[hidden]{display:none}
 .dlg{width:480px;max-width:92vw;background:#161c22;border:1px solid #2b6a9a;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:14px 16px;display:flex;flex-direction:column;gap:9px}
 .dlg .dh{display:flex;align-items:center;gap:8px}.dlg .dh input{flex:1;font-family:var(--sans);background:#0b0e11;border:1px solid var(--ln);color:var(--tx);border-radius:5px;padding:5px 8px;font-size:13px}
 .dlg h5{margin:4px 0 0;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)}.dlg h5.bl{color:#7cc0f2}
@@ -217,7 +218,7 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
 </head>
 <body>
 <div class="top">
-  <span class="brand" title="Fusion Master 0.1.0">FM</span>
+  <span class="brand" title="Fusion Master 0.1.1">FM</span>
   <span class="seg" id="mainTabs"><button class="sm on" data-t="w" data-i18n="Crossover">Crossover</button><button class="sm" data-t="d" data-i18n="Drivers &amp; directivity">Drivers &amp; directivity</button></span>
   <span id="fname"></span>
   <span class="sp"></span>
@@ -226,6 +227,7 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
   <button id="bOpen" data-i18n-title="Config.xml or Fusion Master project (.fm.json / .fpe.json)" title="Config.xml or Fusion Master project (.fm.json / .fpe.json)" data-i18n="Open">Open</button>
   <button id="bProj" data-i18n-title="Everything in one file: config, measurements, drivers, geometry, amp names" title="Everything in one file: config, measurements, drivers, geometry, amp names" data-i18n="Save project">Save project</button>
   <button id="bSave" class="pri" data-i18n="Save as …">Save as …</button>
+  <button id="bRew" data-i18n-title="Connect to Room EQ Wizard (test)" title="Connect to Room EQ Wizard (test)">REW</button>
   <select id="bLang" aria-label="Language / Sprache" title="Language / Sprache"><option value="en">EN</option><option value="de">DE</option></select>
 </div>
 <section id="ampStrip" hidden></section>
@@ -308,6 +310,7 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
 </section>
 <div id="toast"></div>
 <div id="wsDlg" hidden></div>
+<div id="rewDlg" hidden></div>
 <script>
 /*DSP*/
 /*APP*/
