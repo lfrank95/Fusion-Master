@@ -3,6 +3,9 @@
 // Long texts use an ID as key (e.g. 'LIM_NOTE'); their English version is in I18N_EN.
 // Placeholders: _t('Preset {n} read', { n: 2 }).
 const I18N_DE = {
+  'at the ear (listening position)': 'am Ohr (Hörplatz)', 'as under “Convert to”': 'wie „Umrechnen auf“', 'times as measured': 'Zeiten wie gemessen',
+  'at the ear: listening position {d} cm away, ear height {e} cm': 'am Ohr: Hörplatz {d} cm entfernt, Ohrhöhe {e} cm',
+  'TTGT_TIP': 'Was der Zeit-Reiter zeigt: am Ohr = alle Wege mit Flugzeit zum Hörplatz aus „Treiber & Abstrahlung“ (gemessene Wege umgerechnet, ungemessene aus den Treiberpositionen); wie „Umrechnen auf“ = die Wahl im Graph; wie gemessen = ohne Umrechnung.',
   'auto': 'auto', 'Phase range, centred on 0°': 'Phasenbereich, um 0° zentriert', 'Phase incl. delay, crossover and flight time (reference: earliest way, {t} ms)': 'Phase inkl. Delay, Weiche und Laufzeit (Bezug: frühester Weg, {t} ms)',
   'emulate distance': 'Abstand emulieren',
   'converted': 'umgerechnet', 'TRP_TIP': 'An: Zeiten auf die Mikroposition unter „Umrechnen auf“ umgerechnet (ohne Wahl: 1 m vor dem obersten Weg). Aus: Zeiten wie gemessen.', 'times converted to the chosen mic position': 'Zeiten auf die gewählte Mikroposition umgerechnet',
@@ -734,6 +737,7 @@ const I18N_DE = {
 "“Read presets” reads delays, biquads and checksums of all three presets (takes a few seconds). With a config loaded, they are compared.": "„Presets lesen“ liest Delays, Biquads und Prüfsummen aller drei Presets (dauert ein paar Sekunden). Mit geladener Config wird verglichen."
 };
 const I18N_EN = {
+  'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
   'TRP_TIP': 'On: times converted to the mic position under “Convert to” (none chosen: 1 m in front of the last way). Off: times as measured.',
   'TABS_TIP': 'On: impulses at their real arrival, 0 ms = timing reference of the measurement. Off: 0 ms = peak of the sum.',
   'PHREF_TIP': 'Shifts the time reference of the phase plot equally for all ways (display only, changes nothing you hear). 0 = the earliest measured way lies flat.',

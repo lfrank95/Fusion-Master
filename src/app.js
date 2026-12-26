@@ -746,12 +746,9 @@ function draw() {
     + (S.view.phase && G.phArr && G.phArr.filter(v => v != null).length > 1 ? (() => { const A = G.phArr, t0 = Math.min(...A.filter(v => v != null));
         return '<br>' + _t('Arrival incl. delay') + ': ' + p.channels.map((ch, k) => A[k] == null ? '' : `<b style="color:${CH_COL[k % 6]}">${esc(ch.name)}</b> ${show(A[k] * 1000, 3)} ms${A[k] - t0 > 5e-6 ? ` (+${show((A[k] - t0) * 1000, 3)})` : ''}`).filter(Boolean).join(' · '); })() : '');
 }
-function drawTime(x, W, H, p) { // the time view can ignore "Convert to" and show the times as measured
-  const cb = $('#vTRp'), lt = $('#vTRpT'); if (cb) { cb.checked = !!S.view.rp && !S.view.tNoRp; // always shown here; names the target
-    const r = S.view.rp, tl = !r ? '' : r === 'lp' ? _t('listening position') : String(r).startsWith('w:') ? _t('1 m in front of {w}', { w: r.split(':')[1] }) : r + ' m';
-    if (lt) lt.textContent = _t('emulate distance') + (tl && cb.checked ? ` (${tl})` : ''); }
-  if (!S.view.tNoRp || !S.view.rp) return drawTime0(x, W, H, p);
-  const keep = S.view.rp; S.view.rp = null; try { return drawTime0(x, W, H, p); } finally { S.view.rp = keep; }
+function drawTime(x, W, H, p) { // the time view shows what arrives at the ear unless told otherwise
+  const tg = S.view.tTgt || 'ear', keep = S.view.rp; S.view.rp = tg === 'ear' ? 'lp' : tg === 'meas' ? null : keep;
+  try { return drawTime0(x, W, H, p); } finally { S.view.rp = keep; }
 }
 function drawTime0(x, W, H, p) {
   G = { handles: [] };
@@ -762,12 +759,15 @@ function drawTime0(x, W, H, p) {
     im[0] = 0; im[N / 2] = 0; fft(re, im, true); return re; };
   const vis = p.channels.map((ch, k) => k).filter(k => !S.view.hide[k]);
   const specs = {}; vis.forEach(k => specs[k] = chResp(p, p.channels[k], S.view.meas, ref, fr));
+  const ARR = S.view.meas ? wayArrivals(p, ref) : p.channels.map(() => null);
+  if (S.view.rp === 'lp') p.channels.forEach((ch, k) => { if (ARR[k] != null) return; // no measured flight time: take it from the driver positions
+    const tt = pathTo(ch, lpPos()) / 34300; ARR[k] = tt + (chLatency(p, ch) - ref) * 1e-6; if (specs[k]) specs[k] = specs[k].map((h, i) => { const w = -2 * Math.PI * fr[i] * tt; return cmul(h, [Math.cos(w), Math.sin(w)]); }); });
   const sumS = fr.map((_, i) => vis.reduce((a, k) => [a[0] + specs[k][i][0], a[1] + specs[k][i][1]], [0, 0]));
   const irs = {}; vis.forEach(k => irs[k] = irOf(specs[k])); const irS = irOf(sumS);
   let P = 0, pm = 0; for (let n = 0; n < N / 2; n++) if (Math.abs(irS[n]) > pm) { pm = Math.abs(irS[n]); P = n; }
   // real flight time: 0 ms = the measurement's timing reference (the DSP latency all ways share is taken out),
   // each way sits where it really arrives. Otherwise 0 ms = peak of the sum.
-  const ARR = S.view.meas ? wayArrivals(p, ref) : [], arr = ARR.filter(v => v != null), abs = !S.view.tRel && arr.length > 0;
+  const arr = ARR.filter(v => v != null), abs = !S.view.tRel && arr.length > 0;
   let pre = Math.round(0.003 * S.fs), post = Math.round(0.012 * S.fs);
   if (abs) { const a0 = Math.min(...arr), a1 = Math.max(...arr); P = 0; pre = -Math.round(Math.max(0, a0 - 0.0015) * S.fs); post = Math.round((a1 + 0.008) * S.fs); }
   const n0 = Math.max(0, P - pre), n1 = Math.min(N - 1, P + post);
@@ -849,7 +849,7 @@ function drawTime0(x, W, H, p) {
   }
   if (S.cursor) { const n = n0 + (S.cursor.px - padL) / (W - padL - padR) * (n1 - n0); if (n >= n0 && n <= n1) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, T2 + h2); x.stroke(); x.setLineDash([]);
     $('#readout').innerHTML = `t = ${show((n - P) / S.fs * 1000, 3)} ms (${Math.round(n - P)} smp) ${abs ? _t('from the timing reference') : _t('relative to the sum peak')}`; } }
-  else $('#readout').innerHTML = (S.view.meas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic (measurement × filters)') : _t('Electrical (filters only)')) + ' · ' + (abs ? _t('impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out', { l: show(ref / 1000, 2) }) + (S.view.rp ? ' · ' + _t('times converted to the chosen mic position') : '') : _t('impulse and step, 0 ms = peak of the sum, above 20 kHz faded out'));
+  else $('#readout').innerHTML = (S.view.meas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic (measurement × filters)') : _t('Electrical (filters only)')) + ' · ' + (abs ? _t('impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out', { l: show(ref / 1000, 2) }) + ' · ' + (S.view.rp === 'lp' ? _t('at the ear: listening position {d} cm away, ear height {e} cm', { d: show(geo().dist, 0), e: show(geo().ear, 0) }) : S.view.rp ? _t('times converted to the chosen mic position') : _t('times as measured')) : _t('impulse and step, 0 ms = peak of the sum, above 20 kHz faded out'));
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -1362,10 +1362,7 @@ function bindEvents() {
   $('#vMeas').onchange = e => { S.view.meas = e.target.checked; draw(); renderAssist(); };
   $('#vMode').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view.time = b.dataset.v === 'time'; S.view.dist = b.dataset.v === 'dist'; $$('#vMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fOnly').style.display = S.view.time || S.view.dist ? 'none' : ''; $('#tOnly').style.display = S.view.time ? '' : 'none'; draw(); };
   $('#vTAbs').onchange = e => { S.view.tRel = !e.target.checked; draw(); };
-  $('#vTRp').onchange = e => { const p = S.model && S.model.presets[S.pi];
-    if (e.target.checked) { S.view.tNoRp = false; if (!S.view.rp && p) { const w = p.channels[p.channels.length - 1].name; S.view.rp = `w:${w}:1`; const sel = $('#vRp'); if (sel) sel.value = S.view.rp; } }
-    else S.view.tNoRp = true;
-    renderAll(); };
+  $('#vTTgt').onchange = e => { S.view.tTgt = e.target.value; draw(); };
   $('#assist').onclick = e => { const b = e.target.closest('[data-assist]'); if (b) applyAssist(+b.dataset.assist); };
   const geoBox = $('#geobox');
   geoBox.addEventListener('change', e => { const t = e.target, g = geo(), B = baf();
