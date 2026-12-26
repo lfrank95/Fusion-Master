@@ -605,6 +605,7 @@ function draw() {
   if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; }
   const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
   const p = S.model.presets[S.pi];
+  if (typeof rewAngUI === 'function') rewAngUI(p);
   if (S.view.time) return drawTime(x, W, H, p);
   if (S.view.dist) return rewDrawDist(x, W, H, p);
   const useMeas = S.view.meas;
@@ -1187,11 +1188,11 @@ function phaseRef(p, ref) { // the earliest way's arrival = common delay taken o
   const off = (S.view.phOff || 0) / 1000;
   return best ? { t: best.t + off, name: best.name, fmax } : { t: off, name: null }; // fmax: no measured phase beyond the measurements' top end
 }
-function measRef(p) { let r = -Infinity; p.channels.forEach(ch => { const m = S.meas[p.index + '/' + ch.group]; if (m) r = Math.max(r, m.maxDb); }); return isFinite(r) ? r : 0; }
+function measRef(p) { let r = -Infinity; p.channels.forEach(ch => { const key = p.index + '/' + ch.group, A = S.meas.__ang && S.meas.__ang[key], m = (A && A['0']) || S.meas[key]; if (m) r = Math.max(r, m.maxDb); }); return isFinite(r) ? r : 0; } // 0 dB on the 0° measurements, so off-axis shows as quieter
 function loadMeas(p, k, text, name) {
   const ch = p.channels[k], m = parseMeas(text, name);
   m.withFilt = true; m.snap = { p: { index: p.index, apptype: p.apptype, gdelay: p.gdelay, eq: clone(p.eq) }, ch: clone(ch) };
-  S.meas[p.index + '/' + ch.group] = m; renderAll();
+  if (typeof measPut === 'function') measPut(p, p.index + '/' + ch.group, m); else S.meas[p.index + '/' + ch.group] = m; renderAll();
   toast(`${ch.name}: ${m.kind === 'IR' ? _t('impulse response loaded') : _t('frequency response loaded')}${m.phase ? '' : ' – ' + _t('no phase, not usable for delay/time')}`, !m.phase);
 }
 function pickFile(accept, cb) { const i = $('#picker'); i.accept = accept; i.value = ''; i.onchange = () => { const f = i.files[0]; if (f) f.text().then(t => cb(t, f.name)); }; i.click(); }
@@ -1318,7 +1319,7 @@ function bindEvents() {
     if (b.dataset.act === 'firClear') { ch.fir.loaded = false; ch.fir.enabled = false; ch.fir.n = 0; ch.fir.file = ''; commit(); renderAll(); }
     if (b.dataset.act === 'measLoad') pickFile('.frd,.txt,.csv', (t, n) => { try { loadMeas(p, k, t, n); } catch (er) { toast(er.message, 1); } });
     if (b.dataset.act === 'measRaw' || b.dataset.act === 'measFilt') { const m = S.meas[p.index + '/' + ch.group]; if (m) { m.withFilt = b.dataset.act === 'measFilt'; renderAll(); } return; }
-    if (b.dataset.act === 'measClear') { delete S.meas[p.index + '/' + ch.group]; renderAll(); } });
+    if (b.dataset.act === 'measClear') { const key = p.index + '/' + ch.group; delete S.meas[key]; if (S.meas.__ang && S.meas.__ang[key]) delete S.meas.__ang[key][S.view.ang || '0']; renderAll(); } });
   // graph interaction
   const c = cv();
   const hit = (px, py) => (G && G.handles || []).find(h => Math.hypot(h.X - px, h.Y - py) < 10);
