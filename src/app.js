@@ -648,8 +648,11 @@ function draw() {
     grid(y0, y0 + phH);
     x.textAlign = 'right'; x.fillStyle = '#7d8896';
     for (const d of [180, 90, 0, -90, -180]) { const y = Math.round(yp(d)) + .5; x.strokeStyle = d === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - padR, y); x.stroke(); x.fillText(d + '°', padL - 6, y); }
+    const PR = useMeas ? phaseRef(p, ref) : { t: (S.view.phOff || 0) / 1000, name: null }; G.phRef = PR;
+    const wrap = d => ((d + 180) % 360 + 360) % 360 - 180;
     const pl = (pts, col, w, dash) => { x.save(); x.strokeStyle = col; x.lineWidth = w; x.setLineDash(dash || []); x.beginPath(); let last = null;
-      pts.forEach((h, i) => { const X = fx(FREQS[i]), ph = Math.atan2(h[1], h[0]) * 180 / Math.PI, Y = yp(ph);
+      pts.forEach((h, i) => { const X = fx(FREQS[i]), ph = wrap(Math.atan2(h[1], h[0]) * 180 / Math.PI + 360 * FREQS[i] * PR.t), Y = yp(ph);
+        if (PR.fmax && FREQS[i] > PR.fmax) { last = null; return; }
         if (last !== null && Math.abs(ph - last) > 180 || Math.hypot(h[0], h[1]) < 1e-4) x.moveTo(X, Y); else (i ? x.lineTo(X, Y) : x.moveTo(X, Y)); last = ph; }); x.stroke(); x.restore(); };
     resp.forEach((r, k) => { if (!S.view.hide[k]) pl(r, CH_COL[k % 6] + (aud[k] ? '' : '55'), k === S.ci ? 1.8 : 1.1, aud[k] ? null : [4, 4]); });
     if (decR) pl(decR, '#ffd84d', 1.5, [7, 3]);
@@ -707,7 +710,8 @@ function draw() {
       if (S.view.sum) parts.push(`<b>Σ</b> ${show(db(sum[j]), 1)}`);
       $('#readout').innerHTML = parts.join(' &nbsp;·&nbsp; ') + ' dB';
     }
-  } else $('#readout').innerHTML = useMeas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic: measurement × filters where a measurement is loaded') : _t('Electrical (filters only) · common delay removed from the phase');
+  } else $('#readout').innerHTML = (useMeas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic: measurement × filters where a measurement is loaded') : _t('Electrical (filters only) · common delay removed from the phase'))
+    + (S.view.phase && G.phRef && (G.phRef.name || G.phRef.t) ? ' · ' + (G.phRef.name ? _t('phase without {t} ms flight time (earliest way: {w})', { t: show(G.phRef.t * 1000, 2), w: esc(G.phRef.name) }) : _t('phase shifted by {t} ms', { t: show(G.phRef.t * 1000, 2) })) : '');
 }
 function drawTime(x, W, H, p) {
   G = { handles: [] };
@@ -1152,6 +1156,36 @@ function measAt(m, f) {
     const t = (L - lf[lo]) / (lf[hi] - lf[lo]); db = rows[lo][1] + t * (rows[hi][1] - rows[lo][1]); ph = rows[lo][2] + t * (rows[hi][2] - rows[lo][2]); }
   const a = Math.pow(10, db / 20), r = ph * Math.PI / 180; return [a * Math.cos(r), a * Math.sin(r)];
 }
+// Flight time of one measured way. A driver turns its phase by itself (its own high- and
+// low-pass roll-off); that part is the minimum phase and follows from the magnitude alone
+// (cepstrum). What's left after taking it out is pure delay: its slope where the way plays
+// (within 6 dB of its peak) is the flight time.
+function measTau(m) {
+  if (m._tau != null) return m._tau;
+  if (!m.phase) return (m._tau = 0);
+  const N = 8192, fs = 48000, df = fs / N, R = m.rows, f0 = R[0][0], f1 = R[R.length - 1][0];
+  const H = []; for (let k = 0; k <= N / 2; k++) H.push(measAt(m, Math.min(f1, Math.max(f0, Math.max(k, 1) * df))));
+  const re = new Float64Array(N), im = new Float64Array(N);
+  for (let k = 0; k <= N / 2; k++) { re[k] = Math.log(Math.max(1e-9, Math.hypot(...H[k]))); if (k && k < N / 2) re[N - k] = re[k]; }
+  fft(re, im, true); // real cepstrum
+  for (let n = 1; n < N / 2; n++) { re[n] *= 2; im[n] = 0; } for (let n = N / 2 + 1; n < N; n++) { re[n] = 0; im[n] = 0; } im[0] = 0; im[N / 2] = 0;
+  fft(re, im, false); // im = minimum phase (rad)
+  const mx = Math.max(...R.map(r => r[1])), pts = []; let acc = 0, last = null;
+  for (let k = 1; k <= N / 2; k++) { const f = k * df; let e = Math.atan2(H[k][1], H[k][0]) - im[k]; // excess phase, unwrapped bin by bin
+    if (last !== null) { let d = e - last; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); acc += d; } else acc = e; last = e;
+    if (f >= Math.max(40, f0) && f <= f1 && 20 * Math.log10(Math.max(1e-12, Math.hypot(...H[k]))) > mx - 6) pts.push([f, acc]); }
+  let t = 0; if (pts.length > 8) { const n = pts.length, sx = pts.reduce((a, q) => a + q[0], 0) / n, sy = pts.reduce((a, q) => a + q[1], 0) / n;
+    let num = 0, den = 0; pts.forEach(q => { num += (q[0] - sx) * (q[1] - sy); den += (q[0] - sx) ** 2; }); t = den ? -(num / den) / (2 * Math.PI) : 0; }
+  return (m._tau = t);
+}
+function phaseRef(p, ref) { // the earliest way's arrival = common delay taken out of the phase plot
+  let best = null, fmax = Infinity;
+  p.channels.forEach((ch, k) => { const m = S.meas[p.index + '/' + ch.group]; if (!m || !m.phase || S.view.hide[k]) return; fmax = Math.min(fmax, m.rows[m.rows.length - 1][0]);
+    let lat0 = 0; if (m.withFilt && m.snap) { try { lat0 = chLatency(m.snap.p, m.snap.ch); } catch (e) { lat0 = 0; } }
+    const t = measTau(m) + (chLatency(p, ch) - lat0 - ref) * 1e-6; if (!best || t < best.t) best = { t, name: ch.name }; });
+  const off = (S.view.phOff || 0) / 1000;
+  return best ? { t: best.t + off, name: best.name, fmax } : { t: off, name: null }; // fmax: no measured phase beyond the measurements' top end
+}
 function measRef(p) { let r = -Infinity; p.channels.forEach(ch => { const m = S.meas[p.index + '/' + ch.group]; if (m) r = Math.max(r, m.maxDb); }); return isFinite(r) ? r : 0; }
 function loadMeas(p, k, text, name) {
   const ch = p.channels[k], m = parseMeas(text, name);
@@ -1202,7 +1236,8 @@ function bindEvents() {
     toast(p.apptype === '1' ? _t('FIR mode: move individual filters to the FIR with “→ FIR” (+8 ms latency)') : _t('IIR mode: all filters run as biquads again; FIRs are removed when saving')); };
   $('#copyTo').onchange = e => { const t = e.target.value; if (t === '') return; copyPreset(S.pi, +t); e.target.value = ''; };
   $('#legend').onchange = e => { if (e.target.id === 'vSum') S.view.sum = e.target.checked; else S.view.hide[+e.target.dataset.hide] = !e.target.checked; draw(); };
-  $('#vPhase').onchange = e => { S.view.phase = e.target.checked; draw(); };
+  $('#vPhase').onchange = e => { S.view.phase = e.target.checked; $('#vPhRefL').hidden = !S.view.phase; draw(); };
+  $('#vPhRef').onchange = e => { const v = parseFloat(String(e.target.value).replace(',', '.')); S.view.phOff = Number.isFinite(v) ? Math.max(-5, Math.min(5, v)) : 0; e.target.value = show(S.view.phOff, 2); draw(); };
   $('#vPre').onchange = e => { S.view.pre = e.target.checked; draw(); };
   $('#vBaf2').onchange = e => { S.view.baf = e.target.checked; const c = $('#vBaf'); if (c) c.checked = e.target.checked; draw(); };
   $('#vMeas').onchange = e => { S.view.meas = e.target.checked; draw(); renderAssist(); };

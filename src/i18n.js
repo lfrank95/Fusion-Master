@@ -3,6 +3,8 @@
 // Long texts use an ID as key (e.g. 'LIM_NOTE'); their English version is in I18N_EN.
 // Placeholders: _t('Preset {n} read', { n: 2 }).
 const I18N_DE = {
+  'Reference': 'Bezug', 'PHREF_TIP': 'Verschiebt den Zeitbezug der Phasendarstellung für alle Wege gleich (nur Anzeige, ändert nichts am Klang). 0 = frühester gemessener Weg liegt flach.',
+  'phase without {t} ms flight time (earliest way: {w})': 'Phase ohne {t} ms Laufzeit (frühester Weg: {w})', 'phase shifted by {t} ms': 'Phase um {t} ms verschoben',
   'Impulse': 'Impuls', 'Step': 'Sprung',
 "0° in box (fc {f} Hz, Qtc {q})": "0° im Gehäuse (fc {f} Hz, Qtc {q})",
 "0° only – directivity unknown": "nur 0° – Bündelung unbekannt",
@@ -723,6 +725,7 @@ const I18N_DE = {
 "“Read presets” reads delays, biquads and checksums of all three presets (takes a few seconds). With a config loaded, they are compared.": "„Presets lesen“ liest Delays, Biquads und Prüfsummen aller drei Presets (dauert ein paar Sekunden). Mit geladener Config wird verglichen."
 };
 const I18N_EN = {
+  'PHREF_TIP': 'Shifts the time reference of the phase plot equally for all ways (display only, changes nothing you hear). 0 = the earliest measured way lies flat.',
 "BAF_NOTE": "Edge diffraction: edges act as secondary sources (−½, weighted by angle), with piston directivity (Sd) and a simplified round-over. Listening position is horizontally centred in front of the baffle. Room, floor bounce, steps and felt aren't modelled.",
 "COPY_NOTE": "Copies all filters (IIR and FIR, phase EQ included), polarity and the mode. The amps' volume and master delay stay as they are. Afterwards the target is changed in the editor but <b>not uploaded yet</b> – Ctrl+Z in that speaker undoes it.",
 "DRV_NOTE": "Approximation: datasheet curves (usually IEC baffle) with minimum phase derived from the magnitude. Angles between the measured ones are interpolated; beyond them a piston model is used, its radius fitted to the off-axis data. System directivity uses the filters, gain, delay and FIR of the active preset plus the driver positions and listening distance from “Geometry &amp; baffle”. Path-length differences (vertical lobing), the box (sealed, from T/S parameters) and baffle diffraction per angle can be switched on; the room is not modelled.",

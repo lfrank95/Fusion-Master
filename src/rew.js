@@ -432,7 +432,7 @@ function rewDemo() {
   const hp2 = (f, fc, q) => { const s = [0, f / fc]; const s2 = cm(s, s); return cd(s2, [s2[0] + s[0] / q + 1, s2[1] + s[1] / q]); };
   const lp2 = (f, fc, q) => { const s = [0, f / fc]; const s2 = cm(s, s); return cd([1, 0], [s2[0] + s[0] / q + 1, s2[1] + s[1] / q]); };
   const pk = (f, fc, q, g) => { const A = Math.pow(10, g / 40), s = [0, f / fc], s2 = cm(s, s); return cd([s2[0] + s[0] * A / q + 1, s2[1] + s[1] * A / q], [s2[0] + s[0] / (A * q) + 1, s2[1] + s[1] / (A * q)]); };
-  const FR = Array.from({ length: 700 }, (_, i) => 10 * Math.pow(2400, i / 699));
+  const FR = Array.from({ length: 2400 }, (_, i) => 10 * Math.pow(2400, i / 2399)); // fine enough that 3 ms of phase turn less than 180° per step
   p.channels.forEach((ch, k) => {
     const lo = k ? edge(k) * 0.6 : 42, hi = Math.min(26000, edge(k + 1) * (k === n - 1 ? 1.3 : 3)), lvl = [88, 86, 91, 87, 89, 86][k % 6] + (alt ? -0.4 : 0), d = 0.0031 - 0.00012 * k;
     const rows = FR.map(f => { let h = cm(hp2(f, lo, k ? 0.8 : 0.62), lp2(f, hi, 0.75)); h = cm(h, pk(f, hi * 1.6, 4, 6)); if (k === n - 1) h = cm(h, pk(f, lo * 1.15, 2.5, 3));
