@@ -747,7 +747,9 @@ function draw() {
         return '<br>' + _t('Arrival incl. delay') + ': ' + p.channels.map((ch, k) => A[k] == null ? '' : `<b style="color:${CH_COL[k % 6]}">${esc(ch.name)}</b> ${show(A[k] * 1000, 3)} ms${A[k] - t0 > 5e-6 ? ` (+${show((A[k] - t0) * 1000, 3)})` : ''}`).filter(Boolean).join(' · '); })() : '');
 }
 function drawTime(x, W, H, p) { // the time view can ignore "Convert to" and show the times as measured
-  const el = $('#vTRpL'); if (el) el.style.display = S.view.rp ? '' : 'none';
+  const cb = $('#vTRp'), lt = $('#vTRpT'); if (cb) { cb.checked = !!S.view.rp && !S.view.tNoRp; // always shown here; names the target
+    const r = S.view.rp, tl = !r ? '' : r === 'lp' ? _t('listening position') : String(r).startsWith('w:') ? _t('1 m in front of {w}', { w: r.split(':')[1] }) : r + ' m';
+    if (lt) lt.textContent = _t('emulate distance') + (tl && cb.checked ? ` (${tl})` : ''); }
   if (!S.view.tNoRp || !S.view.rp) return drawTime0(x, W, H, p);
   const keep = S.view.rp; S.view.rp = null; try { return drawTime0(x, W, H, p); } finally { S.view.rp = keep; }
 }
@@ -1332,7 +1334,10 @@ function bindEvents() {
   $('#vMeas').onchange = e => { S.view.meas = e.target.checked; draw(); renderAssist(); };
   $('#vMode').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view.time = b.dataset.v === 'time'; S.view.dist = b.dataset.v === 'dist'; $$('#vMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fOnly').style.display = S.view.time || S.view.dist ? 'none' : ''; $('#tOnly').style.display = S.view.time ? '' : 'none'; draw(); };
   $('#vTAbs').onchange = e => { S.view.tRel = !e.target.checked; draw(); };
-  $('#vTRp').onchange = e => { S.view.tNoRp = !e.target.checked; draw(); };
+  $('#vTRp').onchange = e => { const p = S.model && S.model.presets[S.pi];
+    if (e.target.checked) { S.view.tNoRp = false; if (!S.view.rp && p) { const w = p.channels[p.channels.length - 1].name; S.view.rp = `w:${w}:1`; const sel = $('#vRp'); if (sel) sel.value = S.view.rp; } }
+    else S.view.tNoRp = true;
+    renderAll(); };
   $('#assist').onclick = e => { const b = e.target.closest('[data-assist]'); if (b) applyAssist(+b.dataset.assist); };
   const geoBox = $('#geobox');
   geoBox.addEventListener('change', e => { const t = e.target, g = geo(), B = baf();
