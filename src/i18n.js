@@ -3,6 +3,7 @@
 // Long texts use an ID as key (e.g. 'LIM_NOTE'); their English version is in I18N_EN.
 // Placeholders: _t('Preset {n} read', { n: 2 }).
 const I18N_DE = {
+  'converted': 'umgerechnet', 'TRP_TIP': 'An: Zeiten wie unter „Umrechnen auf“ gewählt. Aus: Zeiten wie gemessen, im Zeit-Reiter ohne Umrechnung.', 'times converted to the chosen mic position': 'Zeiten auf die gewählte Mikroposition umgerechnet',
   'Group delay': 'Gruppenlaufzeit', 'group delay': 'Gruppenlaufzeit',
   'real flight time': 'echte Laufzeit', 'from the timing reference': 'ab Zeitbezug der Messung',
   'TABS_TIP': 'An: Impulse an ihrer echten Ankunft, 0 ms = Zeitbezug der Messung. Aus: 0 ms = Spitze der Summe.',
@@ -731,6 +732,7 @@ const I18N_DE = {
 "“Read presets” reads delays, biquads and checksums of all three presets (takes a few seconds). With a config loaded, they are compared.": "„Presets lesen“ liest Delays, Biquads und Prüfsummen aller drei Presets (dauert ein paar Sekunden). Mit geladener Config wird verglichen."
 };
 const I18N_EN = {
+  'TRP_TIP': 'On: times as chosen under “Convert to”. Off: times as measured, without conversion in the time view.',
   'TABS_TIP': 'On: impulses at their real arrival, 0 ms = timing reference of the measurement. Off: 0 ms = peak of the sum.',
   'PHREF_TIP': 'Shifts the time reference of the phase plot equally for all ways (display only, changes nothing you hear). 0 = the earliest measured way lies flat.',
 "BAF_NOTE": "Edge diffraction: edges act as secondary sources (−½, weighted by angle), with piston directivity (Sd) and a simplified round-over. Listening position is horizontally centred in front of the baffle. Room, floor bounce, steps and felt aren't modelled.",

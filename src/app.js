@@ -746,7 +746,12 @@ function draw() {
     + (S.view.phase && G.phArr && G.phArr.filter(v => v != null).length > 1 ? (() => { const A = G.phArr, t0 = Math.min(...A.filter(v => v != null));
         return '<br>' + _t('Arrival incl. delay') + ': ' + p.channels.map((ch, k) => A[k] == null ? '' : `<b style="color:${CH_COL[k % 6]}">${esc(ch.name)}</b> ${show(A[k] * 1000, 3)} ms${A[k] - t0 > 5e-6 ? ` (+${show((A[k] - t0) * 1000, 3)})` : ''}`).filter(Boolean).join(' · '); })() : '');
 }
-function drawTime(x, W, H, p) {
+function drawTime(x, W, H, p) { // the time view can ignore "Convert to" and show the times as measured
+  const el = $('#vTRpL'); if (el) el.style.display = S.view.rp ? '' : 'none';
+  if (!S.view.tNoRp || !S.view.rp) return drawTime0(x, W, H, p);
+  const keep = S.view.rp; S.view.rp = null; try { return drawTime0(x, W, H, p); } finally { S.view.rp = keep; }
+}
+function drawTime0(x, W, H, p) {
   G = { handles: [] };
   const fr = linFreqs(), N = LIN.N, ref = Math.min(...p.channels.map(ch => chLatency(p, ch)));
   const taper = f => f < 20000 ? 1 : f > 23000 ? 0 : 0.5 * (1 + Math.cos(Math.PI * (f - 20000) / 3000));
@@ -816,7 +821,7 @@ function drawTime(x, W, H, p) {
       $('#readout').innerHTML = [fShow(f) + ' Hz', ...vis.map(k => `<b style="color:${CH_COL[k % 6]}">${esc(p.channels[k].name)}</b> ${show(GD[k][j][1], 3)} ms`), ...(GS ? [`<b>Σ</b> ${show(GS[j][1], 3)} ms`] : [])].join(' &nbsp;·&nbsp; ') + ' ' + _t('group delay'); return; } }
   if (S.cursor) { const n = n0 + (S.cursor.px - padL) / (W - padL - padR) * (n1 - n0); if (n >= n0 && n <= n1) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, T2 + h2); x.stroke(); x.setLineDash([]);
     $('#readout').innerHTML = `t = ${show((n - P) / S.fs * 1000, 3)} ms (${Math.round(n - P)} smp) ${abs ? _t('from the timing reference') : _t('relative to the sum peak')}`; } }
-  else $('#readout').innerHTML = (S.view.meas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic (measurement × filters)') : _t('Electrical (filters only)')) + ' · ' + (abs ? _t('impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out', { l: show(ref / 1000, 2) }) : _t('impulse and step, 0 ms = peak of the sum, above 20 kHz faded out'));
+  else $('#readout').innerHTML = (S.view.meas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic (measurement × filters)') : _t('Electrical (filters only)')) + ' · ' + (abs ? _t('impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out', { l: show(ref / 1000, 2) }) + (S.view.rp ? ' · ' + _t('times converted to the chosen mic position') : '') : _t('impulse and step, 0 ms = peak of the sum, above 20 kHz faded out'));
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -1327,6 +1332,7 @@ function bindEvents() {
   $('#vMeas').onchange = e => { S.view.meas = e.target.checked; draw(); renderAssist(); };
   $('#vMode').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view.time = b.dataset.v === 'time'; S.view.dist = b.dataset.v === 'dist'; $$('#vMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fOnly').style.display = S.view.time || S.view.dist ? 'none' : ''; $('#tOnly').style.display = S.view.time ? '' : 'none'; draw(); };
   $('#vTAbs').onchange = e => { S.view.tRel = !e.target.checked; draw(); };
+  $('#vTRp').onchange = e => { S.view.tNoRp = !e.target.checked; draw(); };
   $('#assist').onclick = e => { const b = e.target.closest('[data-assist]'); if (b) applyAssist(+b.dataset.assist); };
   const geoBox = $('#geobox');
   geoBox.addEventListener('change', e => { const t = e.target, g = geo(), B = baf();
