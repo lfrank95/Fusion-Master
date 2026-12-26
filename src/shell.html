@@ -175,6 +175,7 @@ input[type=range]{accent-color:var(--ac);width:160px}
 .ifb{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);border:1px solid var(--ln);border-radius:6px;padding:2px 4px 2px 8px}.ifb b{color:var(--tx);font-weight:500;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* amp strip */
 #ampStrip{border-bottom:1px solid var(--ln);background:#0f1317}
+#rewBar{border-bottom:1px solid var(--ln);background:#0f1317;padding:6px max(14px, calc((100% - 1000px) / 2));display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px}#rewBar[hidden]{display:none}#rewBar .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}#rewBar .dot.off{background:var(--bad)}#rewBar select{max-width:170px}#rewBar .rwp{flex:1 1 140px;min-width:120px}#rewBar .upbar{margin:0}
 .ainner{max-width:1000px;margin:0 auto;padding:10px 14px 12px}
 .atabs{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap}
 .atab{display:flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--ln);border-bottom-color:#3b4654;border-radius:8px 8px 0 0;background:#12171d;color:var(--mu);margin-bottom:-1px}
@@ -227,10 +228,11 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
   <button id="bOpen" data-i18n-title="Config.xml or Fusion Master project (.fm.json / .fpe.json)" title="Config.xml or Fusion Master project (.fm.json / .fpe.json)" data-i18n="Open">Open</button>
   <button id="bProj" data-i18n-title="Everything in one file: config, measurements, drivers, geometry, amp names" title="Everything in one file: config, measurements, drivers, geometry, amp names" data-i18n="Save project">Save project</button>
   <button id="bSave" class="pri" data-i18n="Save as …">Save as …</button>
-  <button id="bRew" data-i18n-title="Connect to Room EQ Wizard (test)" title="Connect to Room EQ Wizard (test)">REW</button>
+  <button id="bRew" data-i18n-title="Connect to Room EQ Wizard" title="Connect to Room EQ Wizard">REW</button>
   <select id="bLang" aria-label="Language / Sprache" title="Language / Sprache"><option value="en">EN</option><option value="de">DE</option></select>
 </div>
 <section id="ampStrip" hidden></section>
+<section id="rewBar" hidden></section>
 <input type="file" id="picker" hidden>
 
 <div id="empty">

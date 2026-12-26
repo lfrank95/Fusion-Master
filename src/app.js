@@ -638,6 +638,7 @@ function draw() {
     pts.forEach((h, i) => { const X = fx(FREQS[i]), Y = yd(db(h)); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); x.restore(); };
   resp.forEach((r, k) => { if (!S.view.hide[k]) line(r, CH_COL[k % 6] + (aud[k] ? '' : '55'), k === S.ci ? 2.2 : 1.4, aud[k] ? null : [4, 4]); });
   if (S.view.sum) line(sum, '#e9edf1', 1.6, [5, 3]);
+  if (typeof rewDraw === 'function') rewDraw(p, line, aud);
   const decR = S.dec && S.dec.pi === S.pi && S.dec.clone ? chResp(p, S.dec.clone, useMeas, ref) : null;
   if (decR) line(decR, '#ffd84d', 1.8, [7, 3]);
   // phase

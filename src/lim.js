@@ -39,7 +39,9 @@ function limFill(w, C) { // restore stored limiter values: browser storage first
     if (v && v.length === 3) { w.plim = w.plim || {}; (w.plim[i] = w.plim[i] || {})[serOf(C)] = v; } }); }
 const limAmpVals = C => limRound(limDecode(C.lim));
 const limShown = (C, idx = S.pi, w = WS.cur) => limStored(w, idx, C) || limAmpVals(C);
-const limWant = C => { const w = wsOf(serOf(C)); if (!w || !C.st || !C.lim) return null; const i = limIdxOf(w, C.st.preset); return i >= 0 ? limStored(w, i, C) : null; };
+const limWant = C => { const H = C._limHold; // REW loop: the work slot plays with the limiter of the preset it stands in for
+  if (H && C.st) { if (C.st.preset === H.n) return H.ways; if (!H.sw) C._limHold = null; }
+  const w = wsOf(serOf(C)); if (!w || !C.st || !C.lim) return null; const i = limIdxOf(w, C.st.preset); return i >= 0 ? limStored(w, i, C) : null; };
 const limEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const limDirty = C => { const want = limWant(C); return !!want && !limEq(want, limAmpVals(C)); };
 const limU = w => Math.sqrt(w.pw * w.imp);
