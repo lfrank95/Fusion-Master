@@ -48,6 +48,8 @@ Object.assign(I18N_DE, {
   'Send failed: {e}': 'Senden fehlgeschlagen: {e}',
   'The amp did not switch to slot {n}.': 'Der Amp hat nicht auf Slot {n} umgeschaltet.',
   'REW_UNSYNCED': 'Achtung: Der Amp spielt Slot {n}, der nicht dem Editor entspricht. Die Messung wird so verrechnet, als liefen die Editor-Filter. Erst „Senden & umschalten“, dann messen.',
+  'Could not decode the impulse response.': 'Impulsantwort ließ sich nicht entschlüsseln.',
+  'REW_NOREF': '„{t}“ wurde ohne Zeitreferenz gemessen – Frequenzgang stimmt, aber Laufzeiten zwischen den Wegen fehlen. In REW Loopback oder Akustik-Referenz einschalten.',
   'REW_NOTE': 'Messen in REW, Fusion Master übernimmt jede neue Messung automatisch. Für Laufzeiten zwischen den Wegen in REW mit fester Zeitreferenz messen (Loopback oder Akustik-Referenz).',
 });
 Object.assign(I18N_EN, {
@@ -55,6 +57,7 @@ Object.assign(I18N_EN, {
   'REW_DOWN': 'REW is not reachable. Is REW running, is the API switched on (Preferences → API → Start, or start REW with -api) and is the port right?',
   'REW_HTTPS': 'This page runs over https – browsers often block requests from there to http://localhost. Open the HTML file locally.',
   'REW_SCRATCH': 'Measuring loop for preset {p}:\n\n“Send & switch” writes your changes alternately into slot {p} and into work slot {s} of “{a}”, and switches to whichever slot was just written. The slot that is playing is never written.\n\nWhatever is in slot {s} now gets overwritten. The work slot plays with the limiter of preset {p}.\n\nAllow this for the session?',
+  'REW_NOREF': '“{t}” was measured without a timing reference – the frequency response is fine, but the timing between the ways is missing. Switch on loopback or the acoustic reference in REW.',
   'REW_UNSYNCED': 'Heads-up: the amp is playing slot {n}, which does not match the editor. The measurement is treated as if the editor filters were playing. Use “Send & switch” first, then measure.',
   'REW_NOTE': 'Measure in REW; Fusion Master picks up every new measurement by itself. For timing between the ways, measure in REW with a fixed timing reference (loopback or acoustic reference).',
 });
@@ -71,7 +74,7 @@ async function rewGet(path, opt = {}) {
 }
 function rewParseList(j) {
   const ent = Array.isArray(j) ? j.map((m, i) => [m && (m.index ?? m.id) != null ? m.index ?? m.id : i + 1, m]) : Object.entries(j || {});
-  return ent.map(([id, m]) => ({ id: String(id), title: (m && (m.title || m.name)) || `#${id}`, sig: JSON.stringify(m) }));
+  return ent.map(([key, m]) => ({ id: String(m && m.uuid || key), key: String(key), title: (m && (m.title || m.name)) || `#${key}`, sig: JSON.stringify(m) }));
 }
 
 // Both a refused connection and a CORS block look the same to fetch(). An opaque
@@ -108,7 +111,7 @@ async function rewPoll() {
     const r = await rewGet('/measurements'); if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const list = rewParseList(await r.json()), wasDown = REW.down; REW.down = 0; REW.list = list;
     const fresh = list.filter(m => !REW.seen.includes(m.sig)); REW.seen = list.map(m => m.sig);
-    if (fresh.length) { const m = fresh[fresh.length - 1]; rewLog(`new measurement ${m.id} “${m.title}”${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ''}`); await rewArrived(m); }
+    if (fresh.length) { const m = fresh[fresh.length - 1]; rewLog(`new measurement ${m.key} (${m.id}) “${m.title}”${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ''}`); await rewArrived(m); }
     else if (wasDown) rewBarRender();
   } catch (e) { if (!REW.down++) { rewLog(`poll failed: ${e.message}`); rewBarRender(); } }
   REW.polling = false;
@@ -132,6 +135,43 @@ async function rewFR(id) {
   const f0 = +(j.startFreq ?? j.startFrequency ?? 0), ppo = +(j.ppo || j.pointsPerOctave || 0), step = +(j.freqStep || 0);
   const f = Array.from(mag, (_, i) => ppo ? f0 * Math.pow(2, i / ppo) : f0 + i * step);
   return { f, mag: Array.from(mag), ph: ph && ph.some(v => v !== 0) ? Array.from(ph) : null };
+}
+// Impulse response: keeps the full delay to the timing reference, so phase and timing hold up
+// to 20 kHz (a 1/48-octave frequency response can't follow a phase that turns this fast).
+async function rewIR(id) {
+  let r = await rewGet(`/measurements/${encodeURIComponent(id)}/impulse-response?windowed=true`);
+  if (!r.ok) { rewLog(`IR windowed: HTTP ${r.status}, retrying without parameters`); r = await rewGet(`/measurements/${encodeURIComponent(id)}/impulse-response`); }
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json(), x = j.data ? rewF32(j.data) : null, dt = +j.sampleInterval || (j.sampleRate ? 1 / j.sampleRate : 0);
+  rewLog(`IR #${id}: ${x ? x.length : 0} samples · dt ${dt} · startTime ${j.startTime} · timingReference ${j.timingReference} · timingRefTime ${j.timingRefTime} · delay ${j.delay} · unit ${j.unit}`);
+  if (!x || x.length < 64 || !(dt > 0)) throw new Error(_t('Could not decode the impulse response.'));
+  return { x, dt, t0: +j.startTime || 0, tref: j.timingReference || '' };
+}
+function rewIRSpec(I) { // same maths as the impulse-response import in parseMeas()
+  let N = 1; while (N < I.x.length && N < (1 << 20)) N <<= 1;
+  const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < Math.min(N, I.x.length); i++) re[i] = I.x[i];
+  fft(re, im, false);
+  const fsM = 1 / I.dt, fmin = Math.max(5, 2 * fsM / N), fmax = Math.min(24000, fsM / 2 * 0.98), rows = [];
+  for (let n = 0; n < 1600; n++) { const f = fmin * Math.pow(fmax / fmin, n / 1599), k = Math.max(1, Math.round(f * N * I.dt)), fk = k / (N * I.dt);
+    const ph = -2 * Math.PI * fk * I.t0, c = Math.cos(ph), sn = Math.sin(ph), hr = re[k] * c - im[k] * sn, hi = re[k] * sn + im[k] * c;
+    if (rows.length && rows[rows.length - 1][0] === fk) continue;
+    rows.push([fk, 20 * Math.log10(Math.max(1e-12, Math.hypot(hr, hi))), Math.atan2(hi, hr) * 180 / Math.PI]); }
+  return rows;
+}
+// Phase from the impulse response, absolute level (dB SPL) from REW's own frequency response
+async function rewFetchMeas(m) {
+  let F = null, rows = null, tref = '', src = 'FR';
+  try { F = await rewFR(m.id); } catch (e) { rewLog(`FR failed: ${e.message}`); }
+  try { const I = await rewIR(m.id); rows = rewIRSpec(I); tref = I.tref; src = 'IR'; } catch (e) { rewLog(`IR failed: ${e.message} – using the frequency response`); }
+  if (!rows) { if (!F) throw new Error(_t('Could not decode the frequency response.')); return rewMeas(F, m.title); }
+  if (F) { const M0 = rewMeas(F, m.title), d = [];
+    rows.forEach(r => { if (r[0] >= 200 && r[0] <= 5000) { const L = Math.log(r[0]); if (L > M0.lf[0] && L < M0.lf[M0.lf.length - 1]) d.push(20 * Math.log10(Math.hypot(...measAt(M0, r[0]))) - r[1]); } });
+    if (d.length) { d.sort((a, b) => a - b); const off = d[d.length >> 1]; rows.forEach(r => r[1] += off); rewLog(`IR level matched to REW's SPL: ${off.toFixed(1)} dB`); } }
+  const ph = unwrapDeg(rows.map(r => r[2])); rows.forEach((r, i) => r[2] = ph[i]);
+  const out = { name: `REW: ${m.title}`, kind: 'REW IR', rows, lf: rows.map(r => Math.log(r[0])), maxDb: Math.max(...rows.map(r => r[1])), phase: true };
+  if (/none/i.test(tref)) out.noRef = true;
+  rewLog(`“${m.title}” from ${src}${tref ? `, timing reference: ${tref}` : ''}`);
+  return out;
 }
 // Same shape as parseMeas() in app.js, so the rest of the app treats it like a loaded .frd
 function rewMeas(F, title) {
@@ -165,13 +205,13 @@ function rewApply(m, v) {
     m.withFilt = true; m.snap = rewSnap(p, ch); S.measPrev[key] = S.meas[key]; S.meas[key] = m; }
   if (!S.view.meas) { S.view.meas = true; const cb = $('#vMeas'); if (cb) cb.checked = true; }
   REW.last = { title: m.name.replace(/^REW: /, ''), to: rewTargetLabel(v), t: new Date() };
-  renderAll(); rewBarRender(); toast(_t('“{t}” → {w}', { t: REW.last.title, w: REW.last.to })); return true;
+  renderAll(); rewBarRender(); toast(m.noRef ? _t('REW_NOREF', { t: REW.last.title }) : _t('“{t}” → {w}', { t: REW.last.title, w: REW.last.to }), !!m.noRef); return true;
 }
 async function rewArrived(m) {
   if (REW.target === 'off') { rewBarRender(); return; }
   if (REW.target === 'ask' || !rewCur()) { REW.pend = m; rewBarRender(); return; }
   const v = REW.target === 'sel' ? 'k' + S.ci : REW.target;
-  try { rewApply(rewMeas(await rewFR(m.id), m.title), v); } catch (e) { toast(_t('REW answered with an error: {e}', { e: e.message }), 1); }
+  try { rewApply(await rewFetchMeas(m), v); } catch (e) { toast(_t('REW answered with an error: {e}', { e: e.message }), 1); }
 }
 function rewGhostReset() { if (REW.mRef !== S.meas) { REW.mRef = S.meas; S.measPrev = {}; S.measSum = {}; } } // new config or project: old ghosts don't belong to it
 
@@ -259,7 +299,7 @@ function rewHTML() {
     <div class="db"><label>${_t('Port')} <input id="rwPort" class="n" type="number" min="1024" max="65535" value="${REW.port}" style="width:80px"></label><span class="sp"></span>${REW.on ? `<button class="sm" id="rwDis">${_t('Disconnect')}</button>` : ''}<button class="sm blue" id="rwGo" ${REW.busy ? 'disabled' : ''}>${_t('Connect')}</button></div>
     ${REW.st ? `<p class="${REW.bad ? 'bad' : 'ok'}">${esc(REW.st)}</p>` : ''}
     ${list && list.length ? `<p class="muted"><small>${_t('Click a measurement to preview it.')}</small></p>
-      <div style="max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:2px">${list.map(m => `<button class="sm ${REW.sel === m.id ? 'on' : ''}" data-rwm="${esc(m.id)}" style="text-align:left">${esc(m.id)} · ${esc(m.title)}</button>`).join('')}</div>` : ''}
+      <div style="max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:2px">${list.map(m => `<button class="sm ${REW.sel === m.id ? 'on' : ''}" data-rwm="${esc(m.id)}" style="text-align:left">${esc(m.key)} · ${esc(m.title)}</button>`).join('')}</div>` : ''}
     ${info}
     <p class="note">${_t('REW_NOTE')}</p>
     <div class="db"><button class="sm" id="rwCopy" ${REW.log.length ? '' : 'disabled'}>${_t('Copy details')}</button><span class="sp"></span><button class="sm" id="rwNo">${_t('Close')}</button></div></div>`;
@@ -284,7 +324,7 @@ function rewBind() {
     if (e.target.closest('#rwGo')) { const p = +$('#rwPort').value; if (p >= 1024 && p <= 65535) { REW.port = p; localStorage.setItem('fpe.rewPort', p); } rewConnect(); return; }
     if (e.target.closest('#rwDis')) { rewStop(); REW.st = ''; REW.list = null; REW.fr = null; rewRender(); rewBarRender(); return; }
     const m = e.target.closest('[data-rwm]'); if (m && !REW.busy) { rewPreview(m.dataset.rwm); return; }
-    const u = e.target.closest('[data-rwu]'); if (u && REW.fr && REW.fr.f) { try { if (rewApply(rewMeas(REW.fr, REW.fr.title), u.dataset.rwu)) rewClose(); } catch (er) { toast(er.message, 1); } return; }
+    const u = e.target.closest('[data-rwu]'); if (u && REW.fr && REW.fr.f) { const it = REW.list.find(x => x.id === REW.sel); rewFetchMeas(it || { id: REW.sel, title: REW.fr.title }).then(M => { if (rewApply(M, u.dataset.rwu)) rewClose(); }).catch(er => toast(er.message, 1)); return; }
     if (e.target.closest('#rwCopy')) {
       const txt = [`Fusion Master ${FPE_VER} · ${navigator.userAgent}`, ...REW.log].join('\n');
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(_t('Details copied')), () => { prompt(_t('Copy details'), txt); });
@@ -294,7 +334,7 @@ function rewBind() {
     if (e.target.closest('#rwOff')) { rewStop(); rewBarRender(); return; }
     if (e.target.closest('#rwSend')) { rewSend(); return; }
     const a = e.target.closest('[data-rwa]'); if (a) { const m = REW.pend; REW.pend = null; rewBarRender();
-      if (m && a.dataset.rwa) rewFR(m.id).then(F => rewApply(rewMeas(F, m.title), a.dataset.rwa)).catch(er => toast(_t('REW answered with an error: {e}', { e: er.message }), 1)); } });
+      if (m && a.dataset.rwa) rewFetchMeas(m).then(M => rewApply(M, a.dataset.rwa)).catch(er => toast(_t('REW answered with an error: {e}', { e: er.message }), 1)); } });
   bar.addEventListener('change', e => { const t = e.target;
     if (t.id === 'rwTgt') { REW.target = t.value; localStorage.setItem('fpe.rewTarget', t.value); }
     if (t.id === 'rwGhost') { REW.ghost = t.checked; if (S.model) draw(); }
