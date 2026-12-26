@@ -829,6 +829,7 @@ function chHTML(p, ch, k) {
   </div>
   ${body}
   <div class="fir"><b>${_t('Measurement')}</b> ${mk ? `<span class="file" title="${esc(mk.name)}">${esc(mk.name)}</span><span class="mono muted">${mk.kind}${mk.phase ? '' : ' ' + _t('without phase')}</span><span class="seg" title="${_t('Was the driver measured through the Fusion with the preset active at the time (with filters) or without filters (raw)?')}"><button class="sm ${mk.withFilt ? 'on' : ''}" data-act="measFilt">${_t('with filters')}</button><button class="sm ${mk.withFilt ? '' : 'on'}" data-act="measRaw">${_t('raw')}</button></span><button class="sm ghost" data-act="measClear">×</button>` : `<span class="muted">${_t('REW: frequency response (.frd/.txt) or impulse response (.txt)')}</span><button class="sm" data-act="measLoad">${_t('load')}</button>`}</div>
+  ${mk ? measMetaHTML(p, mk) : ''}
 </section>`;
 }
 function limChHTML(p, k) {
@@ -1279,6 +1280,7 @@ function bindEvents() {
     if (t.type === 'checkbox' || t.tagName === 'SELECT') return; if (t.dataset.k === 'name') { setField(k, null, 'name', t.value); return; }
     setField(k, t.dataset.b != null ? +t.dataset.b : null, t.dataset.k, t.value); });
   chans.addEventListener('change', e => { const t = e.target, k0 = chanOf(t);
+    if (t.dataset.mm) { measMetaSet(t, k0); return; }
     if (t.dataset.lk) { limField(t); return; }
     if (t.hasAttribute('data-limsame')) { WS.cur.limSame = t.checked; return; }
     if (t.dataset.lsc) { const C = AMPS.find(x => serOf(x) === t.dataset.lsc); if (C) limSoftClip(C, t.checked); return; }
