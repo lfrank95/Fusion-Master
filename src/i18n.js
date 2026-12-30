@@ -3,6 +3,21 @@
 // Long texts use an ID as key (e.g. 'LIM_NOTE'); their English version is in I18N_EN.
 // Placeholders: _t('Preset {n} read', { n: 2 }).
 const I18N_DE = {
+  'at the ear (listening position)': 'am Ohr (Hörplatz)', 'as under “Convert to”': 'wie „Umrechnen auf“', 'times as measured': 'Zeiten wie gemessen',
+  'at the ear: listening position {d} cm away, ear height {e} cm': 'am Ohr: Hörplatz {d} cm entfernt, Ohrhöhe {e} cm',
+  'TTGT_TIP': 'Was der Zeit-Reiter zeigt: am Ohr = alle Wege mit Flugzeit zum Hörplatz aus „Treiber & Abstrahlung“ (gemessene Wege umgerechnet, ungemessene aus den Treiberpositionen); wie „Umrechnen auf“ = die Wahl im Graph; wie gemessen = ohne Umrechnung.',
+  'auto': 'auto', 'Phase range, centred on 0°': 'Phasenbereich, um 0° zentriert', 'Phase incl. delay, crossover and flight time (reference: earliest way, {t} ms)': 'Phase inkl. Delay, Weiche und Laufzeit (Bezug: frühester Weg, {t} ms)',
+  'emulate distance': 'Abstand emulieren',
+  'converted': 'umgerechnet', 'TRP_TIP': 'An: Zeiten auf die Mikroposition unter „Umrechnen auf“ umgerechnet (ohne Wahl: 1 m vor dem obersten Weg). Aus: Zeiten wie gemessen.', 'times converted to the chosen mic position': 'Zeiten auf die gewählte Mikroposition umgerechnet',
+  'Group delay': 'Gruppenlaufzeit', 'group delay': 'Gruppenlaufzeit',
+  'real flight time': 'echte Laufzeit', 'from the timing reference': 'ab Zeitbezug der Messung',
+  'TABS_TIP': 'An: Impulse an ihrer echten Ankunft, 0 ms = Zeitbezug der Messung. Aus: 0 ms = Spitze der Summe.',
+  'impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out': 'Impuls und Sprung an ihrer echten Ankunft: 0 ms = Zeitbezug der Messung, gemeinsame DSP-Latenz von {l} ms abgezogen',
+  'each way on its own': 'jeder Weg für sich', 'Arrival incl. delay': 'Ankunft inkl. Delay', 'phase of each way without its own arrival time – shape only, timing below': 'Phase jedes Wegs ohne seine eigene Ankunftszeit – nur die Form, Laufzeiten darunter',
+  'earliest way': 'frühester Weg', 'phase without {t} ms flight time (reference: {w})': 'Phase ohne {t} ms Laufzeit (Bezug: {w})',
+  'Reference': 'Bezug', 'PHREF_TIP': 'Verschiebt den Zeitbezug der Phasendarstellung für alle Wege gleich (nur Anzeige, ändert nichts am Klang). 0 = frühester gemessener Weg liegt flach.',
+  'phase without {t} ms flight time (earliest way: {w})': 'Phase ohne {t} ms Laufzeit (frühester Weg: {w})', 'phase shifted by {t} ms': 'Phase um {t} ms verschoben',
+  'Impulse': 'Impuls', 'Step': 'Sprung',
 "0° in box (fc {f} Hz, Qtc {q})": "0° im Gehäuse (fc {f} Hz, Qtc {q})",
 "0° only – directivity unknown": "nur 0° – Bündelung unbekannt",
 "1 preset loaded into the editor": "1 Preset in den Editor übernommen",
@@ -722,6 +737,10 @@ const I18N_DE = {
 "“Read presets” reads delays, biquads and checksums of all three presets (takes a few seconds). With a config loaded, they are compared.": "„Presets lesen“ liest Delays, Biquads und Prüfsummen aller drei Presets (dauert ein paar Sekunden). Mit geladener Config wird verglichen."
 };
 const I18N_EN = {
+  'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
+  'TRP_TIP': 'On: times converted to the mic position under “Convert to” (none chosen: 1 m in front of the last way). Off: times as measured.',
+  'TABS_TIP': 'On: impulses at their real arrival, 0 ms = timing reference of the measurement. Off: 0 ms = peak of the sum.',
+  'PHREF_TIP': 'Shifts the time reference of the phase plot equally for all ways (display only, changes nothing you hear). 0 = the earliest measured way lies flat.',
 "BAF_NOTE": "Edge diffraction: edges act as secondary sources (−½, weighted by angle), with piston directivity (Sd) and a simplified round-over. Listening position is horizontally centred in front of the baffle. Room, floor bounce, steps and felt aren't modelled.",
 "COPY_NOTE": "Copies all filters (IIR and FIR, phase EQ included), polarity and the mode. The amps' volume and master delay stay as they are. Afterwards the target is changed in the editor but <b>not uploaded yet</b> – Ctrl+Z in that speaker undoes it.",
 "DRV_NOTE": "Approximation: datasheet curves (usually IEC baffle) with minimum phase derived from the magnitude. Angles between the measured ones are interpolated; beyond them a piston model is used, its radius fitted to the off-axis data. System directivity uses the filters, gain, delay and FIR of the active preset plus the driver positions and listening distance from “Geometry &amp; baffle”. Path-length differences (vertical lobing), the box (sealed, from T/S parameters) and baffle diffraction per angle can be switched on; the room is not modelled.",

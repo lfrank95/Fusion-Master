@@ -302,8 +302,11 @@ function preRing(key, c) {
   const N = PR_NF, re = new Float64Array(N), im = new Float64Array(N);
   for (let i = 0; i < c.length; i++) re[i] = c[i];
   fft(re, im, false);
-  const mag = new Float64Array(N); let mx = 0;
-  for (let k = 0; k < N; k++) { mag[k] = Math.hypot(re[k], im[k]); mx = Math.max(mx, mag[k]); }
+  const mag = new Float64Array(N), pa = new Float64Array(N); let mx = 0;
+  for (let k = 0; k < N; k++) { mag[k] = Math.hypot(re[k], im[k]); pa[k] = Math.atan2(im[k], re[k]); mx = Math.max(mx, mag[k]); }
+  // The FIR's own timing: generated FIRs are built around their centre, file FIRs around their peak
+  let bulk = c.length >> 1; if (!String(key).startsWith('gen:')) { let m = 0; c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); bulk = i; } }); }
+  const bulkMs = bulk / S.fs * 1000;
   const floor = mx * 1e-4; // -80 dB
   for (let k = 0; k < N; k++) { re[k] = Math.log(Math.max(mag[k], floor)); im[k] = 0; }
   fft(re, im, true); // real cepstrum
@@ -313,8 +316,10 @@ function preRing(key, c) {
   for (let k = 2; k < N / 2 - 2; k++) {
     const f = k * df; if (f < 100 || f > 20000) continue;
     if (mag[k] < mx * 0.0316) continue; // only where the level is above −30 dB
-    let dp = im[k + 1] - im[k - 1]; while (dp > Math.PI) dp -= 2 * Math.PI; while (dp < -Math.PI) dp += 2 * Math.PI;
-    const tau = -dp / (2 * 2 * Math.PI * df) * 1000; // ms
+    const gd = a => { let d = a[k + 1] - a[k - 1]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return -d / (2 * 2 * Math.PI * df) * 1000; }; // ms
+    // how much earlier than a causal (minimum-phase) filter of the same magnitude this band arrives:
+    // linear phase → the whole minimum-phase delay; a phase EQ that pulls a band forward adds to it, one that holds it back takes away
+    const tau = gd(im) - (gd(pa) - bulkMs);
     pts.push([f, tau]);
   }
   // smoothed to 1/6 octave on a 1/24-octave grid, rated against the audibility threshold at the same frequency
@@ -350,7 +355,9 @@ function firResp(key) {
 }
 function chLatency(p, ch) { // µs
   let t = p.gdelay + ch.delay;
-  const fc = firCoefs(p, ch); if (fc && fc.c.length) { const c = fc.c; let m = 0, mi = 0; c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); mi = i; } }); t += mi / S.fs * 1e6; }
+  const fc = firCoefs(p, ch); if (fc && fc.c.length) { const c = fc.c; let m = 0, mi = 0;
+    if (ch.fir && ch.fir.src === 'gen') mi = c.length >> 1; // generated FIRs are built around their centre; a phase EQ moves the peak but not the timing
+    else c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); mi = i; } }); t += mi / S.fs * 1e6; }
   if (inFirOn(p)) { const c = S.firData[p.infir.key]; let m = 0, mi = 0; c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); mi = i; } }); t += mi / S.fs * 1e6; }
   return t;
 }
@@ -393,10 +400,11 @@ function chResp(p, ch, withMeas, refUs, freqs) {
   const m = withMeas ? S.meas[p.index + '/' + ch.group] : null;
   if (bafOn(ch)) { const hb = baffleResp(ch, freqs); for (let i = 0; i < e.length; i++) e[i] = cmul(e[i], hb[i]); }
   if (!m) return e;
-  const sc = Math.pow(10, -measRef(p) / 20);
+  const sc = Math.pow(10, -measRef(p) / 20), RP = typeof measReproj === 'function' ? measReproj(p, ch, m) : null; // RP: as if measured elsewhere (time and level per way)
   // "measured with filters": measurement / filters at load time × filters now
   const e0 = m.withFilt ? elecResp(m.snap.p, m.snap.ch, freqs, refUs, 0) : null;
   return freqs.map((f, i) => { let h = measAt(m, Math.max(f, 1)); h = [h[0] * sc, h[1] * sc];
+    if (RP) { const w = -2 * Math.PI * f * RP.dt; h = cmul(h, [RP.g * Math.cos(w), RP.g * Math.sin(w)]); }
     if (e0) { const a0 = Math.hypot(...e0[i]), d = a0 >= 1e-4 ? e0[i] : a0 > 0 ? [e0[i][0] / a0 * 1e-4, e0[i][1] / a0 * 1e-4] : [1e-4, 0]; return cmul(h, cdiv(e[i], d)); }
     return cmul(h, e[i]); });
 }
@@ -605,7 +613,9 @@ function draw() {
   if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; }
   const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
   const p = S.model.presets[S.pi];
+  if (typeof rewAngUI === 'function') rewAngUI(p);
   if (S.view.time) return drawTime(x, W, H, p);
+  if (S.view.dist) return rewDrawDist(x, W, H, p);
   const useMeas = S.view.meas;
   const ref = Math.min(...p.channels.map(ch => chLatency(p, ch)));
   const resp = p.channels.map(ch => chResp(p, ch.mute ? { ...ch, mute: false } : ch, useMeas, ref)); // show muted ways faded
@@ -638,20 +648,46 @@ function draw() {
     pts.forEach((h, i) => { const X = fx(FREQS[i]), Y = yd(db(h)); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); x.restore(); };
   resp.forEach((r, k) => { if (!S.view.hide[k]) line(r, CH_COL[k % 6] + (aud[k] ? '' : '55'), k === S.ci ? 2.2 : 1.4, aud[k] ? null : [4, 4]); });
   if (S.view.sum) line(sum, '#e9edf1', 1.6, [5, 3]);
+  if (typeof rewDraw === 'function') rewDraw(p, line, aud);
   const decR = S.dec && S.dec.pi === S.pi && S.dec.clone ? chResp(p, S.dec.clone, useMeas, ref) : null;
   if (decR) line(decR, '#ffd84d', 1.8, [7, 3]);
-  // phase
+  // phase: continuous (no ±180° jumps). Each way runs on from its loudest point; neighbours are put on
+  // the same turn where they cross over. Faded where a way is more than 20 dB below the loudest one.
   if (S.view.phase) {
-    const y0 = padT + mH + gap, yp = d => y0 + phH * (180 - d) / 360;
+    const y0 = padT + mH + gap;
+    { const sel = $('#vPhWay'), names = p.channels.map(c => c.name), k = names.join('|') + LANG; if (sel && sel.dataset.k !== k) { sel.dataset.k = k;
+        sel.innerHTML = `<option value="">${_t('earliest way')}</option>` + names.map(n => `<option>${esc(n)}</option>`).join('') + `<option value="*">${_t('each way on its own')}</option>`; }
+      if (sel) { if (S.view.phWay && S.view.phWay !== '*' && !names.includes(S.view.phWay)) S.view.phWay = null; sel.value = S.view.phWay || ''; } }
+    const PR = useMeas ? phaseRef(p, ref) : { t: (S.view.phOff || 0) / 1000, name: null }; G.phRef = PR;
+    const dbs = r => r.map(h => db(h)), live = p.channels.map((ch, k) => !ch.mute);
+    const top = FREQS.map((_, i) => Math.max(...resp.map((r, k) => live[k] ? db(r[i]) : -300)));
+    const perWay = S.view.phWay === '*', ARR = useMeas ? wayArrivals(p, ref) : p.channels.map(() => null); G.phArr = ARR;
+    const unwrapC = (pts, tt = PR.t) => { const o = new Array(pts.length).fill(NaN); let last = null, acc = 0;
+      pts.forEach((h, i) => { if ((PR.fmax && FREQS[i] > PR.fmax) || Math.hypot(h[0], h[1]) < 1e-6) return;
+        const v = Math.atan2(h[1], h[0]) * 180 / Math.PI + 360 * FREQS[i] * tt; if (last === null) acc = v; else { let d = v - last; d -= 360 * Math.round(d / 360); acc += d; } last = v; o[i] = acc; }); return o; };
+    const shift = (a, s) => a.map(v => v + s);
+    const off = (S.view.phOff || 0) / 1000, U = resp.map((r, k) => unwrapC(r, perWay ? (ARR[k] != null ? ARR[k] : (chLatency(p, p.channels[k]) - ref) * 1e-6) + off : PR.t)), D = resp.map(dbs); // per way: each without its own arrival time
+    const loudest = k => { let bi = -1, bv = -1e9; D[k].forEach((v, i) => { if (Number.isFinite(U[k][i]) && v > bv) { bv = v; bi = i; } }); return bi; };
+    resp.forEach((_, k) => { let s = 0, j = -1;
+      if (k > 0) { let best = 1e9; D[k].forEach((v, i) => { if (!Number.isFinite(U[k][i]) || !Number.isFinite(U[k - 1][i]) || Math.max(v, D[k - 1][i]) < top[i] - 20) return; const d = Math.abs(v - D[k - 1][i]); if (d < best) { best = d; j = i; } }); }
+      if (j >= 0) s = 360 * Math.round((U[k - 1][j] - U[k][j]) / 360); // same turn as the neighbour at the crossover
+      else { const i = loudest(k); if (i >= 0) s = -360 * Math.round(U[k][i] / 360); }
+      U[k] = shift(U[k], s); });
+    const near = (a) => { if (!resp.length) return a; let kk = 0, i0 = loudest(0); resp.forEach((_, k) => { const i = loudest(k); if (i >= 0 && D[k][i] > (i0 >= 0 ? D[kk][i0] : -1e9)) { kk = k; i0 = i; } });
+      return i0 >= 0 && Number.isFinite(a[i0]) ? shift(a, 360 * Math.round((U[kk][i0] - a[i0]) / 360)) : a; };
+    const sumU = S.view.sum && !perWay ? near(unwrapC(sum)) : null, decU = decR && !perWay ? near(unwrapC(decR)) : null; // a sum has no single arrival time of its own
+    let mx = 180; resp.forEach((_, k) => { if (S.view.hide[k]) return; U[k].forEach((v, i) => { if (Number.isFinite(v) && D[k][i] > top[i] - 20) mx = Math.max(mx, Math.abs(v)); }); });
+    const R = S.view.phR || Math.min(720, Math.ceil(mx / 90) * 90), yp = d => y0 + phH * (R - d) / (2 * R), stp = R > 360 ? 180 : R > 90 ? 90 : 45; // fixed range if chosen, always centred on 0°
     grid(y0, y0 + phH);
     x.textAlign = 'right'; x.fillStyle = '#7d8896';
-    for (const d of [180, 90, 0, -90, -180]) { const y = Math.round(yp(d)) + .5; x.strokeStyle = d === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - padR, y); x.stroke(); x.fillText(d + '°', padL - 6, y); }
-    const pl = (pts, col, w, dash) => { x.save(); x.strokeStyle = col; x.lineWidth = w; x.setLineDash(dash || []); x.beginPath(); let last = null;
-      pts.forEach((h, i) => { const X = fx(FREQS[i]), ph = Math.atan2(h[1], h[0]) * 180 / Math.PI, Y = yp(ph);
-        if (last !== null && Math.abs(ph - last) > 180 || Math.hypot(h[0], h[1]) < 1e-4) x.moveTo(X, Y); else (i ? x.lineTo(X, Y) : x.moveTo(X, Y)); last = ph; }); x.stroke(); x.restore(); };
-    resp.forEach((r, k) => { if (!S.view.hide[k]) pl(r, CH_COL[k % 6] + (aud[k] ? '' : '55'), k === S.ci ? 1.8 : 1.1, aud[k] ? null : [4, 4]); });
-    if (decR) pl(decR, '#ffd84d', 1.5, [7, 3]);
-    if (S.view.sum) pl(sum, '#e9edf1', 1.3, [5, 3]);
+    for (let d = R; d >= -R; d -= stp) { const y = Math.round(yp(d)) + .5; x.strokeStyle = d === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - padR, y); x.stroke(); x.fillText(d + '°', padL - 6, y); }
+    const pl = (A, col, w, dash, rel) => { x.save(); x.beginPath(); x.rect(padL, y0, W - padL - padR, phH); x.clip(); x.lineWidth = w; x.setLineDash(dash || []);
+      for (const strong of [false, true]) { x.strokeStyle = strong ? col : col.slice(0, 7) + '40'; x.beginPath(); let on = false;
+        A.forEach((v, i) => { const ok = Number.isFinite(v) && (!strong || !rel || rel[i]); if (!ok) { on = false; return; } const X = fx(FREQS[i]), Y = yp(v); on ? x.lineTo(X, Y) : x.moveTo(X, Y); on = true; }); x.stroke(); }
+      x.restore(); };
+    resp.forEach((r, k) => { if (!S.view.hide[k]) pl(U[k], CH_COL[k % 6] + (aud[k] ? '' : '55'), k === S.ci ? 1.8 : 1.1, aud[k] ? null : [4, 4], D[k].map((v, i) => v > top[i] - 20)); });
+    if (decU) pl(decU, '#ffd84d', 1.5, [7, 3]);
+    if (sumU) pl(sumU, '#e9edf1', 1.3, [5, 3]);
     G.phase = { y0, phH };
   }
   { const eqd = eqDesigns(p); if (eqd.length) { const h = FREQS.map(f => eqd.reduce((a, d) => cmul(a, DSP.biquadH(d.b, d.a, f, S.fs)), [1, 0])); line(h, '#f0a33a', 1.4, [6, 3]);
@@ -705,9 +741,16 @@ function draw() {
       if (S.view.sum) parts.push(`<b>Σ</b> ${show(db(sum[j]), 1)}`);
       $('#readout').innerHTML = parts.join(' &nbsp;·&nbsp; ') + ' dB';
     }
-  } else $('#readout').innerHTML = useMeas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic: measurement × filters where a measurement is loaded') : _t('Electrical (filters only) · common delay removed from the phase');
+  } else $('#readout').innerHTML = (useMeas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic: measurement × filters where a measurement is loaded') : _t('Electrical (filters only) · common delay removed from the phase'))
+    + (S.view.phase && S.view.phWay === '*' ? ' · ' + _t('phase of each way without its own arrival time – shape only, timing below') : S.view.phase && G.phRef && (G.phRef.name || G.phRef.t) ? ' · ' + (G.phRef.name ? _t(S.view.phWay ? 'phase without {t} ms flight time (reference: {w})' : 'phase without {t} ms flight time (earliest way: {w})', { t: show(G.phRef.t * 1000, 2), w: esc(G.phRef.name) }) : _t('phase shifted by {t} ms', { t: show(G.phRef.t * 1000, 2) })) : '')
+    + (S.view.phase && G.phArr && G.phArr.filter(v => v != null).length > 1 ? (() => { const A = G.phArr, t0 = Math.min(...A.filter(v => v != null));
+        return '<br>' + _t('Arrival incl. delay') + ': ' + p.channels.map((ch, k) => A[k] == null ? '' : `<b style="color:${CH_COL[k % 6]}">${esc(ch.name)}</b> ${show(A[k] * 1000, 3)} ms${A[k] - t0 > 5e-6 ? ` (+${show((A[k] - t0) * 1000, 3)})` : ''}`).filter(Boolean).join(' · '); })() : '');
 }
-function drawTime(x, W, H, p) {
+function drawTime(x, W, H, p) { // the time view shows what arrives at the ear unless told otherwise
+  const tg = S.view.tTgt || 'ear', keep = S.view.rp; S.view.rp = tg === 'ear' ? 'lp' : tg === 'meas' ? null : keep;
+  try { return drawTime0(x, W, H, p); } finally { S.view.rp = keep; }
+}
+function drawTime0(x, W, H, p) {
   G = { handles: [] };
   const fr = linFreqs(), N = LIN.N, ref = Math.min(...p.channels.map(ch => chLatency(p, ch)));
   const taper = f => f < 20000 ? 1 : f > 23000 ? 0 : 0.5 * (1 + Math.cos(Math.PI * (f - 20000) / 3000));
@@ -716,26 +759,97 @@ function drawTime(x, W, H, p) {
     im[0] = 0; im[N / 2] = 0; fft(re, im, true); return re; };
   const vis = p.channels.map((ch, k) => k).filter(k => !S.view.hide[k]);
   const specs = {}; vis.forEach(k => specs[k] = chResp(p, p.channels[k], S.view.meas, ref, fr));
+  const ARR = S.view.meas ? wayArrivals(p, ref) : p.channels.map(() => null);
+  if (S.view.rp === 'lp') p.channels.forEach((ch, k) => { if (ARR[k] != null) return; // no measured flight time: take it from the driver positions
+    const tt = pathTo(ch, lpPos(...viewAng())) / 34300; ARR[k] = tt + (chLatency(p, ch) - ref) * 1e-6; if (specs[k]) specs[k] = specs[k].map((h, i) => { const w = -2 * Math.PI * fr[i] * tt; return cmul(h, [Math.cos(w), Math.sin(w)]); }); });
   const sumS = fr.map((_, i) => vis.reduce((a, k) => [a[0] + specs[k][i][0], a[1] + specs[k][i][1]], [0, 0]));
   const irs = {}; vis.forEach(k => irs[k] = irOf(specs[k])); const irS = irOf(sumS);
   let P = 0, pm = 0; for (let n = 0; n < N / 2; n++) if (Math.abs(irS[n]) > pm) { pm = Math.abs(irS[n]); P = n; }
-  const pre = Math.round(0.003 * S.fs), post = Math.round(0.012 * S.fs), n0 = Math.max(0, P - pre), n1 = Math.min(N - 1, P + post);
+  // real flight time: 0 ms = the measurement's timing reference (the DSP latency all ways share is taken out),
+  // each way sits where it really arrives. Otherwise 0 ms = peak of the sum.
+  const arr = ARR.filter(v => v != null), abs = !S.view.tRel && arr.length > 0;
+  let pre = Math.round(0.003 * S.fs), post = Math.round(0.012 * S.fs);
+  if (abs) { const a0 = Math.min(...arr), a1 = Math.max(...arr); P = 0; pre = -Math.round(Math.max(0, a0 - 0.0015) * S.fs); post = Math.round((a1 + 0.008) * S.fs); }
+  const n0 = Math.max(0, P - pre), n1 = Math.min(N - 1, P + post);
   const step = a => { const o = new Float64Array(n1 - n0 + 1); let acc = 0; for (let n = 0; n < n0; n++) acc += a[n]; for (let n = n0; n <= n1; n++) { acc += a[n]; o[n - n0] = acc; } return o; };
   const stS = step(irS), sm = Math.max(...stS.map(Math.abs)) || 1;
-  const padL = 44, padR = 12, padT = 10, padB = 22, gap = 22, h2 = (H - padT - padB - gap) / 2;
-  const tx = n => padL + (W - padL - padR) * (n - n0) / (n1 - n0), y1 = v => padT + h2 / 2 - v * h2 / 2 * 0.95, y2 = v => padT + h2 + gap + h2 / 2 - v * h2 / 2 * 0.95;
+  // three layers: impulse and step on a time axis, group delay (phase turned into time) on a frequency axis
+  const padL = 44, padR = 12, padT = 10, padB = 22, gap = 16, av = H - padT - padB - 2 * gap - 16, h2 = av * 0.29, hg = av - 2 * h2;
+  const T2 = padT + h2 + gap, TL = T2 + h2 + 12, T3 = T2 + h2 + gap + 16; // step top, time labels, group delay top
+  const tx = n => padL + (W - padL - padR) * (n - n0) / (n1 - n0), y1 = v => padT + h2 / 2 - v * h2 / 2 * 0.95, y2 = v => T2 + h2 / 2 - v * h2 / 2 * 0.95;
   x.font = '11px ui-monospace, Consolas, monospace'; x.textBaseline = 'middle';
-  for (let ms = -3; ms <= 12; ms++) { const X = Math.round(tx(P + ms * S.fs / 1000)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, padT); x.lineTo(X, padT + h2); x.moveTo(X, padT + h2 + gap); x.lineTo(X, H - padB); x.stroke();
-    x.fillStyle = '#7d8896'; x.textAlign = 'center'; if (ms % 1 === 0) x.fillText(ms + ' ms', X, H - 10); }
-  [[y1, 'Impuls'], [y2, 'Sprung']].forEach(([y, l]) => { x.strokeStyle = '#2c3540'; x.beginPath(); x.moveTo(padL, Math.round(y(0)) + .5); x.lineTo(W - padR, Math.round(y(0)) + .5); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = 'left'; x.fillText(l, padL + 4, y(0.9)); });
-  const plot = (arr, y, col, lw, dash, off) => { x.save(); x.beginPath(); x.rect(padL, 0, W - padL - padR, H); x.clip(); x.strokeStyle = col; x.lineWidth = lw; x.setLineDash(dash || []); x.beginPath();
+  const ms0 = Math.ceil((n0 - P) / S.fs * 1000), ms1 = Math.floor((n1 - P) / S.fs * 1000);
+  for (let ms = ms0; ms <= ms1; ms++) { const X = Math.round(tx(P + ms * S.fs / 1000)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, padT); x.lineTo(X, padT + h2); x.moveTo(X, T2); x.lineTo(X, T2 + h2); x.stroke();
+    x.fillStyle = '#7d8896'; x.textAlign = 'center'; x.fillText(ms + ' ms', X, TL); }
+  [[y1, _t('Impulse')], [y2, _t('Step')]].forEach(([y, l]) => { x.strokeStyle = '#2c3540'; x.beginPath(); x.moveTo(padL, Math.round(y(0)) + .5); x.lineTo(W - padR, Math.round(y(0)) + .5); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = 'left'; x.fillText(l, padL + 4, y(0.9)); });
+  const plot = (arr, y, col, lw, dash, off) => { x.save(); x.beginPath(); x.rect(padL, 0, W - padL - padR, T2 + h2); x.clip(); x.strokeStyle = col; x.lineWidth = lw; x.setLineDash(dash || []); x.beginPath();
     for (let n = n0; n <= n1; n++) { const v = off ? arr[n - n0] : arr[n]; const X = tx(n), Y = y(v); n === n0 ? x.moveTo(X, Y) : x.lineTo(X, Y); } x.stroke(); x.restore(); };
   vis.forEach(k => { plot(irs[k].map(v => v / pm), y1, CH_COL[k % 6], k === S.ci ? 1.6 : 1.1); plot([...step(irs[k])].map(v => v / sm), y2, CH_COL[k % 6], k === S.ci ? 1.6 : 1.1, null, true); });
   if (S.view.sum) { plot(irS.map(v => v / pm), y1, '#e9edf1', 1.4, [5, 3]); plot([...stS].map(v => v / sm), y2, '#e9edf1', 1.6, [5, 3], true); }
-  G.time = { tx, n0, n1, P };
-  if (S.cursor) { const n = n0 + (S.cursor.px - padL) / (W - padL - padR) * (n1 - n0); if (n >= n0 && n <= n1) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, H - padB); x.stroke(); x.setLineDash([]);
-    $('#readout').innerHTML = `t = ${show((n - P) / S.fs * 1000, 3)} ms (${Math.round(n - P)} smp) ${_t('relative to the sum peak')}`; } }
-  else $('#readout').innerHTML = (S.view.meas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic (measurement × filters)') : _t('Electrical (filters only)')) + ' · ' + _t('impulse and step, 0 ms = peak of the sum, above 20 kHz faded out');
+  if (abs) p.channels.forEach((ch, k) => { const v = ARR[k]; if (v == null || S.view.hide[k]) return; const X = Math.round(tx(v * S.fs)) + .5; // arrival markers
+    x.save(); x.strokeStyle = CH_COL[k % 6]; x.globalAlpha = .7; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X, padT); x.lineTo(X, T2 + h2); x.stroke(); x.restore();
+    x.fillStyle = CH_COL[k % 6]; x.textAlign = 'left'; x.fillText(`${ch.name} ${show(v * 1000, 3)}`, X + 3, padT + 10 + 12 * k); });
+  // group delay: −dφ/dω of every way and of the sum, with the same time origin as above (so the
+  // real or converted flight time is in it), smoothed to 1/24 octave, faded where a way doesn't count
+  const df = S.fs / N, gdOf = spec => { const o = []; for (let f = 20; f <= 20000; f *= Math.pow(2, 1 / 24)) { const a = Math.max(1, Math.floor(f / 1.03 / df)), b = Math.min(N / 2 - 2, Math.ceil(f * 1.03 / df));
+      let sw = 0, sg = 0, sm2 = 0; for (let i = a; i <= b; i++) { const u = spec[i + 1], v = spec[i - 1], re = u[0] * v[0] + u[1] * v[1], im = u[1] * v[0] - u[0] * v[1], w = spec[i][0] ** 2 + spec[i][1] ** 2;
+        sg += w * -Math.atan2(im, re) / (2 * Math.PI * 2 * df); sw += w; sm2 += w; }
+      o.push([f, sw ? sg / sw * 1000 - P / S.fs * 1000 : NaN, 10 * Math.log10(sm2 / Math.max(1, b - a + 1) + 1e-30)]); } return o; };
+  const GD = {}; vis.forEach(k => GD[k] = gdOf(specs[k])); const GS = S.view.sum ? gdOf(sumS) : null;
+  const topL = (GD[vis[0]] || []).map((_, i) => Math.max(...vis.map(k => GD[k][i][2])));
+  const relv = []; vis.forEach(k => GD[k].forEach((g, i) => { if (g[2] > topL[i] - 20 && Number.isFinite(g[1])) relv.push(g[1]); })); relv.sort((a, b) => a - b);
+  let g0 = relv.length ? relv[Math.floor(relv.length * 0.02)] : -1, g1 = relv.length ? relv[Math.floor(relv.length * 0.98)] : 5;
+  if (abs) { g0 = Math.min(...arr) * 1000 - 0.5; g1 = Math.max(...arr) * 1000 + 2.5; } // around the arrivals: the bass's long group delay below ~50 Hz runs off the top
+  else { g0 = Math.max(g0, -1); g1 = Math.min(g1, 4); }
+  g0 = Math.floor(g0 * 2) / 2; g1 = Math.ceil(g1 * 2) / 2; if (g1 - g0 < 1) g1 = g0 + 1;
+  const gfx = f => padL + (W - padL - padR) * Math.log(f / 20) / Math.log(1000), gy = v => T3 + hg * (g1 - v) / (g1 - g0);
+  for (let d = 10; d <= 10000; d *= 10) for (let m = 1; m < 10; m++) { const f = d * m; if (f < 20 || f > 20000) continue; x.strokeStyle = m === 1 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(gfx(f) + .5, T3); x.lineTo(gfx(f) + .5, T3 + hg); x.stroke(); }
+  const gst = g1 - g0 > 6 ? 2 : g1 - g0 > 3 ? 1 : 0.5; x.textAlign = 'right';
+  for (let v = Math.ceil(g0 / gst) * gst; v <= g1; v += gst) { const y = Math.round(gy(v)) + .5; x.strokeStyle = '#1c232b'; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - padR, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(show(v, gst < 1 ? 1 : 0), padL - 4, y); }
+  x.textAlign = 'center'; x.fillStyle = '#7d8896'; for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) x.fillText(f >= 1000 ? f / 1000 + 'k' : f, gfx(f), H - 10);
+  x.textAlign = 'left'; x.fillText(_t('Group delay') + ' (ms)', padL + 4, T3 + 10);
+  const gplot = (A, col, lw, dash, faded) => { x.save(); x.beginPath(); x.rect(padL, T3, W - padL - padR, hg); x.clip(); x.lineWidth = lw; x.setLineDash(dash || []);
+    for (const strong of [false, true]) { x.strokeStyle = strong ? col : col.slice(0, 7) + '40'; x.beginPath(); let on = false;
+      A.forEach((g, i) => { const ok = Number.isFinite(g[1]) && (!strong || !faded || !faded[i]); if (!ok) { on = false; return; } const X = gfx(g[0]), Y = gy(g[1]); on ? x.lineTo(X, Y) : x.moveTo(X, Y); on = true; }); x.stroke(); }
+    x.restore(); };
+  if (S.view.tLow === 'ph') { // phase incl. delays, crossover and the ways' flight time differences; only the earliest way's flight time is taken out
+    x.clearRect(padL - 44, T3 - 2, W, hg + 26); x.fillStyle = '#7d8896'; x.textAlign = 'center'; for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) x.fillText(f >= 1000 ? f / 1000 + 'k' : f, gfx(f), H - 10);
+    for (let d = 10; d <= 10000; d *= 10) for (let m = 1; m < 10; m++) { const f = d * m; if (f < 20 || f > 20000) continue; x.strokeStyle = m === 1 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(gfx(f) + .5, T3); x.lineTo(gfx(f) + .5, T3 + hg); x.stroke(); }
+    const tref = arr.length ? Math.min(...arr) : P / S.fs, LF = (GD[vis[0]] || []).map(g => g[0]);
+    const phOf = spec => { const o = []; let last = null, acc = 0; LF.forEach(f => { const i = Math.round(f / df), h = spec[i]; if (!h || Math.hypot(h[0], h[1]) < 1e-9) { o.push(NaN); return; }
+        const v = Math.atan2(h[1], h[0]) * 180 / Math.PI + 360 * (i * df) * tref; if (last === null) acc = v; else { let d = v - last; d -= 360 * Math.round(d / 360); acc += d; } last = v; o.push(acc); }); return o; };
+    const PH = {}; vis.forEach(k => PH[k] = phOf(specs[k])); let PS = GS ? phOf(sumS) : null;
+    vis.forEach((k, n) => { let s = 0, j = -1; if (n > 0) { const kp = vis[n - 1]; let best = 1e9; GD[k].forEach((g, i) => { if (!Number.isFinite(PH[k][i]) || !Number.isFinite(PH[kp][i]) || Math.max(g[2], GD[kp][i][2]) < topL[i] - 20) return; const d = Math.abs(g[2] - GD[kp][i][2]); if (d < best) { best = d; j = i; } }); if (j >= 0) s = 360 * Math.round((PH[kp][j] - PH[k][j]) / 360); }
+      if (j < 0) { let bi = -1, bv = -1e9; GD[k].forEach((g, i) => { if (Number.isFinite(PH[k][i]) && g[2] > bv) { bv = g[2]; bi = i; } }); if (bi >= 0) s = -360 * Math.round(PH[k][bi] / 360); }
+      PH[k] = PH[k].map(v => v + s); });
+    if (PS && vis.length) { let bi = -1, bv = -1e9, kk = vis[0]; vis.forEach(k => GD[k].forEach((g, i) => { if (Number.isFinite(PH[k][i]) && g[2] > bv) { bv = g[2]; bi = i; kk = k; } })); if (bi >= 0 && Number.isFinite(PS[bi])) { const s = 360 * Math.round((PH[kk][bi] - PS[bi]) / 360); PS = PS.map(v => v + s); } }
+    let mxp = 180; vis.forEach(k => PH[k].forEach((v, i) => { if (Number.isFinite(v) && GD[k][i][2] > topL[i] - 20) mxp = Math.max(mxp, Math.abs(v)); }));
+    const R = S.view.phR || Math.min(720, Math.ceil(mxp / 90) * 90), py = v => T3 + hg * (R - v) / (2 * R), pst = R > 360 ? 180 : R > 90 ? 90 : 45;
+    x.textAlign = 'right'; for (let v = R; v >= -R; v -= pst) { const y = Math.round(py(v)) + .5; x.strokeStyle = v === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - padR, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(v + '°', padL - 4, y); }
+    x.textAlign = 'left'; x.fillStyle = '#7d8896'; x.fillText(_t('Phase incl. delay, crossover and flight time (reference: earliest way, {t} ms)', { t: show(tref * 1000, 3) }), padL + 4, T3 + 10);
+    const pp = (A, col, lw, dash, faded) => { x.save(); x.beginPath(); x.rect(padL, T3, W - padL - padR, hg); x.clip(); x.lineWidth = lw; x.setLineDash(dash || []);
+      for (const strong of [false, true]) { x.strokeStyle = strong ? col : col.slice(0, 7) + '40'; x.beginPath(); let on = false;
+        A.forEach((v, i) => { const ok = Number.isFinite(v) && (!strong || !faded || !faded[i]); if (!ok) { on = false; return; } const X = gfx(LF[i]), Y = py(v); on ? x.lineTo(X, Y) : x.moveTo(X, Y); on = true; }); x.stroke(); }
+      x.restore(); };
+    vis.forEach(k => pp(PH[k], CH_COL[k % 6], k === S.ci ? 1.8 : 1.2, null, GD[k].map((g, i) => g[2] <= topL[i] - 20)));
+    if (PS) pp(PS, '#e9edf1', 1.3, [5, 3]);
+    G.time = { tx, n0, n1, P, T3 };
+    if (S.cursor && S.cursor.py >= T3) { const f = 20 * Math.pow(1000, (S.cursor.px - padL) / (W - padL - padR)), j = Math.max(0, Math.min(LF.length - 1, Math.round(Math.log2(f / 20) * 24)));
+      $('#readout').innerHTML = [fShow(f) + ' Hz', ...vis.map(k => `<b style="color:${CH_COL[k % 6]}">${esc(p.channels[k].name)}</b> ${show(PH[k][j], 0)}°`), ...(PS ? [`<b>Σ</b> ${show(PS[j], 0)}°`] : [])].join(' &nbsp;·&nbsp; '); return; }
+  } else {
+  if (abs) p.channels.forEach((ch, k) => { const v = ARR[k]; if (v == null || S.view.hide[k]) return; const Y = Math.round(gy(v * 1000)) + .5; // arrival = pure flight time
+    x.save(); x.strokeStyle = CH_COL[k % 6]; x.globalAlpha = .5; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(padL, Y); x.lineTo(W - padR, Y); x.stroke(); x.restore(); });
+  vis.forEach(k => gplot(GD[k], CH_COL[k % 6], k === S.ci ? 1.8 : 1.2, null, GD[k].map((g, i) => g[2] <= topL[i] - 20)));
+  if (GS) gplot(GS, '#e9edf1', 1.3, [5, 3]);
+  G.time = { tx, n0, n1, P, T3 };
+  if (S.cursor && S.cursor.py >= T3) { const f = 20 * Math.pow(1000, (S.cursor.px - padL) / (W - padL - padR));
+    if (f >= 20 && f <= 20000) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, T3); x.lineTo(S.cursor.px + .5, T3 + hg); x.stroke(); x.setLineDash([]);
+      const j = Math.max(0, Math.min((GD[vis[0]] || []).length - 1, Math.round(Math.log2(f / 20) * 24)));
+      $('#readout').innerHTML = [fShow(f) + ' Hz', ...vis.map(k => `<b style="color:${CH_COL[k % 6]}">${esc(p.channels[k].name)}</b> ${show(GD[k][j][1], 3)} ms`), ...(GS ? [`<b>Σ</b> ${show(GS[j][1], 3)} ms`] : [])].join(' &nbsp;·&nbsp; ') + ' ' + _t('group delay'); return; } }
+  }
+  if (S.cursor) { const n = n0 + (S.cursor.px - padL) / (W - padL - padR) * (n1 - n0); if (n >= n0 && n <= n1) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, T2 + h2); x.stroke(); x.setLineDash([]);
+    $('#readout').innerHTML = `t = ${show((n - P) / S.fs * 1000, 3)} ms (${Math.round(n - P)} smp) ${abs ? _t('from the timing reference') : _t('relative to the sum peak')}`; } }
+  else $('#readout').innerHTML = (S.view.meas && p.channels.some(ch => S.meas[p.index + '/' + ch.group]) ? _t('Acoustic (measurement × filters)') : _t('Electrical (filters only)')) + ' · ' + (abs ? _t('impulse and step at their real arrival: 0 ms = timing reference of the measurement, shared DSP latency of {l} ms taken out', { l: show(ref / 1000, 2) }) + ' · ' + (S.view.rp === 'lp' ? _t('at the ear: listening position {d} cm away, ear height {e} cm', { d: show(geo().dist, 0), e: show(geo().ear, 0) }) : S.view.rp ? _t('times converted to the chosen mic position') : _t('times as measured')) : _t('impulse and step, 0 ms = peak of the sum, above 20 kHz faded out'));
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -775,7 +889,7 @@ function renderAll() {
   $('#chans').innerHTML = chHTML(p, p.channels[S.ci], S.ci);
   $('#ltCh').innerHTML = p.channels.map((ch, k) => `<option value="${k}" ${k === S.ci ? 'selected' : ''}>${esc(ch.name)}</option>`).join('');
   renderReport(); renderAssist(); renderGeo(); renderBaf(); renderTiming(); renderEq(); renderLim(); updUndo(); draw();
-  $$('#vMode button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'time') === !!S.view.time));
+  $$('#vMode button').forEach(b => b.classList.toggle('on', b.dataset.v === (S.view.dist ? 'dist' : S.view.time ? 'time' : 'freq')));
 }
 function chassisOf(ch) { if (typeof DRV === 'undefined' || !DRV.list) return ''; const d = DRV.list.find(x => x.assign === ch.name); return d ? d.name : ''; }
 const chAudible = (p, k) => { if (typeof AMP !== 'undefined' && AMP.dev && AMP.st && AMP.um != null && WS.cur.members.includes(AMP.info.serial)) return !((ampEff(AMP) >> (+p.channels[k].group - 1)) & 1); return !p.channels[k].mute; };
@@ -823,6 +937,7 @@ function chHTML(p, ch, k) {
   </div>
   ${body}
   <div class="fir"><b>${_t('Measurement')}</b> ${mk ? `<span class="file" title="${esc(mk.name)}">${esc(mk.name)}</span><span class="mono muted">${mk.kind}${mk.phase ? '' : ' ' + _t('without phase')}</span><span class="seg" title="${_t('Was the driver measured through the Fusion with the preset active at the time (with filters) or without filters (raw)?')}"><button class="sm ${mk.withFilt ? 'on' : ''}" data-act="measFilt">${_t('with filters')}</button><button class="sm ${mk.withFilt ? '' : 'on'}" data-act="measRaw">${_t('raw')}</button></span><button class="sm ghost" data-act="measClear">×</button>` : `<span class="muted">${_t('REW: frequency response (.frd/.txt) or impulse response (.txt)')}</span><button class="sm" data-act="measLoad">${_t('load')}</button>`}</div>
+  ${mk ? measMetaHTML(p, mk) : ''}
 </section>`;
 }
 function limChHTML(p, k) {
@@ -1150,11 +1265,47 @@ function measAt(m, f) {
     const t = (L - lf[lo]) / (lf[hi] - lf[lo]); db = rows[lo][1] + t * (rows[hi][1] - rows[lo][1]); ph = rows[lo][2] + t * (rows[hi][2] - rows[lo][2]); }
   const a = Math.pow(10, db / 20), r = ph * Math.PI / 180; return [a * Math.cos(r), a * Math.sin(r)];
 }
-function measRef(p) { let r = -Infinity; p.channels.forEach(ch => { const m = S.meas[p.index + '/' + ch.group]; if (m) r = Math.max(r, m.maxDb); }); return isFinite(r) ? r : 0; }
+// Flight time of one measured way. A driver turns its phase by itself (its own high- and
+// low-pass roll-off); that part is the minimum phase and follows from the magnitude alone
+// (cepstrum). What's left after taking it out is pure delay: its slope where the way plays
+// (within 6 dB of its peak) is the flight time.
+function measTau(m) {
+  if (m._tau != null) return m._tau;
+  if (!m.phase) return (m._tau = 0);
+  const N = 8192, fs = 48000, df = fs / N, R = m.rows, f0 = R[0][0], f1 = R[R.length - 1][0];
+  const H = []; for (let k = 0; k <= N / 2; k++) H.push(measAt(m, Math.min(f1, Math.max(f0, Math.max(k, 1) * df))));
+  const re = new Float64Array(N), im = new Float64Array(N);
+  for (let k = 0; k <= N / 2; k++) { re[k] = Math.log(Math.max(1e-9, Math.hypot(...H[k]))); if (k && k < N / 2) re[N - k] = re[k]; }
+  fft(re, im, true); // real cepstrum
+  for (let n = 1; n < N / 2; n++) { re[n] *= 2; im[n] = 0; } for (let n = N / 2 + 1; n < N; n++) { re[n] = 0; im[n] = 0; } im[0] = 0; im[N / 2] = 0;
+  fft(re, im, false); // im = minimum phase (rad)
+  const mx = Math.max(...R.map(r => r[1])), pts = []; let acc = 0, last = null;
+  for (let k = 1; k <= N / 2; k++) { const f = k * df; let e = Math.atan2(H[k][1], H[k][0]) - im[k]; // excess phase, unwrapped bin by bin
+    if (last !== null) { let d = e - last; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); acc += d; } else acc = e; last = e;
+    if (f >= Math.max(40, f0) && f <= f1 && 20 * Math.log10(Math.max(1e-12, Math.hypot(...H[k]))) > mx - 6) pts.push([f, acc]); }
+  let t = 0; if (pts.length > 8) { const n = pts.length, sx = pts.reduce((a, q) => a + q[0], 0) / n, sy = pts.reduce((a, q) => a + q[1], 0) / n;
+    let num = 0, den = 0; pts.forEach(q => { num += (q[0] - sx) * (q[1] - sy); den += (q[0] - sx) ** 2; }); t = den ? -(num / den) / (2 * Math.PI) : 0; }
+  return (m._tau = t);
+}
+function wayArrivals(p, ref) { // per way: arrival time (s) as the graph shows it, measured ways only
+  return p.channels.map(ch => { const m = S.meas[p.index + '/' + ch.group]; if (!m || !m.phase) return null;
+    let lat0 = 0; if (m.withFilt && m.snap) { try { lat0 = chLatency(m.snap.p, m.snap.ch); } catch (e) { lat0 = 0; } }
+    const RP = typeof measReproj === 'function' ? measReproj(p, ch, m) : null;
+    return measTau(m) + (RP ? RP.dt : 0) + (chLatency(p, ch) - lat0 - ref) * 1e-6; });
+}
+function phaseRef(p, ref) { // the earliest way's arrival = common delay taken out of the phase plot
+  let best = null, fmax = Infinity;
+  p.channels.forEach((ch, k) => { const m = S.meas[p.index + '/' + ch.group]; if (!m || !m.phase) return; fmax = Math.min(fmax, m.rows[m.rows.length - 1][0]); // all measured ways, shown or not, so a curve doesn't change when others are hidden
+    let lat0 = 0; if (m.withFilt && m.snap) { try { lat0 = chLatency(m.snap.p, m.snap.ch); } catch (e) { lat0 = 0; } }
+    const t = measTau(m) + (chLatency(p, ch) - lat0 - ref) * 1e-6; if (S.view.phWay && S.view.phWay !== '*' ? ch.name === S.view.phWay : (!best || t < best.t)) best = { t, name: ch.name }; });
+  const off = (S.view.phOff || 0) / 1000;
+  return best ? { t: best.t + off, name: best.name, fmax } : { t: off, name: null }; // fmax: no measured phase beyond the measurements' top end
+}
+function measRef(p) { let r = -Infinity; p.channels.forEach(ch => { const key = p.index + '/' + ch.group, A = S.meas.__ang && S.meas.__ang[key], m = (A && A['0']) || S.meas[key]; if (m) r = Math.max(r, m.maxDb); }); return isFinite(r) ? r : 0; } // 0 dB on the 0° measurements, so off-axis shows as quieter
 function loadMeas(p, k, text, name) {
   const ch = p.channels[k], m = parseMeas(text, name);
   m.withFilt = true; m.snap = { p: { index: p.index, apptype: p.apptype, gdelay: p.gdelay, eq: clone(p.eq) }, ch: clone(ch) };
-  S.meas[p.index + '/' + ch.group] = m; renderAll();
+  if (typeof measPut === 'function') measPut(p, p.index + '/' + ch.group, m); else S.meas[p.index + '/' + ch.group] = m; renderAll();
   toast(`${ch.name}: ${m.kind === 'IR' ? _t('impulse response loaded') : _t('frequency response loaded')}${m.phase ? '' : ' – ' + _t('no phase, not usable for delay/time')}`, !m.phase);
 }
 function pickFile(accept, cb) { const i = $('#picker'); i.accept = accept; i.value = ''; i.onchange = () => { const f = i.files[0]; if (f) f.text().then(t => cb(t, f.name)); }; i.click(); }
@@ -1200,11 +1351,18 @@ function bindEvents() {
     toast(p.apptype === '1' ? _t('FIR mode: move individual filters to the FIR with “→ FIR” (+8 ms latency)') : _t('IIR mode: all filters run as biquads again; FIRs are removed when saving')); };
   $('#copyTo').onchange = e => { const t = e.target.value; if (t === '') return; copyPreset(S.pi, +t); e.target.value = ''; };
   $('#legend').onchange = e => { if (e.target.id === 'vSum') S.view.sum = e.target.checked; else S.view.hide[+e.target.dataset.hide] = !e.target.checked; draw(); };
-  $('#vPhase').onchange = e => { S.view.phase = e.target.checked; draw(); };
+  $('#vPhase').onchange = e => { S.view.phase = e.target.checked; $('#vPhRefL').hidden = !S.view.phase; $('#vPhRL').hidden = !S.view.phase; draw(); };
+  $('#vPhR').onchange = e => { S.view.phR = +e.target.value || null; draw(); };
+  $('#vTLow').onclick = e => { const b = e.target.closest('[data-tl]'); if (!b) return; S.view.tLow = b.dataset.tl; $$('#vTLow button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  $('#vRp').onchange = e => { const v = e.target.value; S.view.rp = v === 'lp' || v.startsWith('w:') ? v : v ? +v : null; renderAll(); };
+  $('#vPhWay').onchange = e => { S.view.phWay = e.target.value || null; draw(); };
+  $('#vPhRef').onchange = e => { const v = parseFloat(String(e.target.value).replace(',', '.')); S.view.phOff = Number.isFinite(v) ? Math.max(-5, Math.min(5, v)) : 0; e.target.value = show(S.view.phOff, 2); draw(); };
   $('#vPre').onchange = e => { S.view.pre = e.target.checked; draw(); };
   $('#vBaf2').onchange = e => { S.view.baf = e.target.checked; const c = $('#vBaf'); if (c) c.checked = e.target.checked; draw(); };
   $('#vMeas').onchange = e => { S.view.meas = e.target.checked; draw(); renderAssist(); };
-  $('#vMode').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view.time = b.dataset.v === 'time'; $$('#vMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fOnly').style.display = S.view.time ? 'none' : ''; draw(); };
+  $('#vMode').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view.time = b.dataset.v === 'time'; S.view.dist = b.dataset.v === 'dist'; $$('#vMode button').forEach(x => x.classList.toggle('on', x === b)); $('#fOnly').style.display = S.view.time || S.view.dist ? 'none' : ''; $('#tOnly').style.display = S.view.time ? '' : 'none'; draw(); };
+  $('#vTAbs').onchange = e => { S.view.tRel = !e.target.checked; draw(); };
+  $('#vTTgt').onchange = e => { S.view.tTgt = e.target.value; draw(); };
   $('#assist').onclick = e => { const b = e.target.closest('[data-assist]'); if (b) applyAssist(+b.dataset.assist); };
   const geoBox = $('#geobox');
   geoBox.addEventListener('change', e => { const t = e.target, g = geo(), B = baf();
@@ -1242,6 +1400,7 @@ function bindEvents() {
     if (t.type === 'checkbox' || t.tagName === 'SELECT') return; if (t.dataset.k === 'name') { setField(k, null, 'name', t.value); return; }
     setField(k, t.dataset.b != null ? +t.dataset.b : null, t.dataset.k, t.value); });
   chans.addEventListener('change', e => { const t = e.target, k0 = chanOf(t);
+    if (t.dataset.mm) { measMetaSet(t, k0); return; }
     if (t.dataset.lk) { limField(t); return; }
     if (t.hasAttribute('data-limsame')) { WS.cur.limSame = t.checked; return; }
     if (t.dataset.lsc) { const C = AMPS.find(x => serOf(x) === t.dataset.lsc); if (C) limSoftClip(C, t.checked); return; }
@@ -1279,7 +1438,7 @@ function bindEvents() {
     if (b.dataset.act === 'firClear') { ch.fir.loaded = false; ch.fir.enabled = false; ch.fir.n = 0; ch.fir.file = ''; commit(); renderAll(); }
     if (b.dataset.act === 'measLoad') pickFile('.frd,.txt,.csv', (t, n) => { try { loadMeas(p, k, t, n); } catch (er) { toast(er.message, 1); } });
     if (b.dataset.act === 'measRaw' || b.dataset.act === 'measFilt') { const m = S.meas[p.index + '/' + ch.group]; if (m) { m.withFilt = b.dataset.act === 'measFilt'; renderAll(); } return; }
-    if (b.dataset.act === 'measClear') { delete S.meas[p.index + '/' + ch.group]; renderAll(); } });
+    if (b.dataset.act === 'measClear') { const key = p.index + '/' + ch.group; delete S.meas[key]; if (S.meas.__ang && S.meas.__ang[key]) delete S.meas.__ang[key][S.view.ang || '0']; renderAll(); } });
   // graph interaction
   const c = cv();
   const hit = (px, py) => (G && G.handles || []).find(h => Math.hypot(h.X - px, h.Y - py) < 10);
