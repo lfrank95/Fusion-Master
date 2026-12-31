@@ -838,7 +838,10 @@ const I18N_DE = {
 "applies to every amp of this speaker – presets can be copied between identical models": "gilt für jeden Amp dieses Lautsprechers – Presets lassen sich zwischen gleichen Modellen kopieren",
 "Name of this amp": "Name dieses Amps",
 "Speaker model …": "Lautsprechermodell …",
-"Speaker model – applies to every amp of this speaker; presets can be copied between identical models": "Lautsprechermodell – gilt für jeden Amp dieses Lautsprechers; Presets lassen sich zwischen gleichen Modellen kopieren"
+"Speaker model – applies to every amp of this speaker; presets can be copied between identical models": "Lautsprechermodell – gilt für jeden Amp dieses Lautsprechers; Presets lassen sich zwischen gleichen Modellen kopieren",
+"Switch the active preset on every amp of this speaker at once": "Aktives Preset auf allen Amps dieses Lautsprechers gleichzeitig umschalten",
+"Preset {n} has no valid data in {a}. Switch anyway?": "Preset {n} hat in {a} keine gültigen Daten. Trotzdem umschalten?",
+"Preset {n} active on {a}": "Preset {n} aktiv auf {a}"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',

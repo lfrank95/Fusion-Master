@@ -261,6 +261,7 @@ function wsStripRender() {
         ${(() => { const v = wsSpkName(w) || ampMeta(C).spk || '', ph = _t('Speaker model …'); return `<label class="spkt" title="${_t('Speaker model – applies to every amp of this speaker; presets can be copied between identical models')}"><input id="wsSpk" list="wsSpkL" value="${esc(v)}" placeholder="${esc(ph)}" size="${Math.max(v.length, ph.length) + 1}" autocomplete="off" aria-label="${_t('Speaker model')}"><span class="pen" aria-hidden="true">✎</span></label>`; })()}<datalist id="wsSpkL">${knownSpk().map(v => `<option value="${esc(v)}">`).join('')}</datalist>
         ${many ? `<small class="muted">${_t('linked · {n} amps act as one speaker', { n: grp.length })}</small>` : ''}
         <span class="sp"></span>
+        ${wsPreSeg(grp)}
         ${S.model ? `<button class="sm" id="wsCopy" title="${_t('Copy a preset to another speaker (same model or same amp module) or to another preset')}">⧉ ${_t('Copy preset …')}</button>` : ''}<button class="sm cpl" id="wsCpl">⇄ ${_t('Link …')}</button>
       </div>
       <table class="amem"><thead><tr><th>${_t('Role')}</th><th>${_t('Name')}</th><th>Amp</th><th>${_t('running')}</th><th><i class="lv"></i>${_t('Volume')}</th><th><i class="lv"></i>${_t('Master delay')}</th></tr></thead><tbody>${rows}${allRow}</tbody></table>
@@ -268,6 +269,23 @@ function wsStripRender() {
       ${upRow}
       ${metaOn() ? `<small class="muted anote" title="${_t('Can be switched in the Amp tab')}">${_t('FPE data is written too (test)')}</small>` : ''}
     </div></div>`;
+}
+// active preset of the whole speaker: one click switches every amp of the group
+function wsPreSeg(grp) {
+  const G = grp.filter(M => M.st), busy = WS.busy || G.some(M => M.wbusy), dis = !G.length || busy || G.some(M => !M.allowWrite);
+  return `<span class="pseg" title="${_t('Switch the active preset on every amp of this speaker at once')}"><span>${_t('Active preset')}</span><span class="seg">${[1, 2, 3].map(n => { const k = G.filter(M => M.st.preset === n).length, inv = G.filter(M => M.valid && !M.valid[n]);
+    return `<button class="sm ${k && k === G.length ? 'on' : k ? 'part' : ''}" data-wpre="${n}" ${dis ? 'disabled' : ''}${inv.length ? ` data-inv="${esc(inv.map(ampTag).join(', '))}" title="${_t('invalid – upload first')}: ${esc(inv.map(ampTag).join(', '))}"` : ''}>${n}${inv.length ? ' ⚠' : ''}</button>`; }).join('')}</span></span>`;
+}
+async function wsSwitchPreset(n, inv) {
+  const G = wsAmps(WS.cur).filter(M => M.st && M.dev), todo = G.filter(M => M.st.preset !== n);
+  if (!todo.length) { toast(_t('Preset {n} active', { n })); return; }
+  if (inv && !confirm(_t('Preset {n} has no valid data in {a}. Switch anyway?', { n, a: inv }))) return;
+  WS.busy = true; wsStripRender();
+  const res = await Promise.allSettled(todo.map(M => ampSwitchPreset(M, n, true)));
+  WS.busy = false;
+  const bad = todo.filter((M, i) => res[i].status === 'rejected');
+  toast(bad.length ? `${_t('Preset change:')} ${bad.map((M) => `${ampTag(M)}: ${res[todo.indexOf(M)].reason.message}`).join(' · ')}` : _t('Preset {n} active on {a}', { n, a: G.map(ampTag).join(', ') }), !!bad.length);
+  wsStripRender(); if (typeof renderAmp === 'function') renderAmp();
 }
 // a linked pair/group acts like one box: per amp only volume and master delay, side by side
 const ampGd = M => { const n = M.st ? M.st.preset : 1; return M.dly ? (M.dly[4 + 12 * (n - 1)] | M.dly[5 + 12 * (n - 1)] << 8) * 1e6 / 93750 : 0; };
@@ -286,6 +304,7 @@ function wsBind() {
     if (b.id === 'wsCpl') { wsDlgOpen(); return; }
     if (b.id === 'wsCopy') { wsCopyOpen(); return; }
     if (b.id === 'wsUp') { wsUpload(); return; }
+    if (b.dataset.wpre != null) { wsSwitchPreset(+b.dataset.wpre, b.dataset.inv); return; }
     if (b.id === 'wsSync') { syncOpen(); return; }
     if (b.id === 'wsTake') { wsTakeFromAmp(); return; }
     if (b.dataset.wm != null || b.dataset.wso != null) { const o = +(b.dataset.wm != null ? b.dataset.wm : b.dataset.wso), key = b.dataset.wm != null ? 'um' : 'solo', G0 = wsAmps(WS.cur).filter(M => M.st), on = !(G0.length ? G0 : [AMP]).every(M => ((M[key] || 0) >> o) & 1);

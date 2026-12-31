@@ -430,7 +430,7 @@ async function ampWriteStatus(mod, label, C = AMP) {
   } catch (e) { toast(label + ': ' + e.message, 1); }
   C.wbusy = false; C.busy = false; C._sk = null; renderAmp();
 }
-async function ampSwitchPreset(C, n) { // like HFD: switch while muted, wait until the amp reports the new preset, then unmute
+async function ampSwitchPreset(C, n, quiet) { // like HFD: switch while muted, wait until the amp reports the new preset, then unmute
   if (!C.allowWrite) { toast(_t('writing is not enabled'), 1); return; }
   if (C.wbusy || !C.st || C.st.preset === n) return;
   C.wbusy = true; C.busy = true; renderCtl(); const keepMute = C.st.mute & 0x80; let ok = false, err = null;
@@ -449,7 +449,8 @@ async function ampSwitchPreset(C, n) { // like HFD: switch while muted, wait unt
   // unmute (even after an error), unless it was muted before
   if (!keepMute) for (let t = 0; t < 3; t++) { try { const r0 = await ampSendC(C, [0x06, 0x02], [0x05, 0x01], 800); ampStatusC(C, r0); const p = statusPacketOf(C); p[6] &= 0x7f; ampStatusC(C, await ampSendC(C, [...p], [0x05, 0x01], 1500)); break; } catch (e) { await sleep(400); } }
   C.wbusy = false; C.busy = false; C._sk = null;
-  toast(err ? `${_t('Preset change:')} ${err.message}` : _t('Preset {n} active', { n }), !!err); renderAmp();
+  if (!quiet) toast(err ? `${_t('Preset change:')} ${err.message}` : _t('Preset {n} active', { n }), !!err); renderAmp();
+  if (err && quiet) throw err; // only group switching wants the error back
 }
 async function ampSetGlobalDelay(n, us, C = AMP) {
   if (!C.allowWrite) { toast(_t('writing is not enabled'), 1); return; }
