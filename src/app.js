@@ -2,9 +2,10 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const CH_COL = ['#e8873a', '#58c48b', '#5aa9f0', '#c58af0', '#f0d35a', '#f07a8a'];
-const TYPE_LABEL = new Proxy({ ftLT: 'Linkwitz-T.', ftUnity: '—', xoHP: 'Crossover HP', xoLP: 'Crossover LP', ftHighPass2: 'High-pass', ftLowPass2: 'Low-pass', ftBoostCut: 'Peak', ftLowShelf: 'Low shelf', ftHighShelf: 'High shelf' },
+const TYPE_LABEL = new Proxy({ ftLT: 'Linkwitz-T.', ftUnity: '—', xoHP: 'Crossover HP', xoLP: 'Crossover LP', ftHighPass2: 'High-pass', ftLowPass2: 'Low-pass', ftBoostCut: 'Peak', ftLowShelf: 'Low shelf', ftHighShelf: 'High shelf', ftLowShelf1: 'Low shelf 1st', ftHighShelf1: 'High shelf 1st' },
   { get: (o, k) => o[k] == null ? undefined : _t(o[k]) }); // labels are translated on access
-const UI_TYPES = ['ftUnity', 'xoHP', 'xoLP', 'ftHighPass2', 'ftLowPass2', 'ftBoostCut', 'ftLowShelf', 'ftHighShelf', 'ftLT'];
+const UI_TYPES = ['ftUnity', 'xoHP', 'xoLP', 'ftHighPass2', 'ftLowPass2', 'ftBoostCut', 'ftLowShelf', 'ftHighShelf', 'ftLowShelf1', 'ftHighShelf1', 'ftLT'];
+const FIR_ONLY = t => t === 'ftLowShelf1' || t === 'ftHighShelf1'; // no HFD biquad type: runs in the FIR only
 // crossover alignments as a chain of biquads (Q per stage)
 const XO = { LR12: [0.5], BW12: [0.707], LR24: [0.707, 0.707], BW24: [0.541, 1.307], LR48: [0.541, 1.307, 0.541, 1.307], BW48: [0.51, 0.601, 0.9, 2.563] };
 const XO_AUTO = ['LR48', 'BW48', 'LR24', 'BW24']; // recognised on load (several identical biquads in a row)
@@ -80,7 +81,7 @@ function setXO(ch, i, al) {
   [...kidsC, ...content].forEach((ct, j) => Object.assign(ch.bq[start + j], ct));
   return true;
 }
-const HAS_GAIN = { ftBoostCut: 1, ftLowShelf: 1, ftHighShelf: 1 };
+const HAS_GAIN = { ftBoostCut: 1, ftLowShelf: 1, ftHighShelf: 1, ftLowShelf1: 1, ftHighShelf1: 1 };
 const S = { doc: null, fileName: '', crlf: true, fs: 93750, model: null, refs: {}, firData: {}, meas: {}, pi: 0, ci: 0,
   undo: [], redo: [], committed: '', verify: null, view: { phase: false, meas: true, sum: true, range: 24, hide: {} } };
 
@@ -227,7 +228,7 @@ function fft(re, im, inv) {
   }
   if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
 }
-const linMag = (ds, f) => ds.reduce((m, d) => { const h = DSP.biquadH(d.b, d.a, f, S.fs); return m * Math.hypot(h[0], h[1]); }, 1);
+const linMag = (ds, f) => ds.reduce((m, d) => { if (d.mag) return m * d.mag(f); const h = DSP.biquadH(d.b, d.a, f, S.fs); return m * Math.hypot(h[0], h[1]); }, 1);
 // ---- FIR design ----
 // 'opt'     : weighted least squares (WLS) – the 1500 taps are solved for directly so the magnitude hits the target
 //             as closely as possible across the audio band (log frequency grid, relative weighting ≈ error in dB). Linear phase, centre at 750.
@@ -998,7 +999,7 @@ function bqRow(b, i, lc) {
   <td><select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></td>
   <td><input class="n" data-b="${i}" data-k="f" value="${u ? '' : fShow(b.f)}" ${u ? 'disabled' : ''} inputmode="decimal"></td>
   <td><input class="n" data-b="${i}" data-k="gain" value="${hg ? show(b.gain, 1) : ''}" ${hg ? '' : 'disabled'} inputmode="decimal"></td>
-  <td><input class="n" data-b="${i}" data-k="q" value="${u ? '' : show(b.q, 3)}" ${u ? 'disabled' : ''} inputmode="decimal"></td>${lc ? `<td>${ifBtn(b, i, u)}</td>` : ''}</tr>`;
+  <td><input class="n" data-b="${i}" data-k="q" value="${u || FIR_ONLY(b.type) ? '' : show(b.q, 3)}" ${u || FIR_ONLY(b.type) ? 'disabled' : ''} inputmode="decimal"></td>${lc ? `<td>${ifBtn(b, i, u || FIR_ONLY(b.type))}</td>` : ''}</tr>`;
 }
 function refreshRow(k, i) {
   const ch = S.model.presets[S.pi].channels[k], tr = $(`.ch[data-c="${k}"] tr[data-row="${i}"]`);
@@ -1065,6 +1066,7 @@ function setField(k, i, key, raw, fromStep) {
       if (!HAS_GAIN[raw]) b.gain = 0;
       if (raw === 'ftHighPass2' || raw === 'ftLowPass2') b.q = b.q || 0.707;
       if (raw === 'ftUnity') b.enabled = false;
+      if (FIR_ONLY(raw)) { b.lin = true; if (p.apptype !== '1') { setMode(p, true); toast(_t('Preset {n} switched to FIR mode (+8 ms latency for all ways)', { n: p.index })); } if (ch.fir) ch.fir.src = 'gen'; else toast(_t('This way has no FIR – a 1st-order shelf only runs in the FIR'), 1); }
       if (raw === 'ftLT') { if (!(b.f > 0) || b.f > 300) b.f = 45; if (!(b.q > 0) || b.q > 3) b.q = 0.9; if (!(b.fp > 0)) b.fp = Math.round(b.f * 0.55); if (!(b.qp > 0)) b.qp = 0.6; b.lin = false; }
       const tr = $(`.ch[data-c="${k}"] tr[data-row="${i}"]`); if (tr) tr.outerHTML = bqRow(b, i, !!ch.fir);
     } else {
@@ -1115,6 +1117,7 @@ function writeDoc() {
           o.setAttribute('enabled', String(en)); og.vals.forEach(([t, v]) => { if (v !== null) sv(o, t, v); }); return; }
         o.setAttribute('enabled', String(en));
         if (!b.known) { if (i === 0) { const f = Gl / Math.pow(10, b.rawG / 20); ['b0', 'b1', 'b2'].forEach((key, j) => sv(o, key, fmt(b.raw.b[j] * f))); } return; }
+        if (FIR_ONLY(b.type)) { if (en) throw new Error(`${ch.name}: ${_t('a 1st-order shelf only runs in the FIR – switch the preset to FIR mode or remove it')}`); b = { ...UNITY(), known: true }; }
         const ft = b.type === 'ftLowShelf' || b.type === 'ftHighShelf' ? 'ftShelf2' : b.type;
         sv(o, 'filtertype', ft);
         sv(o, 'shelfhl', b.type === 'ftLowShelf' ? 'stLowShelf' : b.type === 'ftHighShelf' ? 'stHighShelf' : 'stUnknown');
@@ -1427,6 +1430,7 @@ function bindEvents() {
       ch.bq[i].enabled = true; if (lin) setField(k, i, 'lin', true); else ch.bq[i].lin = false;
       commit(); renderAll(); const el = $(`.ch tr[data-row="${i}"] [data-k="f"]`); if (el) el.focus(); return; }
     if (b.dataset.act === 'lin') { const i = +b.dataset.b, q = ch.bq[i], toFir = !(p.apptype === '1' && q.lin);
+      if (!toFir && FIR_ONLY(q.type)) { toast(_t('A 1st-order shelf only runs in the FIR'), 1); return; }
       if (toFir && p.apptype !== '1') { setMode(p, true); toast(_t('Preset {n} switched to FIR mode (+8 ms latency for all ways)', { n: p.index })); }
       setField(k, i, 'lin', toFir); commit(); renderAll(); return; }
     if (b.dataset.act === 'link') { toggleLink(p, k, +b.dataset.b); commit(); renderAll(); return; }

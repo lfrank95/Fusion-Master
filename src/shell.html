@@ -207,6 +207,10 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
 /* link dialog */
 #wsDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}
 #wsDlg[hidden]{display:none}
+#vxDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding-top:6vh;overflow:auto}#vxDlg[hidden]{display:none}
+.vxd{width:600px;max-height:86vh;overflow:auto}.vxs{font-size:12px;color:var(--mu)}.vxs .on{color:#7cc0f2;font-weight:600}.vxs .ok{color:var(--tx)}
+.vxb{background:#0f1317;border:1px solid var(--ln);border-radius:7px;padding:7px 10px;display:flex;flex-direction:column;gap:4px}.vxb ol{margin:2px 0 0 18px;padding:0;font-size:12px}.vxb p{margin:0}
+.vxh{color:#f0c04a}.vxt{border-collapse:collapse;width:100%}.vxt td,.vxt th{padding:4px 6px;text-align:left;border-bottom:1px solid var(--ln);font-size:13px}.vxo{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px}
 #rewDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}#rewDlg[hidden]{display:none}
 .dlg{width:480px;max-width:92vw;background:#161c22;border:1px solid #2b6a9a;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:14px 16px;display:flex;flex-direction:column;gap:9px}
 .dlg .dh{display:flex;align-items:center;gap:8px}.dlg .dh input{flex:1;font-family:var(--sans);background:#0b0e11;border:1px solid var(--ln);color:var(--tx);border-radius:5px;padding:5px 8px;font-size:13px}
@@ -229,6 +233,7 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
   <button id="bProj" data-i18n-title="Everything in one file: config, measurements, drivers, geometry, amp names" title="Everything in one file: config, measurements, drivers, geometry, amp names" data-i18n="Save project">Save project</button>
   <button id="bSave" class="pri" data-i18n="Save as …">Save as …</button>
   <button id="bRew" data-i18n-title="Connect to Room EQ Wizard" title="Connect to Room EQ Wizard">REW</button>
+  <button id="bVx" data-i18n-title="Import a crossover from VituixCAD (.vxp)" title="Import a crossover from VituixCAD (.vxp)">VituixCAD</button>
   <select id="bLang" aria-label="Language / Sprache" title="Language / Sprache"><option value="en">EN</option><option value="de">DE</option></select>
 </div>
 <section id="ampStrip" hidden></section>
@@ -319,6 +324,7 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
 <div id="toast"></div>
 <div id="wsDlg" hidden></div>
 <div id="rewDlg" hidden></div>
+<div id="vxDlg" hidden></div>
 <script>
 /*DSP*/
 /*APP*/
