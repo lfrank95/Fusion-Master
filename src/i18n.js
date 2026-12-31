@@ -836,7 +836,9 @@ const I18N_DE = {
 "Speaker model": "Lautsprechermodell",
 "linked · {n} amps act as one speaker": "gekoppelt · {n} Amps wirken wie ein Lautsprecher",
 "applies to every amp of this speaker – presets can be copied between identical models": "gilt für jeden Amp dieses Lautsprechers – Presets lassen sich zwischen gleichen Modellen kopieren",
-"Name of this amp": "Name dieses Amps"
+"Name of this amp": "Name dieses Amps",
+"Speaker model …": "Lautsprechermodell …",
+"Speaker model – applies to every amp of this speaker; presets can be copied between identical models": "Lautsprechermodell – gilt für jeden Amp dieses Lautsprechers; Presets lassen sich zwischen gleichen Modellen kopieren"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',

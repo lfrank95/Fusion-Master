@@ -258,7 +258,8 @@ function wsStripRender() {
       <span class="aleg"><i class="lv"></i> live · <i class="up"></i> ${_t('with the next upload')}</span><button class="sm" id="wsSync" title="${_t('Bring all amps and presets in line with the editor – only differences get written')}">⟳ ${_t('Sync everything')}</button></div>
     <div class="apanel">
       <div class="ahead">
-        <label class="spkf"><span>${_t('Speaker model')}</span><input id="wsSpk" list="wsSpkL" value="${esc(wsSpkName(w) || ampMeta(C).spk || '')}" placeholder="${_t('e.g. SR310C')}" autocomplete="off"><small>${many ? _t('linked · {n} amps act as one speaker', { n: grp.length }) : _t('applies to every amp of this speaker – presets can be copied between identical models')}</small></label><datalist id="wsSpkL">${knownSpk().map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+        ${(() => { const v = wsSpkName(w) || ampMeta(C).spk || '', ph = _t('Speaker model …'); return `<label class="spkt" title="${_t('Speaker model – applies to every amp of this speaker; presets can be copied between identical models')}"><input id="wsSpk" list="wsSpkL" value="${esc(v)}" placeholder="${esc(ph)}" size="${Math.max(v.length, ph.length) + 1}" autocomplete="off" aria-label="${_t('Speaker model')}"><span class="pen" aria-hidden="true">✎</span></label>`; })()}<datalist id="wsSpkL">${knownSpk().map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+        ${many ? `<small class="muted">${_t('linked · {n} amps act as one speaker', { n: grp.length })}</small>` : ''}
         <span class="sp"></span>
         ${S.model ? `<button class="sm" id="wsCopy" title="${_t('Copy a preset to another speaker (same model or same amp module) or to another preset')}">⧉ ${_t('Copy preset …')}</button>` : ''}<button class="sm cpl" id="wsCpl">⇄ ${_t('Link …')}</button>
       </div>
