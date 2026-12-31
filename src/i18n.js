@@ -841,7 +841,14 @@ const I18N_DE = {
 "Speaker model – applies to every amp of this speaker; presets can be copied between identical models": "Lautsprechermodell – gilt für jeden Amp dieses Lautsprechers; Presets lassen sich zwischen gleichen Modellen kopieren",
 "Switch the active preset on every amp of this speaker at once": "Aktives Preset auf allen Amps dieses Lautsprechers gleichzeitig umschalten",
 "Preset {n} has no valid data in {a}. Switch anyway?": "Preset {n} hat in {a} keine gültigen Daten. Trotzdem umschalten?",
-"Preset {n} active on {a}": "Preset {n} aktiv auf {a}"
+"Preset {n} active on {a}": "Preset {n} aktiv auf {a}",
+"way {k}: FPE data shortened (names, window)": "Weg {k}: FPE-Daten gekürzt (Namen, Fenster)",
+"way {k}: filter data too big for its 2 KB – not stored": "Weg {k}: Filterdaten zu groß für seine 2 KB – nicht gespeichert",
+"FPE main block too big – not stored": "FPE-Hauptblock zu groß – nicht gespeichert",
+"FPE main block shortened (names, window, file name)": "FPE-Hauptblock gekürzt (Namen, Fenster, Dateiname)",
+"main block": "Hauptblock",
+"FIR way {k}, second sector: erased": "FIR Weg {k}, zweiter Sektor: gelöscht",
+"FPE data way {k} written": "FPE-Daten Weg {k} geschrieben"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',

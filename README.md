@@ -8,7 +8,7 @@
 * **IIR/FIR Hybrid Workflow:** Purpose-built for the strengths of the FusionAmp platform—using IIR filters for steep crossover slopes while dedicating the 1,500 FIR taps (at 93.75 kHz) specifically to phase linearization.
 * **FIR Design & Pre-Ringing Analysis:** Integrated visual analysis tools, including graphs that indicate the risk of audible pre-ringing.
 * **VituixCAD Import:** A small wizard reads a VituixCAD project (`.vxp`), follows each branch from the generator to its driver and writes it into a preset: crossovers, EQs, shelves and Linkwitz transforms (linear-phase blocks go into the FIR), plus gain, delay and polarity. It then shows how closely the amp's result matches VituixCAD. Best set VituixCAD's DSP to "Hypex FA".
-* **On-Amp Metadata Storage:** Stores preset names, group configurations, and FIR recipes directly in the unused 2 KB Flash padding area on the amplifier—so your project metadata travels with the hardware.
+* **On-Amp Metadata Storage:** Stores preset names, group configurations, and FIR recipes directly in unused Flash padding on the amplifier (2 KB behind the FIR taps of each way in 3×1500 mode, 2 KB at the end of the FIR area otherwise)—so your project metadata travels with the hardware.
 
 ## Requirements
 * **Browser:** A Chromium-based browser (Chrome, Edge, Brave, Opera) with **WebHID** support. Firefox and Safari are currently not supported.

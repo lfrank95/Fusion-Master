@@ -1169,7 +1169,14 @@ const I18N_DE = {
 "Speaker model – applies to every amp of this speaker; presets can be copied between identical models": "Lautsprechermodell – gilt für jeden Amp dieses Lautsprechers; Presets lassen sich zwischen gleichen Modellen kopieren",
 "Switch the active preset on every amp of this speaker at once": "Aktives Preset auf allen Amps dieses Lautsprechers gleichzeitig umschalten",
 "Preset {n} has no valid data in {a}. Switch anyway?": "Preset {n} hat in {a} keine gültigen Daten. Trotzdem umschalten?",
-"Preset {n} active on {a}": "Preset {n} aktiv auf {a}"
+"Preset {n} active on {a}": "Preset {n} aktiv auf {a}",
+"way {k}: FPE data shortened (names, window)": "Weg {k}: FPE-Daten gekürzt (Namen, Fenster)",
+"way {k}: filter data too big for its 2 KB – not stored": "Weg {k}: Filterdaten zu groß für seine 2 KB – nicht gespeichert",
+"FPE main block too big – not stored": "FPE-Hauptblock zu groß – nicht gespeichert",
+"FPE main block shortened (names, window, file name)": "FPE-Hauptblock gekürzt (Namen, Fenster, Dateiname)",
+"main block": "Hauptblock",
+"FIR way {k}, second sector: erased": "FIR Weg {k}, zweiter Sektor: gelöscht",
+"FPE data way {k} written": "FPE-Daten Weg {k} geschrieben"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
@@ -3503,7 +3510,7 @@ async function ampReadOne(C, n, prog) { // read one preset: biquads, delays, che
         const nb = await ampReadC(C, 0x0220 + 0x80 * (n - 1) + 0x20 * k, 0, 32); let fname = ''; for (const x of nb) { if (!x || x === 0xff) break; fname += String.fromCharCode(x); }
         P.ch[k].fir = { c, crc, stored, ok: crc === stored, name: fname };
       }
-      try { const h = await upRead(C, META_ADDR(n), true, 32); if (h[0] === 0x46 && h[1] === 0x50 && h[2] === 0x45 && h[3] === 0x31) { const L = h[4] | h[5] << 8; P.fpe = fpeMetaParse(L + 8 <= 32 ? h : await upRead(C, META_ADDR(n), true, L + 8));
+      try { const h = await upRead(C, META_ADDR(n), true, 32); if (h[0] === 0x46 && h[1] === 0x50 && h[2] === 0x45 && h[3] === 0x31) { const L = h[4] | h[5] << 8; P.fpe = await fpeReadExt(C, n, fpeMetaParse(L + 8 <= 32 ? h : await upRead(C, META_ADDR(n), true, L + 8)));
         if (P.fpe && P.fpe.spk && !ampMeta(C).spk) { const m = ampMeta(C); m.spk = P.fpe.spk; ampSetMeta(C, m); } } } catch (e) {} // adopt the speaker model from the amp if none is set here yet
       try { const r = await ampReadC(C, INFIR_REC(n), 0, 4), f = C.st ? C.st.raw[27 + n] : 0;
         if (!firMode && r[3] === 0x63 && (f & 0x80)) { const nb = await ampReadC(C, INFIR_NAME(n), 0, 32); let nm = ''; for (const x of nb) { if (!x || x === 0xff) break; nm += String.fromCharCode(x); }
@@ -3522,7 +3529,7 @@ async function ampProbe(C) {
       const f = C.st ? C.st.raw[27 + n] : 0, firMode = !!(C.st && (C.st.raw[31] >> (n - 1) & 1)), inFir = !!(f & 0x80);
       const recs = []; for (let k = 0; k < 3; k++) { const r = await ampReadC(C, FIR_REC(n, k), 0, 4); recs.push({ ok: r[3] === 0x63, crc: r[0] | r[1] << 8 }); }
       const front = b.slice(0, 2048), back = b.slice(2048), nf = front.filter(x => x !== 0xff).length, nb = back.filter(x => x !== 0xff).length;
-      const meta = fpeMetaParse(back), bind = meta && meta.ways ? meta.ways.map((w, k) => w ? (recs[k].ok && recs[k].crc === w.crc && firMode) : null) : null;
+      const meta = await fpeReadExt(C, n, fpeMetaParse(back)), bind = meta && meta.ways ? meta.ways.map((w, k) => w ? (recs[k].ok && recs[k].crc === w.crc && firMode) : null) : null;
       PROBE.res.push({ n, raw: b, firMode, inFir, inOn: !!(f & 0x08), nf, nb, meta, bind, magic: back[0] === 0x46 && back[1] === 0x50 && back[2] === 0x45 }); }
   } catch (e) { PROBE.msg = _t('Error:') + ' ' + e.message; }
   PROBE.busy = false; C.busy = false; if (PROBE.res.length === 3) PROBE.msg = _t('read at') + ' ' + new Date().toLocaleTimeString(); renderProbe(); renderAmp();
@@ -3872,18 +3879,40 @@ function ampUntestedOk(list) {
   bad.forEach(m => { UNTESTED[m] = Date.now(); }); return true;
 }
 const META_ADDR = n => 0x010000 + 0x6000 * (n - 1) + 0x5800, META_MAX = 2048;
+const EXT_ADDR = (n, k) => FIR_ADDR(n, k) + 0x1800; // FIR mode: free 2 KB behind the 24 tap pages of way 1/2 (own FPE block per way)
 const FPE_VER = '0.2.0'; // app version written into the FPE block
 function fpeMetaObj(p, plan) { // what goes into the free 2 KB (JSON with a checksum)
   const ways = p.channels.map((ch, k) => { const F = plan.fir[k]; if (!F || !ch.fir || ch.fir.src !== 'gen') return null;
     const m = ch.fir.meth || 'tukey', win = { meth: m, name: (FIR_METHODS[m] || m) }; if (m === 'tukey') win.taper = ch.fir.taper; if (m === 'kaiser') win.beta = 8;
     return { n: ch.name, d: (typeof chassisOf === 'function' && chassisOf(ch)) || '', crc: F.crc, win, sp: firSpec(p, ch) }; });
   if (!ways.some(Boolean)) return null;
-  return { v: 2, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, cfg: S.fileName || '', ways }; }
-function fpeMetaBytes(o) { if (!o) return null; let js = new TextEncoder().encode(JSON.stringify(o));
-  if (8 + js.length > META_MAX) { const o2 = Object.assign({}, o, { cfg: '', amp: undefined, ways: o.ways.map(w => w && { crc: w.crc, sp: w.sp }) }); js = new TextEncoder().encode(JSON.stringify(o2)); } // too big: drop the extras
+  return { v: 3, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, cfg: S.fileName || '', ways }; }
+function fpeMetaBytes(o, st) { if (!o) return null; let js = new TextEncoder().encode(JSON.stringify(o));
+  if (8 + js.length > META_MAX) { const sh = w => w && { crc: w.crc, sp: w.sp }, o2 = o.w ? Object.assign({}, o, { w: sh(o.w) }) : Object.assign({}, o, { cfg: '', amp: undefined, ways: (o.ways || []).map(sh) }); js = new TextEncoder().encode(JSON.stringify(o2)); if (st) st.short = true; } // too big: drop the extras
   if (8 + js.length > META_MAX) return null;
   const out = new Uint8Array(Math.ceil((8 + js.length) / 256) * 256).fill(0xff); out.set([0x46, 0x50, 0x45, 0x31, js.length & 255, js.length >> 8]); const c = ampCrc(js); out[6] = c & 255; out[7] = c >> 8; out.set(js, 8);
   return out; }
+// FIR mode: way 1 and 2 get their own block behind their taps; the main block (behind way 3) keeps the shared data + way 3 and lists them in x
+function fpePack(plan) {
+  const o = plan.metaObj, warn = [], ext = [null, null], extObj = [null, null]; plan.metaWarn = warn; plan.ext = ext; plan.extObj = extObj;
+  if (!o) { plan.meta = null; plan.mainObj = null; return; }
+  let main = o;
+  if (plan.isFir && o.ways && o.ways.length) {
+    const x = [];
+    for (const k of [0, 1]) { const w = o.ways[k]; if (!w || !plan.fir[k]) continue; const e = { v: 3, app: 'FPE', p: o.p, k, w }, st = {}, b = fpeMetaBytes(e, st);
+      if (b) { ext[k] = b; extObj[k] = e; x.push(k); if (st.short) warn.push(_t('way {k}: FPE data shortened (names, window)', { k: k + 1 })); }
+      else warn.push(_t('way {k}: filter data too big for its 2 KB – not stored', { k: k + 1 })); }
+    main = Object.assign({}, o, { ways: [null, null, o.ways[2] || null] }); if (x.length) main.x = x; }
+  const st = {}; plan.mainObj = main; plan.meta = fpeMetaBytes(main, st);
+  if (!plan.meta) { warn.push(_t('FPE main block too big – not stored')); plan.ext = [null, null]; }
+  else if (st.short) warn.push(_t('FPE main block shortened (names, window, file name)'));
+}
+async function fpeReadAt(C, addr) { const h = await upRead(C, addr, true, 32); if (h[0] !== 0x46 || h[1] !== 0x50 || h[2] !== 0x45 || h[3] !== 0x31) return null; const L = h[4] | h[5] << 8; return fpeMetaParse(L + 8 <= 32 ? h : await upRead(C, addr, true, Math.min(META_MAX, L + 8))); }
+async function fpeReadExt(C, n, m) { // merge the per-way blocks into the main block's ways (read-only)
+  if (!m || !Array.isArray(m.x)) return m; m.ways = (m.ways || []).slice(); while (m.ways.length < 3) m.ways.push(null);
+  for (const k of m.x) { if (k !== 0 && k !== 1) continue; try { const e = await fpeReadAt(C, EXT_ADDR(n, k)); if (e && e.k === k && e.w) m.ways[k] = e.w; } catch (e) {} }
+  return m; }
+const fpeWKey = e => e && e.w ? JSON.stringify([e.w.crc, e.w.sp, e.w.win, e.w.n, e.w.d]) : '';
 function fpeMetaParse(b) { if (!b || b[0] !== 0x46 || b[1] !== 0x50 || b[2] !== 0x45 || b[3] !== 0x31) return null; const L = b[4] | b[5] << 8; if (L > META_MAX - 8) return null;
   const js = b.slice(8, 8 + L); if (ampCrc(js) !== (b[6] | b[7] << 8)) return null; try { return JSON.parse(new TextDecoder().decode(js)); } catch (e) { return null; } }
 const metaOn = () => !!store.get('metaWrite', false); // test option: write the exact filters into the free 2 KB (off by default)
@@ -3894,7 +3923,7 @@ const modeAmp = (C, n) => !C || !C.st ? '?' : (C.st.raw[31] >> (n - 1) & 1) ? 'F
 const modeEd = p => p.apptype === '1' ? 'FIR 3×1500' : p.infir && p.infir.loaded ? `IIR + ${_t('input FIR')}${p.infir.enabled ? '' : ' (' + _t('off') + ')'}` : 'IIR';
 const inFirWarn = (C, n, p) => C && C.st && !(C.st.raw[31] >> (n - 1) & 1) && (C.st.raw[27 + n] & 0x80) && !(p.apptype !== '1' && p.infir && p.infir.loaded) && p.infir ? '\n' + _t("Note: slot {n} in the amp has an input FIR (4500 taps). The editor preset doesn't – it will be switched off.", { n }) : '';
 function ampEncode(p) { const plan = ampEncode0(p); plan.pIdx = S.model ? S.model.presets.indexOf(p) : -1; plan.inFir = inFirPlan(p); plan.keepInFir = !p.infir && p.apptype !== '1'; if (metaOn() && (!plan.isFir || plan.fir[2])) { // FIR: needs way 3 (the FPE block sits behind its taps); IIR: the whole FIR area is free
-    plan.metaObj = (plan.isFir && fpeMetaObj(p, plan)) || { v: 2, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, cfg: S.fileName || '', ways: [] }; plan.meta = fpeMetaBytes(plan.metaObj); } return plan; }
+    plan.metaObj = (plan.isFir && fpeMetaObj(p, plan)) || { v: 3, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, cfg: S.fileName || '', ways: [] }; fpePack(plan); } return plan; }
 function ampEncode0(p) { // editor preset → bytes, exactly as HFD writes them
   writeDoc(); const R = S.refs[p.index], fs = 93750, isFir = p.apptype === '1';
   const val = (o, k) => { const e = [...o.children].find(c => c.tagName === k); return e ? num(e.getAttribute('value')) : NaN; };
@@ -3926,7 +3955,7 @@ function ampValidate(plan) { // checks before anything gets written
   ok(_t('Three ways present'), plan.ch.every(Boolean), plan.ch.map(c => c ? c.name : '–').join(' / '));
   if (plan.isFir) plan.fir.forEach((F, k) => { if (!F) return; const z = F.data.slice(0, 6000).every(b => b === 0); ok(_t('Way {k}: FIR not empty', { k: k + 1 }), !z, z ? _t('all 1500 coefficients are 0 – the way would be silent') : ''); });
   if (plan.inFir) { const z = plan.inFir.data.slice(0, 18000).every(b => b === 0); ok(_t('Input FIR not empty'), !z, z ? _t('all 4500 coefficients are 0') : plan.inFir.name); }
-  if (plan.meta) ok(_t('FPE filter data fits into 2 KB'), plan.meta.length <= META_MAX, plan.meta.length + ' bytes');
+  if (plan.metaObj) ok(_t('FPE filter data'), true, [plan.meta ? _t('main block') + ' ' + plan.meta.length + ' B' : '', ...(plan.ext || []).map((b, k) => b ? `${_t('Way')} ${k + 1}: ${b.length} B` : ''), ...(plan.metaWarn || [])].filter(Boolean).join(' · '));
   plan.ch.forEach((c, k) => { if (!c) return; const W = `${_t('Way')} ${k + 1} (${c.name})`;
     const fin = c.coefs.every(a => a.every(v => isFinite(v) && Math.abs(v) < 127)); ok(`${W}: ${_t('coefficients valid')}`, fin);
     const unst = c.coefs.map((a, i) => { const c1 = -a[4], c2 = -a[3]; return Math.abs(c2) < 1 - 1e-9 && Math.abs(c1) < 1 + c2 - 1e-12 ? null : i + 1; }).filter(Boolean);
@@ -3981,10 +4010,11 @@ async function upState(C, n) { // what's in slot n? (checksum records, names, de
   for (let k = 0; k < 3; k++) { r.bq.push(await upRead(C, BQ_REC(n, k), false, 4)); r.fir.push(await upRead(C, FIR_REC(n, k), false, 4)); r.name.push(upStr(await upRead(C, NAME_ADDR(n, k), false, 32))); }
   r.inFir = await upRead(C, INFIR_REC(n), false, 4); r.inName = upStr(await upRead(C, INFIR_NAME(n), false, 32)); r.dly = await upRead(C, DLY_ADDR(n), false, 12);
   try { const h = await upRead(C, META_ADDR(n), true, 32); if (h[0] === 0x46 && h[1] === 0x50 && h[2] === 0x45 && h[3] === 0x31) { const L = h[4] | h[5] << 8; r.meta = fpeMetaParse(L + 8 <= 32 ? h : await upRead(C, META_ADDR(n), true, Math.min(META_MAX, L + 8))); } } catch (e) {}
+  r.ext = [null, null]; if (r.meta && Array.isArray(r.meta.x)) for (const k of r.meta.x) if (k === 0 || k === 1) { try { r.ext[k] = await fpeReadAt(C, EXT_ADDR(n, k)); } catch (e) {} }
   return r; }
 const upStr = b => { let s = ''; for (const c of b) { if (!c || c === 0xff) break; s += String.fromCharCode(c); } return s; };
 const upRecOk = (r, crc) => !!r && r[3] === 0x63 && (r[0] | r[1] << 8) === crc;
-const upMetaKey = o => o ? JSON.stringify({ h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
+const upMetaKey = o => o ? JSON.stringify({ x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
 // Upload one preset. Only writes what differs from the amp (the amp's checksums vs. the new state).
 // U: progress object (the global UP for the Amp tab, or one per amp when uploading in parallel)
 async function ampUpload(C, plan, n, U = UP) {
@@ -4000,7 +4030,7 @@ async function ampUpload(C, plan, n, U = UP) {
       if (ampMeta(C).spk) o.spk = ampMeta(C).spk;
       if (w) { o.g = wsGroupMeta(w); o.pid = wsPid(w); o.rev = ((w.rev = w.rev || {})[n] || 0) + 1; if (plan.h) o.h = plan.h; else if (w === WS.cur && plan.pIdx >= 0) o.h = wsPHash(wsVariant(w, C, plan.pIdx)); }
       if (plan.lim) o.lim = plan.lim;
-      plan.meta = fpeMetaBytes(o); }
+      fpePack(plan); if (plan.metaWarn.length) toast(plan.metaWarn.join(' · '), 1); }
     have = await upState(C, n);
     const raw = C.st.raw, ampFir = !!(raw[31] >> (n - 1) & 1), ampIn = !ampFir && !!(raw[27 + n] & 0x80);
     const full = !!plan.isFir !== ampFir || (!plan.isFir && !plan.keepInFir && !!plan.inFir !== ampIn); // mode change: rewrite everything
@@ -4010,16 +4040,17 @@ async function ampUpload(C, plan, n, U = UP) {
       fir: [0, 1, 2].map(k => !!(plan.isFir && plan.fir[k] && (full || !upRecOk(have.fir[k], plan.fir[k].crc)))),
       name: [0, 1, 2].map(k => !!(plan.isFir && plan.fir[k] && plan.names[k] && plan.names[k] !== have.name[k])),
       inFir: !!(!plan.isFir && plan.inFir && (full || !upRecOk(have.inFir, plan.inFir.crc) || plan.inFir.name !== have.inName)) };
-    W.meta = !!(plan.meta && (plan.isFir ? W.fir[2] || upMetaKey(have.meta) !== upMetaKey(plan.metaObj) : full || upMetaKey(have.meta) !== upMetaKey(plan.metaObj)));
+    W.meta = !!(plan.meta && (plan.isFir ? W.fir[2] || upMetaKey(have.meta) !== upMetaKey(plan.mainObj) : full || upMetaKey(have.meta) !== upMetaKey(plan.mainObj)));
+    W.mx = [0, 1].map(k => !!(plan.isFir && plan.meta && plan.ext && plan.ext[k] && (W.fir[k] || fpeWKey(have.ext && have.ext[k]) !== fpeWKey(plan.extObj[k])))); // way 1/2 blocks: rewritten with their taps, or alone (second sector of the way)
     W.metaOnly = W.meta && plan.isFir && !W.fir[2]; // way-3 FIR unchanged: only rewrite its second sector (end of the taps + FPE data)
     W.metaIir = W.meta && !plan.isFir; // IIR: the sector holding the FPE block is otherwise unused – erase it and write the block
     const p27 = plan.isFir ? 0x77 : plan.inFir ? (0x80 | (plan.inFir.on ? 0x08 : 0)) : plan.keepInFir ? (raw[27 + n] & 0x88) : 0;
     W.flags = full || raw[27 + n] !== p27 || !!(raw[31] >> (n - 1) & 1) !== !!plan.isFir;
-    const any = W.bq || W.dly || W.fir.some(Boolean) || W.name.some(Boolean) || W.inFir || W.meta || W.flags;
-    U.what = [W.full ? _t('mode change – everything') : '', W.bq ? 'Biquads' : '', W.fir.map((f, k) => f ? `FIR ${k + 1}` : '').filter(Boolean).join(', '), W.inFir ? _t('input FIR') : '', W.meta ? _t('FPE data') : '', W.dly && !W.bq ? 'Delays' : ''].filter(Boolean).join(' · ');
+    const any = W.bq || W.dly || W.fir.some(Boolean) || W.name.some(Boolean) || W.inFir || W.meta || W.mx.some(Boolean) || W.flags;
+    U.what = [W.full ? _t('mode change – everything') : '', W.bq ? 'Biquads' : '', W.fir.map((f, k) => f ? `FIR ${k + 1}` : '').filter(Boolean).join(', '), W.inFir ? _t('input FIR') : '', W.meta || W.mx.some(Boolean) ? _t('FPE data') : '', W.dly && !W.bq ? 'Delays' : ''].filter(Boolean).join(' · ');
     if (!any) { U.skipped = true; U.what = _t('nothing – slot was already up to date'); }
     else {
-      U.steps = 2 + (W.bq ? 9 : 0) + (W.dly ? 1 : 0) + W.fir.filter(Boolean).length * 26 + (W.inFir ? 73 : 0) + (W.meta ? (W.metaOnly ? 10 : W.metaIir ? 2 : 1) : 0) + 2; U.done = 0;
+      U.steps = 2 + (W.bq ? 9 : 0) + (W.dly ? 1 : 0) + W.fir.filter(Boolean).length * 26 + (W.inFir ? 73 : 0) + (W.meta ? (W.metaOnly ? 10 : W.metaIir ? 2 : 1) : 0) + W.mx.reduce((a, m, k) => a + (m ? (W.fir[k] ? 1 : 11) : 0), 0) + 2; U.done = 0;
       // 1. mute (bit 7); the active preset stays as it is
       let p = statusPacketOf(C); p[6] |= 0x80; await ampSendC(C, [...p], [0x05, 0x01]); muted = true; step(_t('muted'));
       // 2. biquads (one shared sector for all three ways) + delays
@@ -4036,6 +4067,7 @@ async function ampUpload(C, plan, n, U = UP) {
         await upSmall(C, FIR_REC(n, k) + 3, [0xff]);
         await upErase(C, A); await upErase(C, A + 0x1000); step(_t('FIR way {k}: erased', { k: k + 1 }));
         for (let pg = 0; pg < 24; pg++) { await upPage(C, A + pg * 256, F.data.slice(pg * 256, pg * 256 + 256)); step(_t('FIR way {k}: page {p}/24', { k: k + 1, p: pg + 1 })); }
+        if (k < 2 && W.mx[k]) { const B = plan.ext[k]; for (let o = 0; o < B.length; o += 256) await upPage(C, EXT_ADDR(n, k) + o, B.slice(o, o + 256)); step(_t('FPE data way {k} written', { k: k + 1 })); }
         await upSmall(C, FIR_REC(n, k), [F.crc & 255, F.crc >> 8, 0, 0x63]); step(_t('FIR way {k}: checksum set', { k: k + 1 })); }
       for (let k = 0; k < 3; k++) if (W.name[k] || W.fir[k] && plan.names[k]) { const nm = new Uint8Array(32); [...plan.names[k]].forEach((ch, i) => nm[i] = ch.charCodeAt(0) & 0x7f); await upSmall(C, NAME_ADDR(n, k), nm); }
       // 3a. input FIR (4500 taps), the HFD way
@@ -4045,6 +4077,12 @@ async function ampUpload(C, plan, n, U = UP) {
         for (let pg = 0; pg < 71; pg++) { await upPage(C, A + pg * 256, F.data.slice(pg * 256, pg * 256 + 256)); step(_t('input FIR: page {p}/71', { p: pg + 1 })); }
         await upSmall(C, INFIR_REC(n), [F.crc & 255, F.crc >> 8, 0, 0x63]);
         const nm = new Uint8Array(32); [...F.name].forEach((ch, i) => nm[i] = ch.charCodeAt(0) & 0x7f); await upSmall(C, INFIR_NAME(n), nm); step(_t('input FIR: checksum set')); }
+      // 3b'. way 1/2 FPE blocks whose taps stay: rewrite the way's second sector (taps pages 17–24 + its FPE block)
+      for (const k of [0, 1]) { if (!W.mx[k] || W.fir[k]) continue; const F = plan.fir[k], A = FIR_ADDR(n, k), B = plan.ext[k];
+        await upSmall(C, FIR_REC(n, k) + 3, [0xff]); await upErase(C, A + 0x1000); step(_t('FIR way {k}, second sector: erased', { k: k + 1 }));
+        for (let pg = 16; pg < 24; pg++) { await upPage(C, A + pg * 256, F.data.slice(pg * 256, pg * 256 + 256)); step(_t('FIR way {k}: page {p}/24', { k: k + 1, p: pg + 1 })); }
+        for (let o = 0; o < B.length; o += 256) await upPage(C, EXT_ADDR(n, k) + o, B.slice(o, o + 256)); step(_t('FPE data way {k} written', { k: k + 1 }));
+        await upSmall(C, FIR_REC(n, k), [F.crc & 255, F.crc >> 8, 0, 0x63]); }
       // 3b. FPE filter data. If the way-3 FIR is unchanged, rewrite just its second sector (pages 17–24 + FPE data)
       if (W.metaOnly) { const F = plan.fir[2], A = FIR_ADDR(n, 2);
         await upSmall(C, FIR_REC(n, 2) + 3, [0xff]); await upErase(C, A + 0x1000); step(_t('FIR way 3, second sector: erased'));
@@ -4067,11 +4105,12 @@ async function ampUpload(C, plan, n, U = UP) {
       const b = W.bq ? await upRead(C, BQ_ADDR(n, k), true, 304) : null;
       verify.push({ what: `${_t('Way')} ${k + 1} Biquads${W.bq ? '' : ' (' + _t('unchanged') + ')'}`, ok: (!b || b.every((x, i) => x === plan.ch[k].bq[i])) && upRecOk(r, plan.ch[k].crc) }); }
     if (plan.isFir) for (let k = 0; k < 3; k++) { const F = plan.fir[k]; if (!F) continue; const r = await upRead(C, FIR_REC(n, k), false, 4);
-      const b = W.fir[k] ? await upRead(C, FIR_ADDR(n, k), true, 6000) : W.metaOnly && k === 2 ? await upRead(C, FIR_ADDR(n, 2) + 4096, true, 6000 - 4096) : null, off = W.fir[k] ? 0 : 4096;
+      const b = W.fir[k] ? await upRead(C, FIR_ADDR(n, k), true, 6000) : (k === 2 ? W.metaOnly : W.mx[k]) ? await upRead(C, FIR_ADDR(n, k) + 4096, true, 6000 - 4096) : null, off = W.fir[k] ? 0 : 4096;
       verify.push({ what: `${_t('Way')} ${k + 1} FIR${W.fir[k] ? '' : ' (' + _t('unchanged') + ')'}`, ok: (!b || b.every((x, i) => x === F.data[off + i])) && upRecOk(r, F.crc) }); }
     if (!plan.isFir && plan.inFir) { const F = plan.inFir, r = await upRead(C, INFIR_REC(n), false, 4), b = W.inFir ? await upRead(C, FIR_ADDR(n, 0), true, 18000) : null;
       verify.push({ what: `${_t('Input FIR')}${W.inFir ? '' : ' (' + _t('unchanged') + ')'}`, ok: (!b || b.every((x, i) => x === F.data[i])) && upRecOk(r, F.crc) }); }
     if (W.meta) { const b = await upRead(C, META_ADDR(n), true, plan.meta.length); verify.push({ what: _t('FPE filter data'), ok: b.every((x, i) => x === plan.meta[i]) }); }
+    for (const k of [0, 1]) if (W.mx[k]) { const b = await upRead(C, EXT_ADDR(n, k), true, plan.ext[k].length); verify.push({ what: `${_t('FPE filter data')} ${_t('Way')} ${k + 1}`, ok: b.every((x, i) => x === plan.ext[k][i]) }); }
     const d = await upRead(C, DLY_ADDR(n), false, 12); verify.push({ what: 'Delays', ok: d.slice(0, 10).every((x, i) => x === plan.dly[i]) });
     await ampCheckValid(C);
   } catch (e) { verr = e; }
