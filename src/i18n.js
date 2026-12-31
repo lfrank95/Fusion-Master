@@ -818,7 +818,14 @@ const I18N_DE = {
 "group": "Gruppe",
 "Group taken from the amp: {a}": "Gruppe aus dem Amp übernommen: {a}",
 "Write FPE data to the amp – filters and speaker group (test)": "FPE-Daten in den Amp schreiben – Filter und Lautsprechergruppe (Test)",
-"FPE_META_TIP": "Test: schreibt Fusion-Master-Daten in die freien letzten 2 KB des FIR-Bereichs jedes Platzes – FIR-Rezepte, Limiter und die Lautsprechergruppe (welche Amps zusammengehören). FIR-Presets brauchen dafür Weg 3, in IIR-Presets ist der Bereich ohnehin ungenutzt. Mit „Speicher prüfen“ siehst du, ob der Amp ihn in Ruhe lässt."
+"FPE_META_TIP": "Test: schreibt Fusion-Master-Daten in die freien letzten 2 KB des FIR-Bereichs jedes Platzes – FIR-Rezepte, Limiter und die Lautsprechergruppe (welche Amps zusammengehören). FIR-Presets brauchen dafür Weg 3, in IIR-Presets ist der Bereich ohnehin ungenutzt. Mit „Speicher prüfen“ siehst du, ob der Amp ihn in Ruhe lässt.",
+"all": "alle",
+"All amps of the group by the same step – the balance stays": "Alle Amps der Gruppe um denselben Schritt – die Balance bleibt",
+"Global delay of the running preset, per amp": "Globales Delay des laufenden Presets, pro Amp",
+"Upload – all amps at once": "Upload – alle Amps gleichzeitig",
+"Volume (e.g. L / R)": "Pegel (z. B. L / R)",
+"Master delay (e.g. L / R)": "Master-Delay (z. B. L / R)",
+"Only if the boxes differ:": "Nur wenn die Boxen sich unterscheiden:"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',

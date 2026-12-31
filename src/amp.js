@@ -451,7 +451,7 @@ async function ampSwitchPreset(C, n) { // like HFD: switch while muted, wait unt
   C.wbusy = false; C.busy = false; C._sk = null;
   toast(err ? `${_t('Preset change:')} ${err.message}` : _t('Preset {n} active', { n }), !!err); renderAmp();
 }
-async function ampSetGlobalDelay(n, us) { const C = AMP;
+async function ampSetGlobalDelay(n, us, C = AMP) {
   if (!C.allowWrite) { toast(_t('writing is not enabled'), 1); return; }
   const isFir = C.st && (C.st.raw[31] >> (n - 1) & 1), max = isFir ? 14000 : 7000;
   const smp = Math.max(0, Math.min(max, Math.round(us * 93750 / 1e6)));

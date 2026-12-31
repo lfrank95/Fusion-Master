@@ -7,7 +7,7 @@ const CTX_KEYS = ['doc', 'fileName', 'crlf', 'model', 'refs', 'firData', 'meas',
 const ROLES = ['–', 'L', 'R', 'C', 'Sub', 'SL', 'SR', 'SBL', 'SBR'];
 const WS = { list: [], cur: null, n: 0, dlg: null, busy: false };
 function wsPid(w) { if (!w.pid) w.pid = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join(''); return w.pid; }
-function wsNew(name, members) { const w = { id: 'w' + (++WS.n), name: name || '', members: (members || []).slice(), split: { gain: true, delay: true }, perAmp: {}, sent: {}, ctx: null }; WS.list.push(w); return w; }
+function wsNew(name, members) { const w = { id: 'w' + (++WS.n), name: name || '', members: (members || []).slice(), split: { gain: false, delay: false }, perAmp: {}, sent: {}, ctx: null }; WS.list.push(w); return w; }
 const wsCtxEmpty = () => ({ doc: null, fileName: '', crlf: true, model: null, refs: {}, firData: {}, meas: {}, pi: 0, ci: 0, undo: [], redo: [], committed: '', verify: null,
   head: '', tail: '', fs: S.fs || 93750, orig: {}, firSeq: 0, origApp: {}, origDesc: {}, genCache: {}, autoLinks: {}, eqNodes: {}, origEq: {}, origInFir: {}, limiter: null });
 function wsSave() { if (!WS.cur) return; const c = {}; CTX_KEYS.forEach(k => c[k] = S[k]); WS.cur.ctx = c; }
@@ -214,6 +214,7 @@ function wsStripRender() {
     ? `<div class="agrp"><div class="agl"><span></span>⇄ ${esc(wsLabel(g.w))}<span></span></div><div class="agt">${g.a.map(wsTabHTML).join('')}</div></div>`
     : wsTabHTML(g.a[0])).join('');
   const C = AMP.dev ? AMP : live[0], s = C.st, w = WS.cur, mates = wsAmps(w).filter(x => x !== C), p = S.model ? S.model.presets[S.pi] : null;
+  const grp = wsAmps(w).filter(M => M.st).sort((a, b) => ROLES.indexOf(ampRole(a)) - ROLES.indexOf(ampRole(b)));
   const n = s ? s.preset : 1, gd = C.dly ? (C.dly[4 + 12 * (n - 1)] | C.dly[5 + 12 * (n - 1)] << 8) : 0, wr = C.allowWrite && !C.wbusy;
   const tiles = [0, 1, 2].map(o => {
     const k = p ? p.channels.findIndex(ch => +ch.group === o + 1) : -1, ch = k >= 0 ? p.channels[k] : null;
@@ -247,13 +248,21 @@ function wsStripRender() {
         ${S.model ? `<button class="sm" id="wsCopy" title="${_t('Copy a preset to another speaker (same model or same amp module) or to another preset')}">⧉ ${_t('Copy preset …')}</button>` : ''}<button class="sm cpl" id="wsCpl">${mates.length ? `⇄ ${_t('linked with {a}', { a: esc(mates.map(ampTag).join(', ')) })}` : `⇄ ${_t('Link …')}`}</button>
 ${metaOn() ? `<span class="muted" title="${_t('Can be switched in the Amp tab')}">· ${_t('FPE data is written too (test)')}</span>` : ''}
         <span class="sp"></span>
-        <label><i class="lv"></i>${_t('Volume')} <input class="n" id="wsVol" value="${s ? show(s.vol, 1) : ''}" ${wr ? '' : 'disabled'}> dB</label>
-        <label title="${_t('Global delay of preset {n} (running)', { n })}"><i class="lv"></i>${_t('Master delay')} <input class="n" id="wsGd" value="${show(gd * 1e6 / 93750 / 1000, 3)}" ${wr ? '' : 'disabled'}> ms</label>
+        ${grp.length > 1 ? wsPairCtl(grp) : `<label><i class="lv"></i>${_t('Volume')} <input class="n" id="wsVol" value="${s ? show(s.vol, 1) : ''}" ${wr ? '' : 'disabled'}> dB</label>
+        <label title="${_t('Global delay of preset {n} (running)', { n })}"><i class="lv"></i>${_t('Master delay')} <input class="n" id="wsGd" value="${show(gd * 1e6 / 93750 / 1000, 3)}" ${wr ? '' : 'disabled'}> ms</label>`}
       </div>
       <div class="atiles">${tiles}</div>
       ${upRow}
     </div></div>`;
 }
+// a linked pair/group acts like one box: per amp only volume and master delay, side by side
+const ampGd = M => { const n = M.st ? M.st.preset : 1; return M.dly ? (M.dly[4 + 12 * (n - 1)] | M.dly[5 + 12 * (n - 1)] << 8) * 1e6 / 93750 : 0; };
+function wsPairCtl(grp) {
+  const lab = M => esc(ampRole(M) !== '–' ? ampRole(M) : ampShort(M)), wr = M => M.allowWrite && !M.wbusy, all = grp.every(wr);
+  return `<span class="pair"><i class="lv"></i>${_t('Volume')} <label title="${_t('All amps of the group by the same step – the balance stays')}">${_t('all')} <input class="n" data-volall="1" value="${show(grp[0].st.vol, 1)}" ${all ? '' : 'disabled'}></label>${grp.map(M => `<label>${lab(M)} <input class="n" data-vol="${AMPS.indexOf(M)}" value="${show(M.st.vol, 1)}" ${wr(M) ? '' : 'disabled'}></label>`).join('')} dB</span>
+    <span class="pair" title="${_t('Global delay of the running preset, per amp')}"><i class="lv"></i>${_t('Master delay')} ${grp.map(M => `<label>${lab(M)} <input class="n" data-gd="${AMPS.indexOf(M)}" value="${show(ampGd(M) / 1000, 3)}" ${wr(M) ? '' : 'disabled'}></label>`).join('')} ms</span>`;
+}
+async function wsVolSet(M, v) { if (!M || !M.st) return; return ampWriteStatus((p, dv) => dv.setInt16(3, Math.round(v * 100), true), `${ampRole(M)}: ${_t('Volume')} ${show(v, 1)} dB`, M); }
 function wsBind() {
   const el = $('#ampStrip'); if (!el || el._b) return; el._b = 1;
   el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
@@ -264,8 +273,8 @@ function wsBind() {
     if (b.id === 'wsUp') { wsUpload(); return; }
     if (b.id === 'wsSync') { syncOpen(); return; }
     if (b.id === 'wsTake') { wsTakeFromAmp(); return; }
-    if (b.dataset.wm != null) { const o = +b.dataset.wm; AMP.um = (AMP.um || 0) ^ (1 << o); ampMuteApply(AMP); return; }
-    if (b.dataset.wso != null) { const o = +b.dataset.wso; AMP.solo = (AMP.solo || 0) ^ (1 << o); ampMuteApply(AMP); return; }
+    if (b.dataset.wm != null || b.dataset.wso != null) { const o = +(b.dataset.wm != null ? b.dataset.wm : b.dataset.wso), key = b.dataset.wm != null ? 'um' : 'solo', on = !(((AMP[key] || 0) >> o) & 1);
+      wsAmps(WS.cur).concat(wsAmps(WS.cur).includes(AMP) ? [] : [AMP]).forEach(M => { M[key] = on ? (M[key] || 0) | (1 << o) : (M[key] || 0) & ~(1 << o); ampMuteApply(M); }); return; } // the whole group, like one box
   });
   el.addEventListener('change', e => { const t = e.target, C = AMP;
     if (t.id === 'wsSpk') { wsSetSpk(C, t.value.trim()); wsStripRender(); return; }
@@ -273,6 +282,13 @@ function wsBind() {
     if (t.id === 'wsVol') { const v = Math.max(-80, Math.min(12, num(t.value))); t.blur(); if (!isFinite(v) || !ampAskUp(C.st.vol, v, _t('Volume'))) { wsStripRender(); return; }
       ampWriteStatus((p, dv) => dv.setInt16(3, Math.round(v * 100), true), `${ampRole(C)}: ${_t('Volume')} ${show(v, 1)} dB`).then(wsStripRender); return; }
     if (t.id === 'wsGd') { const v = num(t.value); t.blur(); if (isFinite(v)) ampSetGlobalDelay(C.st.preset, v * 1000).then(wsStripRender); return; }
+    if (t.dataset.vol != null) { const M = AMPS[+t.dataset.vol], v = Math.max(-80, Math.min(12, num(t.value))); t.blur();
+      if (!M || !isFinite(v) || !ampAskUp(M.st.vol, v, `${ampRole(M)} ${_t('Volume')}`)) { wsStripRender(); return; } wsVolSet(M, v).then(wsStripRender); return; }
+    if (t.dataset.volall != null) { const grp = wsAmps(WS.cur).filter(M => M.st), v = num(t.value); t.blur(); if (!grp.length || !isFinite(v)) { wsStripRender(); return; }
+      const d = v - grp[0].st.vol, to = grp.map(M => Math.max(-80, Math.min(12, M.st.vol + d)));
+      if (!ampAskUp(Math.max(...grp.map(M => M.st.vol)), Math.max(...to), _t('Volume'))) { wsStripRender(); return; }
+      Promise.all(grp.map((M, i) => wsVolSet(M, to[i]))).then(wsStripRender); return; }
+    if (t.dataset.gd != null) { const M = AMPS[+t.dataset.gd], v = num(t.value); t.blur(); if (M && M.st && isFinite(v)) ampSetGlobalDelay(M.st.preset, v * 1000, M).then(wsStripRender); return; }
     if (t.dataset.wg != null || t.dataset.wd != null) { const p = S.model.presets[S.pi], k = +(t.dataset.wg != null ? t.dataset.wg : t.dataset.wd), ch = p.channels[k], v = num(t.value); t.blur();
       if (isFinite(v)) { if (t.dataset.wg != null) ch.gain = Math.max(-60, Math.min(20, Math.round(v * 100) / 100)); else ch.delay = Math.max(0, Math.round(v * 1000)); commit(); renderAll(); }
       wsStripRender(); }
@@ -282,7 +298,7 @@ function wsBind() {
 }
 
 // ---------- Link dialog ----------
-function wsDlgOpen() { const w = WS.cur; WS.dlg = { name: w.name || wsLabel(w), sel: new Set(w.members), split: Object.assign({}, w.split) }; wsDlgRender(); }
+function wsDlgOpen() { const w = WS.cur; WS.dlg = { name: w.name || wsLabel(w), sel: new Set(w.members), split: w.members.length > 1 ? Object.assign({}, w.split) : { gain: false, delay: false } }; wsDlgRender(); } // new pair: one box, only volume and master delay per amp
 function wsDlgRender() {
   const el = $('#wsDlg'); if (!el) return; const D = WS.dlg; if (!D) { el.hidden = true; return; } el.hidden = false;
   if (D.type === 'copy') { el.innerHTML = wsCopyHTML(); return; }
@@ -295,8 +311,9 @@ function wsDlgRender() {
     ${cands.map(C => { const s = serOf(C), ow = wsOf(s), other = ow && ow !== WS.cur && ow.members.length > 1;
       return `<label class="mem"><input type="checkbox" data-wdm="${esc(s)}" ${D.sel.has(s) ? 'checked' : ''} ${s === me ? 'disabled' : ''}><b class="rl">${esc(ampRole(C))}</b>${esc(ampShort(C))} ${s === me ? `<small class="muted">(${_t('this one')})</small>` : other ? `<small class="muted">– ${_t('currently in “{n}”', { n: esc(wsLabel(ow)) })}</small>` : ''}</label>`; }).join('')}
     ${off.map(s => `<label class="mem muted"><input type="checkbox" checked disabled><b class="rl">?</b>${esc(s)} <small>(${_t('not connected')})</small></label>`).join('')}
-    <div class="cols"><div><h5 class="bl">${_t('Shared')}</h5><p>${_t('Filters IIR + FIR')}</p><p>${_t('Way mapping, polarity')}</p><p>${_t('Preset switching')}</p><p>Upload</p></div>
-      <div><h5>${_t('Per amp')}</h5><p>${_t('Volume, master delay')}</p><p>Mute / Solo</p>
+    <div class="cols"><div><h5 class="bl">${_t('Shared')}</h5><p>${_t('Filters IIR + FIR')}</p><p>${_t('Way mapping, polarity')}</p><p>${_t('Preset switching')}</p><p>${_t('Upload – all amps at once')}</p><p>Mute / Solo</p></div>
+      <div><h5>${_t('Per amp')}</h5><p>${_t('Volume (e.g. L / R)')}</p><p>${_t('Master delay (e.g. L / R)')}</p>
+        <small class="muted">${_t('Only if the boxes differ:')}</small>
         <label class="cb"><input type="checkbox" id="wdG" ${D.split.gain ? 'checked' : ''}> ${_t('Separate gain per way')}</label>
         <label class="cb"><input type="checkbox" id="wdD" ${D.split.delay ? 'checked' : ''}> ${_t('Separate delay per way')}</label></div></div>
     ${[...D.sel].some(s => !WS.cur.members.includes(s)) ? `<p class="note">${_t('Amps joining the group take over the filters of <b>{a}</b>. Their previous config is not deleted but kept in the project as a backup.', { a: esc(ampRole(AMP)) })}</p>` : ''}
