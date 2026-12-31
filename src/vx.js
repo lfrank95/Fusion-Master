@@ -187,7 +187,7 @@ function vxOpen() { VX.d = { step: 1, data: null, err: '', pi: S.model ? S.pi : 
 function vxClose() { VX.d = null; $('#vxDlg').hidden = true; }
 function vxRender() {
   const el = $('#vxDlg'); if (!el || el.hidden || !VX.d) return; const D = VX.d;
-  const steps = [_t('Load'), _t('Assign'), _t('Check'), _t('Write')].map((s, i) => `<span class="${i + 1 === D.step ? 'on' : i + 1 < D.step ? 'ok' : 'muted'}">${i + 1} ${s}</span>`).join(' › ');
+  const steps = [_t('Load'), _t('Assign'), _t('Check'), _t('Targets & write')].map((s, i) => `<span class="${i + 1 === D.step ? 'on' : i + 1 < D.step ? 'ok' : 'muted'}">${i + 1} ${s}</span>`).join(' › ');
   let body = '', next = false;
   if (D.step === 1) {
     const d = D.data;
@@ -218,25 +218,59 @@ function vxRender() {
     next = C.ways.every(w => !w.err.length);
   } else if (D.step === 4) {
     const p = S.model.presets[D.pi];
-    body = D.done ? `<p class="ok">${_t('Written into preset {n}.', { n: p.index })}</p><p class="note">${_t('VX_DONE_NOTE')}</p>`
-      : `<p>${_t('Write {n} ways into preset {p} of the project?', { n: D.chk.ways.length, p: p.index })}</p><p class="muted"><small>${_t('Ctrl+Z undoes it.')}</small></p>`;
+    body = D.done ? `<p class="ok">${esc(D.done)}</p><p class="note">${_t('VX_DONE_NOTE')}</p>` : vxTargetsHTML(D, p);
   }
   el.innerHTML = `<div class="dlg vxd" role="dialog" aria-label="${_t('VituixCAD import')}">
     <div class="dh"><b>${_t('VituixCAD import')}</b><span class="sp"></span><button class="ghost" id="vxX" aria-label="${_t('Close')}">×</button></div>
     <div class="vxs">${steps}</div>${body}
     <div class="db">${D.step > 1 && !D.done ? `<button class="sm" id="vxBack">${_t('Back')}</button>` : ''}<span class="sp"></span>
-      ${D.step < 4 ? `<button class="sm blue" id="vxNext" ${next ? '' : 'disabled'}>${_t('Next')}</button>` : D.done ? `<button class="sm blue" id="vxX2">${_t('Close')}</button>` : `<button class="sm blue" id="vxWrite">${_t('Write into preset {n}', { n: S.model.presets[D.pi].index })}</button>`}</div></div>`;
+      ${D.step < 4 ? `<button class="sm blue" id="vxNext" ${next ? '' : 'disabled'}>${_t('Next')}</button>` : D.done ? `<button class="sm blue" id="vxX2">${_t('Close')}</button>` : `<button class="sm blue" id="vxWrite">${vxTargetCount(D) > 1 ? _t('Write into {n} speakers', { n: vxTargetCount(D) }) : _t('Write into preset {n}', { n: S.model.presets[D.pi].index })}${D.up ? ' + ' + _t('send') : ''}</button>`}</div></div>`;
+}
+// ---- targets: this speaker plus any other speaker (single amp or linked group) with a compatible layout ----
+const vxSpk = () => (typeof WS === 'undefined' ? [] : WS.list.filter(w => w === WS.cur || w.members.length || (w.ctx && w.ctx.model)));
+function vxTargetsInit(D) { D.t = {}; vxSpk().forEach(w => { D.t[w.id] = { on: w === WS.cur, idx: D.pi }; }); }
+const vxTargetCount = D => vxSpk().filter(w => w === WS.cur || (D.t && D.t[w.id] && D.t[w.id].on)).length;
+function vxTargetsHTML(D, p) {
+  const spk = vxSpk(), others = spk.filter(w => w !== WS.cur), I0 = typeof wsInfo === 'function' ? wsInfo(WS.cur) : { roles: [], spk: [], mod: [] };
+  const amps = w => typeof wsAmps === 'function' ? wsAmps(w) : [];
+  const row = (w, cur) => { const I = wsInfo(w), c = cur ? { ok: true, why: '' } : wsCompat(WS.cur, w), T = D.t[w.id] || {}, m = cur ? S.model : w.ctx && w.ctx.model;
+    const idxs = m ? m.presets.map((q, i) => ({ i, l: q.index })) : [1, 2, 3].map(n => ({ i: n - 1, l: String(n) }));
+    const n = amps(w).length, ti = cur ? D.pi : T.idx, tn = m && m.presets[ti] ? +m.presets[ti].index : ti + 1;
+    const run = amps(w).filter(C => C.st && C.st.preset === tn).map(ampTag);
+    return `<label class="mem ${c.ok ? '' : 'muted'}"><input type="checkbox" data-vxt="${w.id}" ${cur || (T.on && c.ok) ? 'checked' : ''} ${cur || !c.ok ? 'disabled' : ''}>
+      <b class="rl">${esc(I.roles.join('+') || '–')}</b><span>${esc(wsLabel(w))}${cur ? ` <small class="muted">(${_t('this one')})</small>` : ''}<br><small class="muted">${esc([I.spk.join('/'), I.mod.join('/')].filter(Boolean).join(' · ') || _t('no model set'))}${c.why ? ' – ' + esc(c.why) : ''} · ${n ? _t('{n} amp(s) connected', { n }) : _t('not connected')}</small>${run.length && D.up ? `<br><small class="vxh">${_t('preset {n} is running on {a} – it gets written into the project but not sent', { n: tn, a: run.join(', ') })}</small>` : ''}</span>
+      <span class="sp"></span>→ Preset ${cur ? `<b>${esc(p.index)}</b>` : `<select data-vxti="${w.id}" ${c.ok ? '' : 'disabled'}>${idxs.map(x => `<option value="${x.i}" ${x.i === T.idx ? 'selected' : ''}>${esc(x.l)}</option>`).join('')}</select>`}</label>`; };
+  const anyAmp = spk.some(w => amps(w).length);
+  return `<h5>${_t('Targets')}</h5>${row(WS.cur, true)}${others.map(w => row(w, false)).join('')}
+    ${!others.length ? `<p class="muted"><small>${_t('VX_ONE_SPK')}</small></p>` : ''}
+    ${WS.cur.members.length > 1 ? `<p class="muted"><small>${_t('Linked group: all its amps get the filters; gain and delay go to every amp of the group.')}</small></p>` : ''}
+    <h5>${_t('Afterwards')}</h5>
+    <label class="cb ${anyAmp ? '' : 'muted'}"><input type="checkbox" id="vxUp" ${D.up && anyAmp ? 'checked' : ''} ${anyAmp ? '' : 'disabled'}> ${_t('write to the amps right away – all targets in parallel')}</label>
+    <p class="muted"><small>${_t('Ctrl+Z undoes it in each speaker.')} ${_t('A running preset is never written – it gets skipped.')}</small></p>`;
 }
 function vxGo(step) {
   const D = VX.d; if (step === 2 && (!D.map || !Object.keys(D.map).length)) D.map = vxDefaultMap(D);
   if (step === 3) { try { D.chk = vxCheck(D); } catch (e) { toast(e.message, 1); return; } }
+  if (step === 4) vxTargetsInit(D);
   D.step = step; vxRender();
 }
 function vxWrite() {
-  const D = VX.d, p = S.model.presets[D.pi];
+  const D = VX.d, p = S.model.presets[D.pi], gd = D.opt.gain && D.opt.delay;
   try { vxApply(p, D); S.pi = D.pi; S.ci = 0; commit(); renderAll(); buildXML(); }
   catch (e) { toast(e.message, 1); undo(); return; }
-  D.done = true; vxRender(); toast(_t('VituixCAD crossover written into preset {n}', { n: p.index }));
+  // linked group: the imported gain/delay go to every amp of this speaker, not only the selected one
+  if (typeof WS !== 'undefined' && WS.cur && WS.cur.perAmp) Object.keys(WS.cur.perAmp).forEach(s => { const v = WS.cur.perAmp[s]; if (v && v[D.pi]) p.channels.forEach((ch, k) => { const o = v[D.pi][k] || (v[D.pi][k] = {}); if (D.opt.gain) o.gain = ch.gain; if (D.opt.delay) o.delay = ch.delay; }); });
+  const others = vxSpk().filter(w => w !== WS.cur && D.t[w.id] && D.t[w.id].on && wsCompat(WS.cur, w).ok);
+  D.done = _t('Written into preset {n}.', { n: p.index }) + (others.length ? ' ' + _t('Also into: {a}', { a: others.map(w => `${wsLabel(w)} P${(w.ctx && w.ctx.model && w.ctx.model.presets[D.t[w.id].idx] || { index: D.t[w.id].idx + 1 }).index}`).join(', ') }) : '');
+  const up = D.up && vxSpk().some(w => wsAmps(w).length);
+  vxClose();
+  if (others.length || up) { // the rest is the "copy preset" machinery: other speakers, per-amp values, sending in parallel
+    const t = {}; WS.list.forEach(w => { t[w.id] = { on: others.includes(w), idx: D.t[w.id] ? D.t[w.id].idx : D.pi }; });
+    WS.dlg = { type: 'copy', src: D.pi, t, gd, names: D.opt.names, up, self: up };
+    if (others.length) wsCopyDo(); else { WS.dlg = null; wsCopySend({ jobsT: [], self: true, src: D.pi }); }
+    return;
+  }
+  toast(_t('VituixCAD crossover written into preset {n}', { n: p.index }));
 }
 function vxBind() {
   const el = $('#vxDlg'), b = $('#bVx'); if (!el || !b) return;
@@ -252,6 +286,9 @@ function vxBind() {
     if (t.id === 'vxPreset') { D.pi = +t.value; D.map = vxDefaultMap(D); vxRender(); }
     if (t.dataset.vxmap != null) { D.map[t.dataset.vxmap] = t.value; vxRender(); }
     if (t.dataset.vxo) { D.opt[t.dataset.vxo] = t.checked; }
+    if (t.dataset.vxt) { D.t[t.dataset.vxt].on = t.checked; vxRender(); }
+    if (t.dataset.vxti) { D.t[t.dataset.vxti].idx = +t.value; vxRender(); }
+    if (t.id === 'vxUp') { D.up = t.checked; vxRender(); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && VX.d) vxClose(); });
   const lg = $('#bLang'); if (lg) lg.addEventListener('change', () => setTimeout(vxRender));

@@ -1127,7 +1127,17 @@ const I18N_DE = {
 "VX_CHECK_NOTE": "Gelb gestrichelt: VituixCAD (ideal, analog). Blau: was der Amp daraus macht, inklusive FIR-Länge und Digitalfiltern, ohne Delay und Master-EQ. Verglichen wird, wo der Weg weniger als 30 dB unter seinem Maximum liegt.",
 "VX_DONE_NOTE": "Geschrieben wurde nur ins Projekt im Editor. Speichern oder zum Amp hochladen wie gewohnt – in ein laufendes Preset wird nie geschrieben.",
 "matches VituixCAD (< 0.01 dB)": "deckt sich mit VituixCAD (< 0,01 dB)",
-"Linkwitz transform as one biquad: upload with Fusion Master – HFD does not know this type": "Linkwitz-Transformation als ein Biquad: mit Fusion Master hochladen – der HFD kennt diesen Typ nicht"
+"Linkwitz transform as one biquad: upload with Fusion Master – HFD does not know this type": "Linkwitz-Transformation als ein Biquad: mit Fusion Master hochladen – der HFD kennt diesen Typ nicht",
+"A running preset is never written – it gets skipped.": "In ein laufendes Preset wird nie geschrieben – es wird übersprungen.",
+"Also into: {a}": "Außerdem in: {a}",
+"Ctrl+Z undoes it in each speaker.": "Strg+Z macht es im jeweiligen Lautsprecher rückgängig.",
+"Linked group: all its amps get the filters; gain and delay go to every amp of the group.": "Verknüpfte Gruppe: alle ihre Amps bekommen die Filter, Gain und Delay gehen an jeden Amp der Gruppe.",
+"Targets & write": "Ziele & schreiben",
+"Write into {n} speakers": "In {n} Lautsprecher schreiben",
+"send": "senden",
+"{n} amp(s) connected": "{n} Amp(s) verbunden",
+"VX_ONE_SPK": "Weitere Lautsprecher erscheinen hier, sobald ihre Amps verbunden sind oder sie eine eigene Config haben. Kompatibel sind Lautsprecher mit demselben Modell oder demselben Amp-Modul.",
+"preset {n} is running on {a} – it gets written into the project but not sent": "Preset {n} läuft gerade auf {a} – es wird ins Projekt geschrieben, aber nicht gesendet"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
@@ -1148,7 +1158,8 @@ const I18N_EN = {
 "VX_INTRO": "Reads the crossover of a VituixCAD project: filters, gain, delay and polarity of every branch from the generator to its driver. Linear-phase blocks go into the FIR, everything else becomes a biquad. Best set VituixCAD's DSP to “Hypex FA”.",
 "VX_MAP_NOTE": "The assigned ways get replaced: all filters, plus gain, delay and polarity (if ticked). Delays are shifted so the earliest way sits at 0 µs. Measurements, drivers, limiter and master EQ stay as they are.",
 "VX_CHECK_NOTE": "Yellow dashed: VituixCAD (ideal, analogue). Blue: what the amp makes of it, FIR length and digital filters included, without delay and master EQ. Compared where the way is less than 30 dB below its maximum.",
-"VX_DONE_NOTE": "Only the project in the editor was changed. Save it or upload it to the amp as usual – a running preset is never written."
+"VX_DONE_NOTE": "Only the project in the editor was changed. Save it or upload it to the amp as usual – a running preset is never written.",
+"VX_ONE_SPK": "Other speakers show up here once their amps are connected or they have a config of their own. Compatible: same speaker model or same amp module."
 };
 let LANG = (() => { try { return localStorage.getItem('fpe.lang') || 'en'; } catch (e) { return 'en'; } })();
 function _t(s, v) {
@@ -5475,7 +5486,7 @@ function vxOpen() { VX.d = { step: 1, data: null, err: '', pi: S.model ? S.pi : 
 function vxClose() { VX.d = null; $('#vxDlg').hidden = true; }
 function vxRender() {
   const el = $('#vxDlg'); if (!el || el.hidden || !VX.d) return; const D = VX.d;
-  const steps = [_t('Load'), _t('Assign'), _t('Check'), _t('Write')].map((s, i) => `<span class="${i + 1 === D.step ? 'on' : i + 1 < D.step ? 'ok' : 'muted'}">${i + 1} ${s}</span>`).join(' › ');
+  const steps = [_t('Load'), _t('Assign'), _t('Check'), _t('Targets & write')].map((s, i) => `<span class="${i + 1 === D.step ? 'on' : i + 1 < D.step ? 'ok' : 'muted'}">${i + 1} ${s}</span>`).join(' › ');
   let body = '', next = false;
   if (D.step === 1) {
     const d = D.data;
@@ -5506,25 +5517,59 @@ function vxRender() {
     next = C.ways.every(w => !w.err.length);
   } else if (D.step === 4) {
     const p = S.model.presets[D.pi];
-    body = D.done ? `<p class="ok">${_t('Written into preset {n}.', { n: p.index })}</p><p class="note">${_t('VX_DONE_NOTE')}</p>`
-      : `<p>${_t('Write {n} ways into preset {p} of the project?', { n: D.chk.ways.length, p: p.index })}</p><p class="muted"><small>${_t('Ctrl+Z undoes it.')}</small></p>`;
+    body = D.done ? `<p class="ok">${esc(D.done)}</p><p class="note">${_t('VX_DONE_NOTE')}</p>` : vxTargetsHTML(D, p);
   }
   el.innerHTML = `<div class="dlg vxd" role="dialog" aria-label="${_t('VituixCAD import')}">
     <div class="dh"><b>${_t('VituixCAD import')}</b><span class="sp"></span><button class="ghost" id="vxX" aria-label="${_t('Close')}">×</button></div>
     <div class="vxs">${steps}</div>${body}
     <div class="db">${D.step > 1 && !D.done ? `<button class="sm" id="vxBack">${_t('Back')}</button>` : ''}<span class="sp"></span>
-      ${D.step < 4 ? `<button class="sm blue" id="vxNext" ${next ? '' : 'disabled'}>${_t('Next')}</button>` : D.done ? `<button class="sm blue" id="vxX2">${_t('Close')}</button>` : `<button class="sm blue" id="vxWrite">${_t('Write into preset {n}', { n: S.model.presets[D.pi].index })}</button>`}</div></div>`;
+      ${D.step < 4 ? `<button class="sm blue" id="vxNext" ${next ? '' : 'disabled'}>${_t('Next')}</button>` : D.done ? `<button class="sm blue" id="vxX2">${_t('Close')}</button>` : `<button class="sm blue" id="vxWrite">${vxTargetCount(D) > 1 ? _t('Write into {n} speakers', { n: vxTargetCount(D) }) : _t('Write into preset {n}', { n: S.model.presets[D.pi].index })}${D.up ? ' + ' + _t('send') : ''}</button>`}</div></div>`;
+}
+// ---- targets: this speaker plus any other speaker (single amp or linked group) with a compatible layout ----
+const vxSpk = () => (typeof WS === 'undefined' ? [] : WS.list.filter(w => w === WS.cur || w.members.length || (w.ctx && w.ctx.model)));
+function vxTargetsInit(D) { D.t = {}; vxSpk().forEach(w => { D.t[w.id] = { on: w === WS.cur, idx: D.pi }; }); }
+const vxTargetCount = D => vxSpk().filter(w => w === WS.cur || (D.t && D.t[w.id] && D.t[w.id].on)).length;
+function vxTargetsHTML(D, p) {
+  const spk = vxSpk(), others = spk.filter(w => w !== WS.cur), I0 = typeof wsInfo === 'function' ? wsInfo(WS.cur) : { roles: [], spk: [], mod: [] };
+  const amps = w => typeof wsAmps === 'function' ? wsAmps(w) : [];
+  const row = (w, cur) => { const I = wsInfo(w), c = cur ? { ok: true, why: '' } : wsCompat(WS.cur, w), T = D.t[w.id] || {}, m = cur ? S.model : w.ctx && w.ctx.model;
+    const idxs = m ? m.presets.map((q, i) => ({ i, l: q.index })) : [1, 2, 3].map(n => ({ i: n - 1, l: String(n) }));
+    const n = amps(w).length, ti = cur ? D.pi : T.idx, tn = m && m.presets[ti] ? +m.presets[ti].index : ti + 1;
+    const run = amps(w).filter(C => C.st && C.st.preset === tn).map(ampTag);
+    return `<label class="mem ${c.ok ? '' : 'muted'}"><input type="checkbox" data-vxt="${w.id}" ${cur || (T.on && c.ok) ? 'checked' : ''} ${cur || !c.ok ? 'disabled' : ''}>
+      <b class="rl">${esc(I.roles.join('+') || '–')}</b><span>${esc(wsLabel(w))}${cur ? ` <small class="muted">(${_t('this one')})</small>` : ''}<br><small class="muted">${esc([I.spk.join('/'), I.mod.join('/')].filter(Boolean).join(' · ') || _t('no model set'))}${c.why ? ' – ' + esc(c.why) : ''} · ${n ? _t('{n} amp(s) connected', { n }) : _t('not connected')}</small>${run.length && D.up ? `<br><small class="vxh">${_t('preset {n} is running on {a} – it gets written into the project but not sent', { n: tn, a: run.join(', ') })}</small>` : ''}</span>
+      <span class="sp"></span>→ Preset ${cur ? `<b>${esc(p.index)}</b>` : `<select data-vxti="${w.id}" ${c.ok ? '' : 'disabled'}>${idxs.map(x => `<option value="${x.i}" ${x.i === T.idx ? 'selected' : ''}>${esc(x.l)}</option>`).join('')}</select>`}</label>`; };
+  const anyAmp = spk.some(w => amps(w).length);
+  return `<h5>${_t('Targets')}</h5>${row(WS.cur, true)}${others.map(w => row(w, false)).join('')}
+    ${!others.length ? `<p class="muted"><small>${_t('VX_ONE_SPK')}</small></p>` : ''}
+    ${WS.cur.members.length > 1 ? `<p class="muted"><small>${_t('Linked group: all its amps get the filters; gain and delay go to every amp of the group.')}</small></p>` : ''}
+    <h5>${_t('Afterwards')}</h5>
+    <label class="cb ${anyAmp ? '' : 'muted'}"><input type="checkbox" id="vxUp" ${D.up && anyAmp ? 'checked' : ''} ${anyAmp ? '' : 'disabled'}> ${_t('write to the amps right away – all targets in parallel')}</label>
+    <p class="muted"><small>${_t('Ctrl+Z undoes it in each speaker.')} ${_t('A running preset is never written – it gets skipped.')}</small></p>`;
 }
 function vxGo(step) {
   const D = VX.d; if (step === 2 && (!D.map || !Object.keys(D.map).length)) D.map = vxDefaultMap(D);
   if (step === 3) { try { D.chk = vxCheck(D); } catch (e) { toast(e.message, 1); return; } }
+  if (step === 4) vxTargetsInit(D);
   D.step = step; vxRender();
 }
 function vxWrite() {
-  const D = VX.d, p = S.model.presets[D.pi];
+  const D = VX.d, p = S.model.presets[D.pi], gd = D.opt.gain && D.opt.delay;
   try { vxApply(p, D); S.pi = D.pi; S.ci = 0; commit(); renderAll(); buildXML(); }
   catch (e) { toast(e.message, 1); undo(); return; }
-  D.done = true; vxRender(); toast(_t('VituixCAD crossover written into preset {n}', { n: p.index }));
+  // linked group: the imported gain/delay go to every amp of this speaker, not only the selected one
+  if (typeof WS !== 'undefined' && WS.cur && WS.cur.perAmp) Object.keys(WS.cur.perAmp).forEach(s => { const v = WS.cur.perAmp[s]; if (v && v[D.pi]) p.channels.forEach((ch, k) => { const o = v[D.pi][k] || (v[D.pi][k] = {}); if (D.opt.gain) o.gain = ch.gain; if (D.opt.delay) o.delay = ch.delay; }); });
+  const others = vxSpk().filter(w => w !== WS.cur && D.t[w.id] && D.t[w.id].on && wsCompat(WS.cur, w).ok);
+  D.done = _t('Written into preset {n}.', { n: p.index }) + (others.length ? ' ' + _t('Also into: {a}', { a: others.map(w => `${wsLabel(w)} P${(w.ctx && w.ctx.model && w.ctx.model.presets[D.t[w.id].idx] || { index: D.t[w.id].idx + 1 }).index}`).join(', ') }) : '');
+  const up = D.up && vxSpk().some(w => wsAmps(w).length);
+  vxClose();
+  if (others.length || up) { // the rest is the "copy preset" machinery: other speakers, per-amp values, sending in parallel
+    const t = {}; WS.list.forEach(w => { t[w.id] = { on: others.includes(w), idx: D.t[w.id] ? D.t[w.id].idx : D.pi }; });
+    WS.dlg = { type: 'copy', src: D.pi, t, gd, names: D.opt.names, up, self: up };
+    if (others.length) wsCopyDo(); else { WS.dlg = null; wsCopySend({ jobsT: [], self: true, src: D.pi }); }
+    return;
+  }
+  toast(_t('VituixCAD crossover written into preset {n}', { n: p.index }));
 }
 function vxBind() {
   const el = $('#vxDlg'), b = $('#bVx'); if (!el || !b) return;
@@ -5540,6 +5585,9 @@ function vxBind() {
     if (t.id === 'vxPreset') { D.pi = +t.value; D.map = vxDefaultMap(D); vxRender(); }
     if (t.dataset.vxmap != null) { D.map[t.dataset.vxmap] = t.value; vxRender(); }
     if (t.dataset.vxo) { D.opt[t.dataset.vxo] = t.checked; }
+    if (t.dataset.vxt) { D.t[t.dataset.vxt].on = t.checked; vxRender(); }
+    if (t.dataset.vxti) { D.t[t.dataset.vxti].idx = +t.value; vxRender(); }
+    if (t.id === 'vxUp') { D.up = t.checked; vxRender(); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && VX.d) vxClose(); });
   const lg = $('#bLang'); if (lg) lg.addEventListener('change', () => setTimeout(vxRender));

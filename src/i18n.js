@@ -799,7 +799,17 @@ const I18N_DE = {
 "VX_CHECK_NOTE": "Gelb gestrichelt: VituixCAD (ideal, analog). Blau: was der Amp daraus macht, inklusive FIR-Länge und Digitalfiltern, ohne Delay und Master-EQ. Verglichen wird, wo der Weg weniger als 30 dB unter seinem Maximum liegt.",
 "VX_DONE_NOTE": "Geschrieben wurde nur ins Projekt im Editor. Speichern oder zum Amp hochladen wie gewohnt – in ein laufendes Preset wird nie geschrieben.",
 "matches VituixCAD (< 0.01 dB)": "deckt sich mit VituixCAD (< 0,01 dB)",
-"Linkwitz transform as one biquad: upload with Fusion Master – HFD does not know this type": "Linkwitz-Transformation als ein Biquad: mit Fusion Master hochladen – der HFD kennt diesen Typ nicht"
+"Linkwitz transform as one biquad: upload with Fusion Master – HFD does not know this type": "Linkwitz-Transformation als ein Biquad: mit Fusion Master hochladen – der HFD kennt diesen Typ nicht",
+"A running preset is never written – it gets skipped.": "In ein laufendes Preset wird nie geschrieben – es wird übersprungen.",
+"Also into: {a}": "Außerdem in: {a}",
+"Ctrl+Z undoes it in each speaker.": "Strg+Z macht es im jeweiligen Lautsprecher rückgängig.",
+"Linked group: all its amps get the filters; gain and delay go to every amp of the group.": "Verknüpfte Gruppe: alle ihre Amps bekommen die Filter, Gain und Delay gehen an jeden Amp der Gruppe.",
+"Targets & write": "Ziele & schreiben",
+"Write into {n} speakers": "In {n} Lautsprecher schreiben",
+"send": "senden",
+"{n} amp(s) connected": "{n} Amp(s) verbunden",
+"VX_ONE_SPK": "Weitere Lautsprecher erscheinen hier, sobald ihre Amps verbunden sind oder sie eine eigene Config haben. Kompatibel sind Lautsprecher mit demselben Modell oder demselben Amp-Modul.",
+"preset {n} is running on {a} – it gets written into the project but not sent": "Preset {n} läuft gerade auf {a} – es wird ins Projekt geschrieben, aber nicht gesendet"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
@@ -820,7 +830,8 @@ const I18N_EN = {
 "VX_INTRO": "Reads the crossover of a VituixCAD project: filters, gain, delay and polarity of every branch from the generator to its driver. Linear-phase blocks go into the FIR, everything else becomes a biquad. Best set VituixCAD's DSP to “Hypex FA”.",
 "VX_MAP_NOTE": "The assigned ways get replaced: all filters, plus gain, delay and polarity (if ticked). Delays are shifted so the earliest way sits at 0 µs. Measurements, drivers, limiter and master EQ stay as they are.",
 "VX_CHECK_NOTE": "Yellow dashed: VituixCAD (ideal, analogue). Blue: what the amp makes of it, FIR length and digital filters included, without delay and master EQ. Compared where the way is less than 30 dB below its maximum.",
-"VX_DONE_NOTE": "Only the project in the editor was changed. Save it or upload it to the amp as usual – a running preset is never written."
+"VX_DONE_NOTE": "Only the project in the editor was changed. Save it or upload it to the amp as usual – a running preset is never written.",
+"VX_ONE_SPK": "Other speakers show up here once their amps are connected or they have a config of their own. Compatible: same speaker model or same amp module."
 };
 let LANG = (() => { try { return localStorage.getItem('fpe.lang') || 'en'; } catch (e) { return 'en'; } })();
 function _t(s, v) {
