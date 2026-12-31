@@ -254,12 +254,14 @@ function metStep(C, dt, now) { if (!C.mt) return;
   C.mt.forEach(m => { const t = m.target == null ? MET.lo : m.target;
     m.v = t >= m.v ? m.v + (t - m.v) * Math.min(1, dt * 60) : Math.max(t, m.v - MET.rel * dt);   // fast up, slow down
     if (m.v >= m.pk) { m.pk = m.v; m.pt = now; } else if (now - m.pt > MET.pkHold) m.pk = Math.max(m.v, m.pk - MET.pkFall * dt); }); }
+function metEl(el, m) { if (!el || !m) return;
+  el.querySelector('i').style.clipPath = `inset(0 ${100 - metPos(m.v)}% 0 0)`; el.querySelector('b').style.left = `calc(${metPos(m.pk)}% - 1px)`;
+  const txt = m.pk <= MET.lo + 0.5 ? '−∞' : (m.pk > 0 ? '+' : '') + m.pk.toFixed(1); const em = el.querySelector('em'); if (em.textContent !== txt) em.textContent = txt;
+  el.classList.toggle('hot', m.pk > -3); el.classList.toggle('clip', m.pk > -0.5); }
 function metDraw() {
   const C = AMP;
-  if (C.mt) [['In', 0], ['Out', 1]].forEach(([n, i]) => { const el = document.getElementById('am' + n); if (!el) return; const m = C.mt[i];
-    el.querySelector('i').style.clipPath = `inset(0 ${100 - metPos(m.v)}% 0 0)`; el.querySelector('b').style.left = `calc(${metPos(m.pk)}% - 1px)`;
-    const txt = m.pk <= MET.lo + 0.5 ? '−∞' : (m.pk > 0 ? '+' : '') + m.pk.toFixed(1); const em = el.querySelector('em'); if (em.textContent !== txt) em.textContent = txt;
-    el.classList.toggle('hot', m.pk > -3); el.classList.toggle('clip', m.pk > -0.5); });
+  if (C.mt) [['In', 0], ['Out', 1]].forEach(([n, i]) => metEl(document.getElementById('am' + n), C.mt[i]));
+  AMPS.forEach((A, i) => { if (A.mt) metEl(document.querySelector(`[data-sm="${i}"]`), A.mt[1]); }); // strip: output meter per amp
   AMPS.forEach((A, i) => { if (!A.mt) return; [0, 1].forEach(k => { const e = document.querySelector(`[data-al="${i}:${k}"]`); if (e) e.style.clipPath = `inset(0 ${100 - metPos(A.mt[k].v)}% 0 0)`; }); });
 }
 let metLast = 0;
@@ -531,7 +533,7 @@ function fpeMetaObj(p, plan) { // what goes into the free 2 KB (JSON with a chec
     const m = ch.fir.meth || 'tukey', win = { meth: m, name: (FIR_METHODS[m] || m) }; if (m === 'tukey') win.taper = ch.fir.taper; if (m === 'kaiser') win.beta = 8;
     return { n: ch.name, d: (typeof chassisOf === 'function' && chassisOf(ch)) || '', crc: F.crc, win, sp: firSpec(p, ch) }; });
   if (!ways.some(Boolean)) return null;
-  return { v: 3, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, cfg: S.fileName || '', ways }; }
+  return { v: 3, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, fs: S.fs, cfg: S.fileName || '', cn: p.channels.map(c => c.name), ways }; }
 function fpeMetaBytes(o, st) { if (!o) return null; let js = new TextEncoder().encode(JSON.stringify(o));
   if (8 + js.length > META_MAX) { const sh = w => w && { crc: w.crc, sp: w.sp }, o2 = o.w ? Object.assign({}, o, { w: sh(o.w) }) : Object.assign({}, o, { cfg: '', amp: undefined, ways: (o.ways || []).map(sh) }); js = new TextEncoder().encode(JSON.stringify(o2)); if (st) st.short = true; } // too big: drop the extras
   if (8 + js.length > META_MAX) return null;
@@ -568,7 +570,7 @@ const modeAmp = (C, n) => !C || !C.st ? '?' : (C.st.raw[31] >> (n - 1) & 1) ? 'F
 const modeEd = p => p.apptype === '1' ? 'FIR 3×1500' : p.infir && p.infir.loaded ? `IIR + ${_t('input FIR')}${p.infir.enabled ? '' : ' (' + _t('off') + ')'}` : 'IIR';
 const inFirWarn = (C, n, p) => C && C.st && !(C.st.raw[31] >> (n - 1) & 1) && (C.st.raw[27 + n] & 0x80) && !(p.apptype !== '1' && p.infir && p.infir.loaded) && p.infir ? '\n' + _t("Note: slot {n} in the amp has an input FIR (4500 taps). The editor preset doesn't – it will be switched off.", { n }) : '';
 function ampEncode(p) { const plan = ampEncode0(p); plan.pIdx = S.model ? S.model.presets.indexOf(p) : -1; plan.inFir = inFirPlan(p); plan.keepInFir = !p.infir && p.apptype !== '1'; if (metaOn() && (!plan.isFir || plan.fir[2])) { // FIR: needs way 3 (the FPE block sits behind its taps); IIR: the whole FIR area is free
-    plan.metaObj = (plan.isFir && fpeMetaObj(p, plan)) || { v: 3, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, cfg: S.fileName || '', ways: [] }; fpePack(plan); } return plan; }
+    plan.metaObj = (plan.isFir && fpeMetaObj(p, plan)) || { v: 3, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, fs: S.fs, cfg: S.fileName || '', cn: p.channels.map(c => c.name), ways: [] }; fpePack(plan); } return plan; }
 function ampEncode0(p) { // editor preset → bytes, exactly as HFD writes them
   writeDoc(); const R = S.refs[p.index], fs = 93750, isFir = p.apptype === '1';
   const val = (o, k) => { const e = [...o.children].find(c => c.tagName === k); return e ? num(e.getAttribute('value')) : NaN; };
@@ -853,6 +855,7 @@ async function ampImport(C, n, fresh, quiet) {
   });
   if (C.dly) { const o = 4 + 12 * (n - 1); p.gdelay = Math.round((C.dly[o] | C.dly[o + 1] << 8) * 1e6 / fs); }
   p.apptype = isFir ? '1' : '0'; autoLink(p);
+  if (P.fpe && Array.isArray(P.fpe.cn)) p.channels.forEach(ch => { const k = +ch.group - 1, nm = P.fpe.cn[k]; if (nm && /^Out \d$/.test(ch.name)) ch.name = String(nm).slice(0, 31); }); // neutral layout: take the way names stored in the amp
   if (p.infir) { if (!isFir && P.inFir && P.inFir.ok) { const key = p.index + '/in#' + (++S.firSeq); S.firData[key] = P.inFir.c.slice(); Object.assign(p.infir, { key, loaded: true, enabled: P.inFir.on, n: 4500, file: P.inFir.name || 'Amp_Input.txt' }); }
     else Object.assign(p.infir, { loaded: false, enabled: false, file: '', n: 0 }); }
   else if (P.inFir) warn.push(_t("slot {n} has an input FIR but the loaded config has no input-FIR object – it isn't taken over", { n }));

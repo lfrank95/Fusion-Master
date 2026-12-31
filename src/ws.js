@@ -144,7 +144,8 @@ async function wsAutoRead(C) {
   let note = '', took = false;
   await wsWith(w, async () => {
     let fresh = false;
-    if (!S.model) { const t = wsTemplate(w); if (!t) { note = _t('no template'); return; } loadXML(t.xml, t.name, true); fresh = true; }
+    if (!S.model) { let t = wsTemplate(w); if (!t && ampModule(C) === 'FA253' && typeof blankXml === 'function') { try { t = { xml: await blankXml(), name: 'Config.xml' }; } catch (e) {} } // nothing loaded: neutral FA253 layout, the rest comes from the amp
+      if (!t) { note = _t('no template'); return; } loadXML(t.xml, t.name, true); fresh = true; }
     const lead = !w.userOpened && (fresh || !w.autoDone) && !wsAmps(w).some(M => M !== C && M._imported);
     if (lead) { let n0 = 0;
       for (const n of [1, 2, 3]) if (C.valid && C.valid[n] && S.model.presets.some(p => +p.index === n)) { await ampImport(C, n, false, true); n0++; }
@@ -226,9 +227,10 @@ function wsStripRender() {
       <td><button class="ghost amb" data-asel="${i}" title="${esc(serOf(M))}${many ? ' · ' + _t('reference amp for “take from amp” and the Amp tab') : ''}"><span class="mono">${esc(ampModule(M))} · ${esc(serOf(M).slice(-4))}</span>${ampTested(M) ? '' : ` <i class="bad" title="${_t('untested model – writing at your own risk')}">⚠</i>`}</button></td>
       <td class="mono">P${M.st.preset}${mu ? ` <i class="mb" title="${_t('A way is muted')}">M</i>` : ''}</td>
       <td><input class="n" data-vol="${i}" value="${show(M.st.vol, 1)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Volume')}"> <small>dB</small></td>
-      <td><input class="n" data-gd="${i}" value="${show(ampGd(M) / 1000, 3)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Master delay')}"> <small>ms</small></td></tr>`; }).join('')
-    + offl.map(s => `<tr class="muted"><td>${esc((metaOf(s).role) || '–')}</td><td colspan="5">…${esc(s.slice(-4))} · ${_t('not connected')}</td></tr>`).join('');
-  const allRow = many ? `<tr class="all"><td></td><td colspan="2">${_t('all')} <small class="muted">${_t('(balance stays)')}</small></td><td></td><td><input class="n" data-volall="1" value="${show(grp[0].st.vol, 1)}" ${grp.every(wr) ? '' : 'disabled'} title="${_t('All amps of the group by the same step – the balance stays')}"> <small>dB</small></td><td></td></tr>` : '';
+      <td><input class="n" data-gd="${i}" value="${show(ampGd(M) / 1000, 3)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Master delay')}"> <small>ms</small></td>
+      <td class="smc"><div class="amet smet" data-sm="${i}" title="${_t('Output level (peak, dBFS)')}"><div><i></i><b></b>${METER_TICKS.map(t => `<s style="left:${metPos(t)}%"></s>`).join('')}</div><em>−∞</em></div></td></tr>`; }).join('')
+    + offl.map(s => `<tr class="muted"><td>${esc((metaOf(s).role) || '–')}</td><td colspan="6">…${esc(s.slice(-4))} · ${_t('not connected')}</td></tr>`).join('');
+  const allRow = many ? `<tr class="all"><td></td><td colspan="2">${_t('all')} <small class="muted">${_t('(balance stays)')}</small></td><td></td><td><input class="n" data-volall="1" value="${show(grp[0].st.vol, 1)}" ${grp.every(wr) ? '' : 'disabled'} title="${_t('All amps of the group by the same step – the balance stays')}"> <small>dB</small></td><td></td><td></td></tr>` : '';
   // ways: shared by the whole speaker; M/S act on every amp of it
   const tiles = [0, 1, 2].map(o => {
     const k = p ? p.channels.findIndex(ch => +ch.group === o + 1) : -1, ch = k >= 0 ? p.channels[k] : null, G = grp.length ? grp : [C];
@@ -264,7 +266,7 @@ function wsStripRender() {
         ${wsPreSeg(grp)}
         ${S.model ? `<button class="sm" id="wsCopy" title="${_t('Copy a preset to another speaker (same model or same amp module) or to another preset')}">⧉ ${_t('Copy preset …')}</button>` : ''}<button class="sm cpl" id="wsCpl">⇄ ${_t('Link …')}</button>
       </div>
-      <table class="amem"><thead><tr><th>${_t('Role')}</th><th>${_t('Name')}</th><th>Amp</th><th>${_t('running')}</th><th><i class="lv"></i>${_t('Volume')}</th><th><i class="lv"></i>${_t('Master delay')}</th></tr></thead><tbody>${rows}${allRow}</tbody></table>
+      <table class="amem"><thead><tr><th>${_t('Role')}</th><th>${_t('Name')}</th><th>Amp</th><th>${_t('running')}</th><th><i class="lv"></i>${_t('Volume')}</th><th><i class="lv"></i>${_t('Master delay')}</th><th class="smc"><div class="smh"><div>${METER_TICKS.filter(t => t !== -3).map(t => `<s style="left:${metPos(t)}%">${t}</s>`).join('')}</div><span><i class="lv"></i>${_t('Output')}</span></div></th></tr></thead><tbody>${rows}${allRow}</tbody></table>
       <div class="atiles">${tiles}</div>
       ${upRow}
       ${metaOn() ? `<small class="muted anote" title="${_t('Can be switched in the Amp tab')}">${_t('FPE data is written too (test)')}</small>` : ''}

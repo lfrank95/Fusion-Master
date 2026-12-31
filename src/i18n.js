@@ -848,7 +848,8 @@ const I18N_DE = {
 "FPE main block shortened (names, window, file name)": "FPE-Hauptblock gekürzt (Namen, Fenster, Dateiname)",
 "main block": "Hauptblock",
 "FIR way {k}, second sector: erased": "FIR Weg {k}, zweiter Sektor: gelöscht",
-"FPE data way {k} written": "FPE-Daten Weg {k} geschrieben"
+"FPE data way {k} written": "FPE-Daten Weg {k} geschrieben",
+"Output level (peak, dBFS)": "Ausgangspegel (Spitze, dBFS)"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
