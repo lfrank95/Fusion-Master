@@ -825,7 +825,14 @@ const I18N_DE = {
 "Upload – all amps at once": "Upload – alle Amps gleichzeitig",
 "Volume (e.g. L / R)": "Pegel (z. B. L / R)",
 "Master delay (e.g. L / R)": "Master-Delay (z. B. L / R)",
-"Only if the boxes differ:": "Nur wenn die Boxen sich unterscheiden:"
+"Only if the boxes differ:": "Nur wenn die Boxen sich unterscheiden:",
+"running": "läuft",
+"linked · acts as one speaker": "gekoppelt · wirkt wie ein Lautsprecher",
+"(balance stays)": "(Balance bleibt)",
+"all amps of the group": "alle Amps der Gruppe",
+"reference amp for “take from amp” and the Amp tab": "Bezugs-Amp für „aus dem Amp übernehmen“ und den Amp-Tab",
+"Speakers": "Lautsprecher",
+"Connect another Fusion": "Weitere Fusion verbinden"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
