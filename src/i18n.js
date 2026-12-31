@@ -832,7 +832,11 @@ const I18N_DE = {
 "all amps of the group": "alle Amps der Gruppe",
 "reference amp for “take from amp” and the Amp tab": "Bezugs-Amp für „aus dem Amp übernehmen“ und den Amp-Tab",
 "Speakers": "Lautsprecher",
-"Connect another Fusion": "Weitere Fusion verbinden"
+"Connect another Fusion": "Weitere Fusion verbinden",
+"Speaker model": "Lautsprechermodell",
+"linked · {n} amps act as one speaker": "gekoppelt · {n} Amps wirken wie ein Lautsprecher",
+"applies to every amp of this speaker – presets can be copied between identical models": "gilt für jeden Amp dieses Lautsprechers – Presets lassen sich zwischen gleichen Modellen kopieren",
+"Name of this amp": "Name dieses Amps"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',

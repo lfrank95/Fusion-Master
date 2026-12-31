@@ -19,7 +19,9 @@ const wsAmps = w => AMPS.filter(C => C.dev && w.members.includes(serOf(C)));
 const ampRole = C => ampMeta(C).role || '–';
 const ampTag = C => { const r = ampRole(C); return r && r !== '–' ? r : ampShort(C); };
 const ampShort = C => ampNameOf(C) || ('…' + serOf(C).slice(-4));
-const wsLabel = w => w.name || (S.model && WS.cur === w ? S.fileName : '') || wsAmps(w).map(ampTag).join(' + ') || _t('Speaker');
+const wsRoles = w => w.members.map(s => metaOf(s).role).filter(r => r && r !== '–').sort((a, b) => ROLES.indexOf(a) - ROLES.indexOf(b));
+const wsSpkName = w => w.members.map(s => metaOf(s).spk).find(Boolean) || '';
+const wsLabel = w => { const r = wsRoles(w).join('+'), m = wsSpkName(w) || w.name || wsAmps(w).map(ampShort).join(' + ') || _t('Speaker'); return r ? `${r} – ${m}` : m; };
 const wsHash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 
 // ---------- Mute/solo per amp (live) ----------
@@ -201,11 +203,10 @@ async function wsUpload() { // strip button: push the current preset to every am
 // ---------- Amp strip ----------
 // one tab per speaker (a single amp or a linked group)
 function wsTabHTML(g) {
-  const { w, a } = g, sel = w === WS.cur, roles = a.map(ampRole).filter(r => r !== '–');
-  const name = w.name || (a.length > 1 ? a.map(ampShort).join(' + ') : ampShort(a[0]));
+  const { w, a } = g, sel = w === WS.cur, roles = wsRoles(w).filter(r => a.some(C => ampRole(C) === r)).join('+'), model = wsSpkName(w);
   const pre = [...new Set(a.map(C => C.st ? C.st.preset : '?'))].join('/'), mu = a.some(C => C.st && (ampEff(C) & 7));
   const pl = [...new Set(a.flatMap(wsPendingList))], lim = typeof limDirty === 'function' && a.some(C => limDirty(C)), un = a.filter(C => !ampTested(C));
-  return `<button class="atab ${sel ? 'on' : ''}" role="tab" aria-selected="${sel}" data-wsel="${w.id}" title="${esc(a.map(C => `${ampRole(C)} · ${ampShort(C)} · ${ampModule(C)}`).join('\n'))}">${roles.length ? `<b class="rl">${esc(roles.join('+'))}</b>` : ''}<b class="nm">${esc(name)}</b>${a.length > 1 ? `<small class="cnt">${a.length}×</small>` : ''}${un.length ? `<i class="bad" title="${esc(un.map(ampModule).join(', '))}: ${_t('untested model – writing at your own risk')}">⚠</i>` : ''}<small class="mono">P${pre}</small>${mu ? `<i class="mb" title="${_t('A way is muted')}">M</i>` : ''}${lim ? `<small class="pdl" title="${_t('Limiter of the running preset is not in the amp yet')}">Lim</small>` : ''}${pl.length ? `<i class="pd" title="${_t('Changed in the editor, not in the amp yet:')} ${pl.join(', ')}"></i>` : ''}</button>`;
+  return `<button class="atab ${sel ? 'on' : ''}" role="tab" aria-selected="${sel}" data-wsel="${w.id}" title="${esc(a.map(C => `${ampRole(C)} · ${ampShort(C)} · ${ampModule(C)}`).join('\n'))}"><b class="rl">${esc(roles || '–')}</b><span class="sep">–</span><b class="nm ${model ? '' : 'none'}">${esc(model || (a.length > 1 ? a.map(ampShort).join(' + ') : ampShort(a[0])))}</b>${un.length ? `<i class="bad" title="${esc(un.map(ampModule).join(', '))}: ${_t('untested model – writing at your own risk')}">⚠</i>` : ''}<small class="mono">P${pre}</small>${mu ? `<i class="mb" title="${_t('A way is muted')}">M</i>` : ''}${lim ? `<small class="pdl" title="${_t('Limiter of the running preset is not in the amp yet')}">Lim</small>` : ''}${pl.length ? `<i class="pd" title="${_t('Changed in the editor, not in the amp yet:')} ${pl.join(', ')}"></i>` : ''}</button>`;
 }
 function wsStripRender() {
   const el = $('#ampStrip'); if (!el) return;
@@ -221,12 +222,13 @@ function wsStripRender() {
   const offl = w.members.filter(s => !live.some(M => serOf(M) === s));
   const rows = grp.map(M => { const i = AMPS.indexOf(M), mu = ampEff(M) & 7;
     return `<tr class="${M === C ? 'sel' : ''}"><td><select data-role="${i}" aria-label="${_t('Role')}">${ROLES.map(r => `<option ${r === ampRole(M) ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
-      <td><button class="ghost amb" data-asel="${i}" title="${esc(serOf(M))}${many ? ' · ' + _t('reference amp for “take from amp” and the Amp tab') : ''}"><b>${esc(ampShort(M))}</b> <span class="mono muted">${esc(ampModule(M))}</span>${ampTested(M) ? '' : ` <i class="bad" title="${_t('untested model – writing at your own risk')}">⚠</i>`}</button></td>
+      <td><input class="anm" data-aname="${i}" value="${esc(ampNameOf(M))}" placeholder="${esc('…' + serOf(M).slice(-4))}" aria-label="${_t('Name of this amp')}"></td>
+      <td><button class="ghost amb" data-asel="${i}" title="${esc(serOf(M))}${many ? ' · ' + _t('reference amp for “take from amp” and the Amp tab') : ''}"><span class="mono">${esc(ampModule(M))} · ${esc(serOf(M).slice(-4))}</span>${ampTested(M) ? '' : ` <i class="bad" title="${_t('untested model – writing at your own risk')}">⚠</i>`}</button></td>
       <td class="mono">P${M.st.preset}${mu ? ` <i class="mb" title="${_t('A way is muted')}">M</i>` : ''}</td>
       <td><input class="n" data-vol="${i}" value="${show(M.st.vol, 1)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Volume')}"> <small>dB</small></td>
       <td><input class="n" data-gd="${i}" value="${show(ampGd(M) / 1000, 3)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Master delay')}"> <small>ms</small></td></tr>`; }).join('')
-    + offl.map(s => `<tr class="muted"><td>${esc((metaOf(s).role) || '–')}</td><td colspan="4">…${esc(s.slice(-4))} · ${_t('not connected')}</td></tr>`).join('');
-  const allRow = many ? `<tr class="all"><td></td><td>${_t('all')} <small class="muted">${_t('(balance stays)')}</small></td><td></td><td><input class="n" data-volall="1" value="${show(grp[0].st.vol, 1)}" ${grp.every(wr) ? '' : 'disabled'} title="${_t('All amps of the group by the same step – the balance stays')}"> <small>dB</small></td><td></td></tr>` : '';
+    + offl.map(s => `<tr class="muted"><td>${esc((metaOf(s).role) || '–')}</td><td colspan="5">…${esc(s.slice(-4))} · ${_t('not connected')}</td></tr>`).join('');
+  const allRow = many ? `<tr class="all"><td></td><td colspan="2">${_t('all')} <small class="muted">${_t('(balance stays)')}</small></td><td></td><td><input class="n" data-volall="1" value="${show(grp[0].st.vol, 1)}" ${grp.every(wr) ? '' : 'disabled'} title="${_t('All amps of the group by the same step – the balance stays')}"> <small>dB</small></td><td></td></tr>` : '';
   // ways: shared by the whole speaker; M/S act on every amp of it
   const tiles = [0, 1, 2].map(o => {
     const k = p ? p.channels.findIndex(ch => +ch.group === o + 1) : -1, ch = k >= 0 ? p.channels[k] : null, G = grp.length ? grp : [C];
@@ -251,18 +253,16 @@ function wsStripRender() {
       : pend.length && all.some(M => M.st && M.st.preset === +p.index) ? `<div class="aup"><span>Preset ${p.index}: ${pend.some(x => x.st === 'pending') ? _t('changes not in the amp yet') : _t("amp's state unknown")}. ${_t('Slot {n} is running in {a} – switch to another preset before uploading.', { n: p.index, a: all.filter(M => M.st && M.st.preset === +p.index).map(ampTag).join(', ') })}</span></div>`
       : pend.length ? `<div class="aup"><span>${pend.some(x => x.st === 'empty') && !pend.some(x => x.st === 'pending') ? _t('Slot {n} is empty or invalid in {a}', { n: p.index, a: pend.filter(x => x.st === 'empty').map(x => ampTag(x.M)).join(', ') }) : pend.some(x => x.st === 'pending') ? `${_t('Preset {n}: the editor and {a} differ', { n: p.index, a: pend.filter(x => x.st === 'pending').map(x => ampTag(x.M)).join(', ') })}${(() => { const M = pend.find(x => x.st === 'pending'); if (!M) return ''; const a = modeAmp(M.M, +p.index), e = modeEd(p); return a !== e && a !== '?' ? ` <small>(Amp: ${a} · Editor: ${e})</small>` : ''; })()}` : _t("Preset {n}: amp's state unknown (not uploaded or read in this session)", { n: p.index })}</span><span class="sp"></span>${C.presets && C.presets[p.index] && C.valid && C.valid[p.index] ? `<button class="sm" id="wsTake" title="${_t('Read preset {n} from {a} and overwrite the editor with it (Ctrl+Z undoes it)', { n: p.index, a: esc(ampTag(C)) })}">↓ ${_t('Take from {a}', { a: esc(ampTag(C)) })}</button>` : ''}<button class="pri sm" id="wsUp">${_t('Upload → slot {n}', { n: p.index })}${who}</button></div>`
       : `<div class="aup ok"><span>✓ ${_t('Preset {n} in {a} matches the editor.', { n: p.index, a: all.map(ampTag).join(', ') })}</span></div>`; }
-  const title = w.name || (many ? grp.map(ampTag).join(' + ') : ampShort(C));
   el.innerHTML = `<div class="ainner">
     <div class="atabs" role="tablist" aria-label="${_t('Speakers')}">${groups.map(wsTabHTML).join('')}<button class="sm ghost addb" id="wsAdd" title="${_t('Connect another Fusion')}">+ Amp</button><span class="sp"></span>
       <span class="aleg"><i class="lv"></i> live · <i class="up"></i> ${_t('with the next upload')}</span><button class="sm" id="wsSync" title="${_t('Bring all amps and presets in line with the editor – only differences get written')}">⟳ ${_t('Sync everything')}</button></div>
     <div class="apanel">
       <div class="ahead">
-        <b class="spk">${esc(title)}</b>${many ? `<small class="muted">${_t('linked · acts as one speaker')}</small>` : ''}
-        <label title="${_t('Speaker model of this amp (applies to the whole link group). Presets can be copied between identical models.')}">${_t('Model')} <input id="wsSpk" list="wsSpkL" value="${esc(ampMeta(C).spk || '')}" placeholder="${_t('e.g. SR310C')}"></label><datalist id="wsSpkL">${knownSpk().map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+        <label class="spkf"><span>${_t('Speaker model')}</span><input id="wsSpk" list="wsSpkL" value="${esc(wsSpkName(w) || ampMeta(C).spk || '')}" placeholder="${_t('e.g. SR310C')}" autocomplete="off"><small>${many ? _t('linked · {n} amps act as one speaker', { n: grp.length }) : _t('applies to every amp of this speaker – presets can be copied between identical models')}</small></label><datalist id="wsSpkL">${knownSpk().map(v => `<option value="${esc(v)}">`).join('')}</datalist>
         <span class="sp"></span>
         ${S.model ? `<button class="sm" id="wsCopy" title="${_t('Copy a preset to another speaker (same model or same amp module) or to another preset')}">⧉ ${_t('Copy preset …')}</button>` : ''}<button class="sm cpl" id="wsCpl">⇄ ${_t('Link …')}</button>
       </div>
-      <table class="amem"><thead><tr><th>${_t('Role')}</th><th>Amp</th><th>${_t('running')}</th><th><i class="lv"></i>${_t('Volume')}</th><th><i class="lv"></i>${_t('Master delay')}</th></tr></thead><tbody>${rows}${allRow}</tbody></table>
+      <table class="amem"><thead><tr><th>${_t('Role')}</th><th>${_t('Name')}</th><th>Amp</th><th>${_t('running')}</th><th><i class="lv"></i>${_t('Volume')}</th><th><i class="lv"></i>${_t('Master delay')}</th></tr></thead><tbody>${rows}${allRow}</tbody></table>
       <div class="atiles">${tiles}</div>
       ${upRow}
       ${metaOn() ? `<small class="muted anote" title="${_t('Can be switched in the Amp tab')}">${_t('FPE data is written too (test)')}</small>` : ''}
@@ -292,6 +292,7 @@ function wsBind() {
   });
   el.addEventListener('change', e => { const t = e.target, C = AMP;
     if (t.id === 'wsSpk') { wsSetSpk(C, t.value.trim()); wsStripRender(); return; }
+    if (t.dataset.aname != null) { const M = AMPS[+t.dataset.aname]; ampSetName(M, t.value.trim()); wsStripRender(); if (typeof renderAmpList === 'function') renderAmpList(); if (typeof renderAmp === 'function') renderAmp(); return; }
     if (t.dataset.role != null) { const M = AMPS[+t.dataset.role], m = ampMeta(M); m.role = t.value === '–' ? '' : t.value; ampSetMeta(M, m); wsStripRender(); renderAmpList(); return; }
     if (t.id === 'wsRole') { const m = ampMeta(C); m.role = t.value === '–' ? '' : t.value; ampSetMeta(C, m); wsStripRender(); renderAmpList(); return; }
     if (t.id === 'wsVol') { const v = Math.max(-80, Math.min(12, num(t.value))); t.blur(); if (!isFinite(v) || !ampAskUp(C.st.vol, v, _t('Volume'))) { wsStripRender(); return; }
@@ -313,7 +314,7 @@ function wsBind() {
 }
 
 // ---------- Link dialog ----------
-function wsDlgOpen() { const w = WS.cur; WS.dlg = { name: w.name || wsLabel(w), sel: new Set(w.members), split: w.members.length > 1 ? Object.assign({}, w.split) : { gain: false, delay: false } }; wsDlgRender(); } // new pair: one box, only volume and master delay per amp
+function wsDlgOpen() { const w = WS.cur; WS.dlg = { name: w.name || '', sel: new Set(w.members), split: w.members.length > 1 ? Object.assign({}, w.split) : { gain: false, delay: false } }; wsDlgRender(); } // new pair: one box, only volume and master delay per amp
 function wsDlgRender() {
   const el = $('#wsDlg'); if (!el) return; const D = WS.dlg; if (!D) { el.hidden = true; return; } el.hidden = false;
   if (D.type === 'copy') { el.innerHTML = wsCopyHTML(); return; }
@@ -321,7 +322,7 @@ function wsDlgRender() {
   const me = serOf(AMP), cands = AMPS.filter(C => C.dev);
   const off = WS.cur.members.filter(s => !cands.some(C => serOf(C) === s));
   el.innerHTML = `<div class="dlg" role="dialog" aria-label="${_t('Link')}">
-    <div class="dh"><b>${_t('Link')}</b><input id="wdName" value="${esc(D.name)}" aria-label="${_t('Group name')}"><button class="ghost" id="wdX" aria-label="${_t('Close')}">×</button></div>
+    <div class="dh"><b>${_t('Link')}</b><span class="sp"></span><button class="ghost" id="wdX" aria-label="${_t('Close')}">×</button></div>
     <h5>${_t('Members')}</h5>
     ${cands.map(C => { const s = serOf(C), ow = wsOf(s), other = ow && ow !== WS.cur && ow.members.length > 1;
       return `<label class="mem"><input type="checkbox" data-wdm="${esc(s)}" ${D.sel.has(s) ? 'checked' : ''} ${s === me ? 'disabled' : ''}><b class="rl">${esc(ampRole(C))}</b>${esc(ampShort(C))} ${s === me ? `<small class="muted">(${_t('this one')})</small>` : other ? `<small class="muted">– ${_t('currently in “{n}”', { n: esc(wsLabel(ow)) })}</small>` : ''}</label>`; }).join('')}
@@ -342,12 +343,12 @@ function wsDlgBind() {
     if (D.type === 'sync') { syncClick(e); return; }
     if (D.type === 'copy') { if (e.target.closest('#cpGo')) wsCopyDo(); return; }
     if (e.target.closest('#wdOff')) { D.sel = new Set([serOf(AMP)]); wsDlgApply(); return; }
-    if (e.target.closest('#wdOk')) { D.name = $('#wdName').value.trim(); wsDlgApply(); return; } });
+    if (e.target.closest('#wdOk')) { wsDlgApply(); return; } });
   el.addEventListener('change', e => { const D = WS.dlg, t = e.target; if (!D) return;
     if (D.type === 'sync') { if (t.dataset.syi) syncChange(t); return; }
     if (D.type === 'copy') { if (t.id === 'cpSrc') { D.src = +t.value; Object.values(D.t).forEach(T => { T.idx = null; }); } if (t.dataset.cpw) D.t[t.dataset.cpw].on = t.checked; if (t.dataset.cpi) { D.t[t.dataset.cpi].idx = +t.value; }
       if (t.id === 'cpGd') D.gd = t.checked; if (t.id === 'cpNm') D.names = t.checked; if (t.id === 'cpUp') D.up = t.checked; if (t.id === 'cpSelf') D.self = t.checked; wsDlgRender(); return; }
-    if (t.dataset.wdm) { t.checked ? D.sel.add(t.dataset.wdm) : D.sel.delete(t.dataset.wdm); D.name = $('#wdName').value; wsDlgRender(); }
+    if (t.dataset.wdm) { t.checked ? D.sel.add(t.dataset.wdm) : D.sel.delete(t.dataset.wdm); wsDlgRender(); }
     if (t.id === 'wdG') D.split.gain = t.checked; if (t.id === 'wdD') D.split.delay = t.checked; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && WS.dlg && !(WS.busy && WS.dlg.type === 'sync')) { WS.dlg = null; wsDlgRender(); } });
 }
