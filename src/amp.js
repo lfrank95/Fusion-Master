@@ -184,7 +184,7 @@ function renderProbe() {
   const mode = r => r.firMode ? 'FIR 3×1500' : r.inFir ? `IIR + ${_t('input FIR')} 4500${r.inOn ? '' : ' (' + _t('off') + ')'}` : 'IIR';
   const front = r => r.nf === 0 ? `<span class="muted">${_t('empty (FF)')}</span>` : r.firMode ? `${r.nf} B · ${_t('way 3 taps')} <span class="muted">(${_t('belong there')})</span>` : `<b>${_t('{n} B of old data', { n: r.nf })}</b> <span class="muted">– ${_t('unused in this mode')}</span>`;
   const back = r => { if (r.meta) { const m = r.meta, w = (m.ways || []).map((x, k) => x ? `${esc(x.n || _t('Way') + ' ' + (k + 1))}: ${x.sp.lin.length} ${_t('filters')}${x.sp.peq && x.sp.peq.length ? ' + ' + x.sp.peq.length + ' ' + _t('phase EQ') : ''}${x.win ? ' · ' + esc(x.win.name || x.win.meth) + (x.win.taper != null ? ' ' + x.win.taper : '') + (x.win.beta != null ? ' β ' + x.win.beta : '') : ''} ${r.bind[k] ? `<span class="ok">✓ ${_t('matches')}</span>` : `<span class="warn">${_t('outdated')}</span>`}` : '').filter(Boolean).join(' · ');
-      return `<span class="ok">${_t('FPE data')} ${esc(m.ver || 'v' + m.v)}</span>${m.spk ? ' · ' + _t('Model') + ' <b>' + esc(m.spk) + '</b>' : ''}${m.pid ? ' · ' + _t('project') + ' ' + esc(m.pid) + (m.rev ? ' ' + _t('rev.') + ' ' + m.rev : '') : ''}${m.t ? ' · ' + esc(new Date(m.t).toLocaleString()) : ''}${m.cfg ? ' · ' + esc(m.cfg) : ''}${m.amp ? ' · ' + esc([m.amp.r, m.amp.n].filter(Boolean).join(' ') || m.amp.s) : ''}<br><small>${w}</small>`; }
+      return `<span class="ok">${_t('FPE data')} ${esc(m.ver || 'v' + m.v)}</span>${m.spk ? ' · ' + _t('Model') + ' <b>' + esc(m.spk) + '</b>' : ''}${m.pid ? ' · ' + _t('project') + ' ' + esc(m.pid) + (m.rev ? ' ' + _t('rev.') + ' ' + m.rev : '') : ''}${m.g && m.g.m && m.g.m.length > 1 ? ' · ' + _t('group') + ' ' + esc((m.g.n ? m.g.n + ': ' : '') + m.g.m.map(x => x.r || x.n || '…' + String(x.s).slice(-4)).join(' + ')) : ''}${m.t ? ' · ' + esc(new Date(m.t).toLocaleString()) : ''}${m.cfg ? ' · ' + esc(m.cfg) : ''}${m.amp ? ' · ' + esc([m.amp.r, m.amp.n].filter(Boolean).join(' ') || m.amp.s) : ''}<br><small>${w}</small>`; }
     if (r.magic) return `<span class="warn">${_t('FPE tag, but wrong checksum')}</span>`;
     const st = probeStats(r.raw.slice(2048)); return r.nb === 0 ? `<span class="muted">${_t('empty (FF)')}</span>` : st.z === 2048 ? `<b>${_t('2048 B of zeros')}</b>` : `<b>${_t('{n} B of unknown data', { n: r.nb })}</b> <small class="muted">(${st.z} × 00, ${st.other} ${_t('other')})</small>`; };
   el.innerHTML = `<p class="muted">${_t('Reads the last sector (4 KB) of each slot’s FIR area. Writes nothing. Front half: in 3×1500 mode the end of the way-3 taps, otherwise free. Back half: the FPE area.')}</p>
@@ -512,6 +512,16 @@ const DLY_ADDR = n => 0x03d0 + 0x10 * (n - 1), NAME_ADDR = (n, k) => 0x0220 + 0x
 // input FIR (4500 taps, IIR mode only): contiguous from FIR_ADDR(n,0) (18000 bytes, 71 pages), record 0x0420+0x40·(n−1), name 0x0200+0x80·(n−1)
 const INFIR_REC = n => 0x0420 + 0x40 * (n - 1), INFIR_NAME = n => 0x0200 + 0x80 * (n - 1);
 // FPE data: the last 2 KB of a preset's FIR area – unused in both 3×1500 and 1×4500 mode (HFD doesn't erase it in 4500 mode, so always check it against the FIR checksums)
+// Only the FA253 has been tested. For other models ask once per session and model before writing anything.
+const TESTED_MODELS = ['FA253'], UNTESTED = {};
+const ampModel = C => ((C && C.info && C.info.model || '').match(/FA\d+/i) || [''])[0].toUpperCase();
+const ampTested = C => TESTED_MODELS.includes(ampModel(C));
+function ampUntestedOk(list) {
+  const bad = [...new Set(list.filter(C => C && C.info && !ampTested(C)).map(C => (C.info.model || '?')))].filter(m => !UNTESTED[m]);
+  if (!bad.length) return true;
+  if (!confirm(_t('UNTESTED_WARN', { m: bad.join(', ') }))) return false;
+  bad.forEach(m => { UNTESTED[m] = Date.now(); }); return true;
+}
 const META_ADDR = n => 0x010000 + 0x6000 * (n - 1) + 0x5800, META_MAX = 2048;
 const FPE_VER = '0.2.0'; // app version written into the FPE block
 function fpeMetaObj(p, plan) { // what goes into the free 2 KB (JSON with a checksum)
@@ -534,7 +544,8 @@ function inFirPlan(p) { if (p.apptype === '1' || !p.infir || !p.infir.loaded) re
 const modeAmp = (C, n) => !C || !C.st ? '?' : (C.st.raw[31] >> (n - 1) & 1) ? 'FIR 3×1500' : (C.st.raw[27 + n] & 0x80) ? `IIR + ${_t('input FIR')}${C.st.raw[27 + n] & 0x08 ? '' : ' (' + _t('off') + ')'}` : 'IIR';
 const modeEd = p => p.apptype === '1' ? 'FIR 3×1500' : p.infir && p.infir.loaded ? `IIR + ${_t('input FIR')}${p.infir.enabled ? '' : ' (' + _t('off') + ')'}` : 'IIR';
 const inFirWarn = (C, n, p) => C && C.st && !(C.st.raw[31] >> (n - 1) & 1) && (C.st.raw[27 + n] & 0x80) && !(p.apptype !== '1' && p.infir && p.infir.loaded) && p.infir ? '\n' + _t("Note: slot {n} in the amp has an input FIR (4500 taps). The editor preset doesn't – it will be switched off.", { n }) : '';
-function ampEncode(p) { const plan = ampEncode0(p); plan.pIdx = S.model ? S.model.presets.indexOf(p) : -1; plan.inFir = inFirPlan(p); plan.keepInFir = !p.infir && p.apptype !== '1'; if (plan.isFir && plan.fir[2] && metaOn()) { plan.metaObj = fpeMetaObj(p, plan); plan.meta = fpeMetaBytes(plan.metaObj); } return plan; }
+function ampEncode(p) { const plan = ampEncode0(p); plan.pIdx = S.model ? S.model.presets.indexOf(p) : -1; plan.inFir = inFirPlan(p); plan.keepInFir = !p.infir && p.apptype !== '1'; if (metaOn() && (!plan.isFir || plan.fir[2])) { // FIR: needs way 3 (the FPE block sits behind its taps); IIR: the whole FIR area is free
+    plan.metaObj = (plan.isFir && fpeMetaObj(p, plan)) || { v: 2, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, cfg: S.fileName || '', ways: [] }; plan.meta = fpeMetaBytes(plan.metaObj); } return plan; }
 function ampEncode0(p) { // editor preset → bytes, exactly as HFD writes them
   writeDoc(); const R = S.refs[p.index], fs = 93750, isFir = p.apptype === '1';
   const val = (o, k) => { const e = [...o.children].find(c => c.tagName === k); return e ? num(e.getAttribute('value')) : NaN; };
@@ -624,7 +635,7 @@ async function upState(C, n) { // what's in slot n? (checksum records, names, de
   return r; }
 const upStr = b => { let s = ''; for (const c of b) { if (!c || c === 0xff) break; s += String.fromCharCode(c); } return s; };
 const upRecOk = (r, crc) => !!r && r[3] === 0x63 && (r[0] | r[1] << 8) === crc;
-const upMetaKey = o => o ? JSON.stringify({ h: o.h, spk: o.spk, pid: o.pid, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
+const upMetaKey = o => o ? JSON.stringify({ h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
 // Upload one preset. Only writes what differs from the amp (the amp's checksums vs. the new state).
 // U: progress object (the global UP for the Amp tab, or one per amp when uploading in parallel)
 async function ampUpload(C, plan, n, U = UP) {
@@ -633,11 +644,12 @@ async function ampUpload(C, plan, n, U = UP) {
   const step = msg => { U.done++; U.prog = U.done / U.steps; U.msg = msg; show_(); };
   C.busy = true; let muted = false, err = null, have = null, W = null;
   try {
+    if (!ampTested(C) && !UNTESTED[C.info.model || '?']) throw new Error(_t('{m} is untested – writing not confirmed', { m: C.info.model || '?' }));
     C.dly = await ampSendC(C, [0x06, 0x04], [0x6a]); ampStatusC(C, await ampSendC(C, [0x06, 0x02], [0x05, 0x01]));
     { const o = 4 + 12 * (n - 1); plan.dly[10] = C.dly[o + 10]; plan.dly[11] = C.dly[o + 11]; } // leave the unknown field as it is (it's amp-specific)
     if (plan.metaObj) { const o = plan.metaObj, w = wsOf(C.info.serial); o.t = new Date().toISOString(); o.amp = { s: C.info.serial, r: (ampMeta(C).role || ''), n: ampNameOf(C) || '' };
       if (ampMeta(C).spk) o.spk = ampMeta(C).spk;
-      if (w) { o.pid = wsPid(w); o.rev = ((w.rev = w.rev || {})[n] || 0) + 1; if (plan.h) o.h = plan.h; else if (w === WS.cur && plan.pIdx >= 0) o.h = wsPHash(wsVariant(w, C, plan.pIdx)); }
+      if (w) { o.g = wsGroupMeta(w); o.pid = wsPid(w); o.rev = ((w.rev = w.rev || {})[n] || 0) + 1; if (plan.h) o.h = plan.h; else if (w === WS.cur && plan.pIdx >= 0) o.h = wsPHash(wsVariant(w, C, plan.pIdx)); }
       if (plan.lim) o.lim = plan.lim;
       plan.meta = fpeMetaBytes(o); }
     have = await upState(C, n);
@@ -649,15 +661,16 @@ async function ampUpload(C, plan, n, U = UP) {
       fir: [0, 1, 2].map(k => !!(plan.isFir && plan.fir[k] && (full || !upRecOk(have.fir[k], plan.fir[k].crc)))),
       name: [0, 1, 2].map(k => !!(plan.isFir && plan.fir[k] && plan.names[k] && plan.names[k] !== have.name[k])),
       inFir: !!(!plan.isFir && plan.inFir && (full || !upRecOk(have.inFir, plan.inFir.crc) || plan.inFir.name !== have.inName)) };
-    W.meta = !!(plan.isFir && plan.meta && (W.fir[2] || upMetaKey(have.meta) !== upMetaKey(plan.metaObj)));
-    W.metaOnly = W.meta && !W.fir[2]; // way-3 FIR unchanged: only rewrite its second sector (end of the taps + FPE data)
+    W.meta = !!(plan.meta && (plan.isFir ? W.fir[2] || upMetaKey(have.meta) !== upMetaKey(plan.metaObj) : full || upMetaKey(have.meta) !== upMetaKey(plan.metaObj)));
+    W.metaOnly = W.meta && plan.isFir && !W.fir[2]; // way-3 FIR unchanged: only rewrite its second sector (end of the taps + FPE data)
+    W.metaIir = W.meta && !plan.isFir; // IIR: the sector holding the FPE block is otherwise unused – erase it and write the block
     const p27 = plan.isFir ? 0x77 : plan.inFir ? (0x80 | (plan.inFir.on ? 0x08 : 0)) : plan.keepInFir ? (raw[27 + n] & 0x88) : 0;
     W.flags = full || raw[27 + n] !== p27 || !!(raw[31] >> (n - 1) & 1) !== !!plan.isFir;
     const any = W.bq || W.dly || W.fir.some(Boolean) || W.name.some(Boolean) || W.inFir || W.meta || W.flags;
     U.what = [W.full ? _t('mode change – everything') : '', W.bq ? 'Biquads' : '', W.fir.map((f, k) => f ? `FIR ${k + 1}` : '').filter(Boolean).join(', '), W.inFir ? _t('input FIR') : '', W.meta ? _t('FPE data') : '', W.dly && !W.bq ? 'Delays' : ''].filter(Boolean).join(' · ');
     if (!any) { U.skipped = true; U.what = _t('nothing – slot was already up to date'); }
     else {
-      U.steps = 2 + (W.bq ? 9 : 0) + (W.dly ? 1 : 0) + W.fir.filter(Boolean).length * 26 + (W.inFir ? 73 : 0) + (W.meta ? (W.metaOnly ? 10 : 1) : 0) + 2; U.done = 0;
+      U.steps = 2 + (W.bq ? 9 : 0) + (W.dly ? 1 : 0) + W.fir.filter(Boolean).length * 26 + (W.inFir ? 73 : 0) + (W.meta ? (W.metaOnly ? 10 : W.metaIir ? 2 : 1) : 0) + 2; U.done = 0;
       // 1. mute (bit 7); the active preset stays as it is
       let p = statusPacketOf(C); p[6] |= 0x80; await ampSendC(C, [...p], [0x05, 0x01]); muted = true; step(_t('muted'));
       // 2. biquads (one shared sector for all three ways) + delays
@@ -688,6 +701,7 @@ async function ampUpload(C, plan, n, U = UP) {
         await upSmall(C, FIR_REC(n, 2) + 3, [0xff]); await upErase(C, A + 0x1000); step(_t('FIR way 3, second sector: erased'));
         for (let pg = 16; pg < 24; pg++) { await upPage(C, A + pg * 256, F.data.slice(pg * 256, pg * 256 + 256)); step(_t('FIR way {k}: page {p}/24', { k: 3, p: pg + 1 })); }
         await upSmall(C, FIR_REC(n, 2), [F.crc & 255, F.crc >> 8, 0, 0x63]); }
+      if (W.metaIir) { await upErase(C, FIR_ADDR(n, 2) + 0x1000); step(_t('FPE sector erased')); }
       if (W.meta) { for (let o = 0; o < plan.meta.length; o += 256) await upPage(C, META_ADDR(n) + o, plan.meta.slice(o, o + 256)); step(_t('FPE filter data written')); }
       // 4. FIR flags in the status packet (byte 27+n, byte 31)
       p = statusPacketOf(C); p[6] |= 0x80; p[27 + n] = p27; if (plan.isFir) p[31] |= 1 << (n - 1); else p[31] &= ~(1 << (n - 1));
@@ -742,7 +756,7 @@ function renderUpload() {
     <label class="field">${_t('from config')} <select id="upSrc">${S.model.presets.map((p, i) => `<option value="${i}" ${i === src ? 'selected' : ''}>Preset ${p.index} (${p.apptype === '1' ? 'FIR' : 'IIR'})</option>`).join('')}</select></label>
     <label class="field">→ ${_t('into {a}, slot', { a: ampNameOf(C) || C.info.serial || 'Amp' })} <select id="upTgt">${[1, 2, 3].map(n => `<option ${n === tgt ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <button id="upCheck" class="sm">${_t('Check')}</button>
-    <label class="cb" title="${_t('Test: writes the exact FPE filters into the last 2 KB of the FIR area (FIR presets with FPE filters only). Use “Check memory” to see whether the amp leaves them alone.')}"><input type="checkbox" id="upMeta" ${metaOn() ? 'checked' : ''}> ${_t('Write FPE filter data to the amp (test)')}</label>
+    <label class="cb" title="${_t('FPE_META_TIP')}"><input type="checkbox" id="upMeta" ${metaOn() ? 'checked' : ''}> ${_t('Write FPE data to the amp – filters and speaker group (test)')}</label>
     <button id="upGo" class="pri sm" ${allPass && !active && C.allowWrite && !UP.running ? '' : 'disabled'}>${_t('Upload')}</button></div>
     ${active ? `<p class="bad">${_t('Slot {n} is active right now. Switch to another preset first – nothing is ever written into a running preset.', { n: tgt })}</p>` : ''}
     ${R ? `<table class="gt">${R.map(t => `<tr><td>${t.pass ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td><td>${t.name}</td><td class="muted">${t.info}</td></tr>`).join('')}</table>
@@ -755,6 +769,7 @@ function renderUpload() {
   $('#upMeta').onchange = e => { store.set('metaWrite', e.target.checked); UP.report = null; UP.plan = null; renderUpload(); wsStripRender(); };
   $('#upCheck').onclick = () => { try { UP.plan = ampEncode(S.model.presets[src]); UP.report = ampValidate(UP.plan); } catch (e) { UP.report = [{ name: _t('Encoding'), pass: false, info: e.message }]; } renderUpload(); };
   $('#upGo').onclick = () => { const P = S.model.presets[src];
+    if (!ampUntestedOk([C])) return;
     if (!confirm(_t('Write preset {p} ({m}) from the config into “{a}”, slot {n}?', { p: P.index, m: modeEd(P), a: ampNameOf(C) || C.info.serial, n: tgt }) + '\n\n' + _t('Only what differs from the amp gets written. The amp is muted meanwhile.') + inFirWarn(C, tgt, P))) return;
     UP.plan = ampEncode(P); UP.report = ampValidate(UP.plan); if (!UP.report.every(t => t.pass)) { renderUpload(); return; }
     UP.srcIdx = +P.index === tgt ? src : null; ampUpload(C, UP.plan, tgt); };

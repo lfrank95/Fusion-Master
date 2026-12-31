@@ -287,6 +287,7 @@ async function rewSend() {
   const I = rewSendInfo(); if (!I || rewBusy() || WS.busy || I.C.wbusy || I.C.busy) return;
   const { p, C, home, scr, tgt } = I, okKey = `${serOf(C)}/${home}/${scr}`;
   if (tgt === C.st.preset) return; // never write into the slot that is playing
+  if (!ampUntestedOk([C])) return;
   if (!REW.loop.ok[okKey]) { if (!confirm(_t('REW_SCRATCH', { p: home, s: scr, a: ampNameOf(C) || C.info.serial }))) return; REW.loop.ok[okKey] = true; }
   const U = REW.loop.U = { running: false, log: [], prog: 0, msg: _t('Writing slot {n} …', { n: tgt }), tgt };
   const tick = setInterval(rewBarRender, 250); rewBarRender();

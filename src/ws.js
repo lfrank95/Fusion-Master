@@ -107,11 +107,38 @@ function wsCompareAll(w, C) { if (!S.model) return; const sent = w.sent[serOf(C)
   S.model.presets.forEach((p, idx) => { let r = null; const P = C.presets && C.presets[+p.index], hv = wsPHash(wsVariant(w, C, idx));
     if (P && P.fpe && P.fpe.h && P.fpe.h === hv && C.valid && C.valid[+p.index]) { sent[p.index] = hv; return; } // FPE block in the amp says it's the same editor state – no need to re-encode
     try { r = wsSame(w, C, idx); } catch (e) { r = null; } if (r === true) sent[p.index] = wsPHash(wsVariant(w, C, idx)); else if (r === false) sent[p.index] = 'differs'; else if (r === 'empty') sent[p.index] = 'empty:' + wsPHash(wsVariant(w, C, idx)); }); }
+// ---------- Group membership in the amp (FPE data) ----------
+// Every amp carries its speaker's members (serial, role, name). Another browser can rebuild the group from any one of them.
+function wsGroupMeta(w) {
+  const nm = ampNames(), o = { id: wsPid(w), m: w.members.map(s => { const m = metaOf(s), x = { s }; if (m.role && m.role !== '–') x.r = m.role; if (nm[s]) x.n = nm[s]; return x; }) };
+  if (w.gt) o.t = w.gt; if (w.name) o.n = w.name; if (w.members.length > 1) o.sp = [w.split.gain ? 1 : 0, w.split.delay ? 1 : 0];
+  return o;
+}
+function wsGroupFromAmp(C) { // adopt the newest group stored in the amp, unless this browser knows a newer state
+  const gs = [1, 2, 3].map(n => C.presets && C.presets[n] && C.presets[n].fpe && C.presets[n].fpe.g).filter(g => g && g.id && Array.isArray(g.m) && g.m.length);
+  if (!gs.length) return null;
+  const g = gs.sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')))[0], me = serOf(C), w = wsOf(me), mem = g.m.map(x => x.s).filter(Boolean);
+  if (!w || !mem.includes(me) || (w.gt && (!g.t || g.t <= w.gt))) return null;
+  { const all = ampMetaAll(), nm = ampNames(); g.m.forEach(x => { if (!x.s) return; const m = all[x.s] = all[x.s] || {}; if (x.r && (!m.role || m.role === '–')) m.role = x.r; if (x.n && !nm[x.s]) nm[x.s] = x.n; });
+    try { localStorage.setItem('fpe.ampMeta', JSON.stringify(all)); localStorage.setItem('fpe.ampNames', JSON.stringify(nm)); } catch (e) {} }
+  if (mem.length === 1) { // the amp says it's on its own
+    if (w.members.length > 1 && w.gt && g.t > w.gt) { w.members = w.members.filter(x => x !== me); delete w.perAmp[me]; const nw = wsNew(''); nw.members = [me]; nw.ctx = wsCtxEmpty(); nw.pid = g.id; nw.gt = g.t; return nw; }
+    if (w.members.length === 1) { w.pid = g.id; if (g.t) w.gt = g.t; } return null; }
+  const G = WS.list.find(x => x.pid === g.id && x !== w) || w; let moved = 0;
+  mem.forEach(s => { if (G.members.includes(s)) return; const ow = wsOf(s);
+    if (ow) { if (ow.userOpened || (ow.gt && ow.gt > (g.t || ''))) return; // someone set this one up on purpose
+      ow.members = ow.members.filter(x => x !== s);
+      if (!ow.members.length) { if (ow === WS.cur) { wsSave(); wsLoad(G); } WS.list = WS.list.filter(x => x !== ow); if (ow.ctx && ow.ctx.model) (WS.backup = WS.backup || []).push({ name: ow.name || ow.ctx.fileName, serial: s, ctx: ow.ctx, when: new Date().toISOString() }); } }
+    G.members.push(s); moved++; });
+  G.pid = g.id; if (g.t) G.gt = g.t; if (g.n && !G.name) G.name = g.n; if (Array.isArray(g.sp)) G.split = { gain: !!g.sp[0], delay: !!g.sp[1] };
+  if (moved) toast(_t('Group taken from the amp: {a}', { a: (g.n ? g.n + ' – ' : '') + g.m.map(x => x.r || x.n || '…' + String(x.s).slice(-4)).join(' + ') }));
+  return G;
+}
 async function wsAutoRead(C) {
   if (!C.dev) return;
   try { for (const n of [1, 2, 3]) { C.reading = _t('Reading preset {n} of 3 from {a} …', { n, a: ampRole(C) + ' · ' + ampShort(C) }); wsStripRender(); C.busy = true; await ampReadOne(C, n); C.busy = false; } }
   catch (e) { C.busy = false; C.reading = null; toast(`${ampRole(C)}: ${_t('reading presets')} – ${e.message}`, 1); wsStripRender(); return; }
-  C.reading = null; const w = wsOf(serOf(C)); if (!w) { wsStripRender(); return; }
+  C.reading = null; try { wsGroupFromAmp(C); } catch (e) {} const w = wsOf(serOf(C)); if (!w) { wsStripRender(); return; }
   let note = '', took = false;
   await wsWith(w, async () => {
     let fresh = false;
@@ -174,7 +201,7 @@ async function wsUpload() { // strip button: push the current preset to every am
 // ---------- Amp strip ----------
 function wsTabHTML(C) {
   const sel = C === AMP, pl = wsPendingList(C), mu = C.st && (ampEff(C) & 7);
-  return `<button class="atab ${sel ? 'on' : ''}" role="tab" aria-selected="${sel}" data-asel="${AMPS.indexOf(C)}"><b class="rl">${esc(ampRole(C))}</b><b>${esc(ampShort(C))}</b><small class="mono">P${C.st ? C.st.preset : '?'}</small>${mu ? `<i class="mb" title="${_t('A way is muted')}">M</i>` : ''}${typeof limDirty === 'function' && limDirty(C) ? `<small class="pdl" title="${_t('Limiter of the running preset is not in the amp yet')}">Lim</small>` : ''}${pl.length ? `<i class="pd" title="${_t('Changed in the editor, not in the amp yet:')} ${pl.join(', ')}"></i><small class="pdl">≠ ${pl.join(' ')}</small>` : ''}</button>`;
+  return `<button class="atab ${sel ? 'on' : ''}" role="tab" aria-selected="${sel}" data-asel="${AMPS.indexOf(C)}"><b class="rl">${esc(ampRole(C))}</b><b>${esc(ampShort(C))}</b>${ampTested(C) ? '' : `<i class="bad" title="${esc(ampModule(C))}: ${_t('untested model – writing at your own risk')}">⚠</i>`}<small class="mono">P${C.st ? C.st.preset : '?'}</small>${mu ? `<i class="mb" title="${_t('A way is muted')}">M</i>` : ''}${typeof limDirty === 'function' && limDirty(C) ? `<small class="pdl" title="${_t('Limiter of the running preset is not in the amp yet')}">Lim</small>` : ''}${pl.length ? `<i class="pd" title="${_t('Changed in the editor, not in the amp yet:')} ${pl.join(', ')}"></i><small class="pdl">≠ ${pl.join(' ')}</small>` : ''}</button>`;
 }
 function wsStripRender() {
   const el = $('#ampStrip'); if (!el) return;
@@ -216,7 +243,7 @@ function wsStripRender() {
       <div class="ahead">
         <label>${_t('Role')} <select id="wsRole">${ROLES.map(r => `<option ${r === ampRole(C) ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
         <label title="${_t('Speaker model of this amp (applies to the whole link group). Presets can be copied between identical models.')}">${_t('Model')} <input id="wsSpk" list="wsSpkL" value="${esc(ampMeta(C).spk || '')}" placeholder="${_t('e.g. SR310C')}" style="width:110px"></label><datalist id="wsSpkL">${knownSpk().map(v => `<option value="${esc(v)}">`).join('')}</datalist>
-        <span class="mono muted" title="${esc(serOf(C))}">${esc(ampModule(C))} · ${esc(serOf(C).slice(-9))}</span>
+        <span class="mono muted" title="${esc(serOf(C))}">${esc(ampModule(C))}${ampTested(C) ? '' : ` <b class="bad" title="${_t('untested model – writing at your own risk')}">⚠</b>`} · ${esc(serOf(C).slice(-9))}</span>
         ${S.model ? `<button class="sm" id="wsCopy" title="${_t('Copy a preset to another speaker (same model or same amp module) or to another preset')}">⧉ ${_t('Copy preset …')}</button>` : ''}<button class="sm cpl" id="wsCpl">${mates.length ? `⇄ ${_t('linked with {a}', { a: esc(mates.map(ampTag).join(', ')) })}` : `⇄ ${_t('Link …')}`}</button>
 ${metaOn() ? `<span class="muted" title="${_t('Can be switched in the Amp tab')}">· ${_t('FPE data is written too (test)')}</span>` : ''}
         <span class="sp"></span>
@@ -298,7 +325,8 @@ function wsDlgApply() {
   const leave = w.members.filter(s => !D.sel.has(s) && AMPS.some(C => serOf(C) === s && C.dev)), join = [...D.sel].filter(s => !w.members.includes(s));
   if (join.length && !S.model) { toast(_t('Load a config for this amp first – the others will take it over'), 1); return; }
   if (join.length && !confirm(_t('{a} will take over the filters of {b}. Continue?', { a: join.map(s => ampRole(AMPS.find(C => serOf(C) === s))).join(', '), b: ampRole(AMP) }))) return;
-  leave.forEach(s => { w.members = w.members.filter(x => x !== s); const nw = wsNew(''); nw.members = [s]; nw.ctx = wsCloneCtx(); nw.split = Object.assign({}, w.split);
+  const now = new Date().toISOString(); if (leave.length || join.length || D.name !== w.name || JSON.stringify(D.split) !== JSON.stringify(w.split)) w.gt = now;
+  leave.forEach(s => { w.members = w.members.filter(x => x !== s); const nw = wsNew(''); nw.gt = now; nw.members = [s]; nw.ctx = wsCloneCtx(); nw.split = Object.assign({}, w.split);
     if (w.perAmp[s]) { nw.perAmp[s] = w.perAmp[s]; nw.ctx.model.presets.forEach((p, i) => p.channels.forEach((ch, k) => { const x = w.perAmp[s][i] && w.perAmp[s][i][k]; if (x) { ch.gain = x.gain; ch.delay = x.delay; } })); nw.ctx.committed = JSON.stringify(nw.ctx.model); }
     delete w.perAmp[s]; delete w.sent[s]; });
   join.forEach(s => { const ow = wsOf(s); if (ow) { ow.members = ow.members.filter(x => x !== s);
@@ -312,12 +340,12 @@ function wsDlgApply() {
 // ---------- Project: save/load every speaker ----------
 function wsProject() { // used by projectSave
   wsSave(); const cur = WS.cur, me = serOf(AMP); if (cur.members.includes(me)) wsStoreVals(cur, me);
-  const out = WS.list.map(w => { if (w !== cur) wsLoad(w); const o = { name: w.name, members: w.members, split: w.split, perAmp: w.perAmp, pid: wsPid(w), rev: w.rev || {}, plim: w.plim || {}, cur: w === cur, xml: S.model ? buildXML() : null, fname: S.fileName, meas: S.meas || {}, firOrig: Object.fromEntries(Object.entries(S.firData || {}).filter(([k]) => k.startsWith('orig:'))), firLib: wsFirLib() }; return o; });
+  const out = WS.list.map(w => { if (w !== cur) wsLoad(w); const o = { name: w.name, members: w.members, split: w.split, perAmp: w.perAmp, pid: wsPid(w), gt: w.gt, rev: w.rev || {}, plim: w.plim || {}, cur: w === cur, xml: S.model ? buildXML() : null, fname: S.fileName, meas: S.meas || {}, firOrig: Object.fromEntries(Object.entries(S.firData || {}).filter(([k]) => k.startsWith('orig:'))), firLib: wsFirLib() }; return o; });
   wsLoad(cur); return { ws: out, backup: (WS.backup || []).map(b => ({ name: b.name, serial: b.serial, when: b.when })) };
 }
 function wsProjectLoad(list) {
   WS.list = []; let pick = null;
-  list.forEach(o => { const w = wsNew(o.name, o.members); w.split = o.split || w.split; w.perAmp = o.perAmp || {}; if (o.pid) w.pid = o.pid; w.rev = o.rev || {}; w.plim = o.plim || {};
+  list.forEach(o => { const w = wsNew(o.name, o.members); w.split = o.split || w.split; w.perAmp = o.perAmp || {}; if (o.pid) w.pid = o.pid; if (o.gt) w.gt = o.gt; w.rev = o.rev || {}; w.plim = o.plim || {};
     if (o.firLib) Object.assign(firLib, o.firLib);
     if (o.xml) { WS.cur = w; loadXML(o.xml, o.fname || 'Config.xml', true); S.meas = o.meas || {}; Object.assign(S.firData, o.firOrig || {}); wsSave(); }
     if (o.firLib) { Object.assign(firLib, o.firLib); firLibSave(); } else w.ctx = wsCtxEmpty();

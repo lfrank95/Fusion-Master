@@ -809,7 +809,16 @@ const I18N_DE = {
 "send": "senden",
 "{n} amp(s) connected": "{n} Amp(s) verbunden",
 "VX_ONE_SPK": "Weitere Lautsprecher erscheinen hier, sobald ihre Amps verbunden sind oder sie eine eigene Config haben. Kompatibel sind Lautsprecher mit demselben Modell oder demselben Amp-Modul.",
-"preset {n} is running on {a} – it gets written into the project but not sent": "Preset {n} läuft gerade auf {a} – es wird ins Projekt geschrieben, aber nicht gesendet"
+"preset {n} is running on {a} – it gets written into the project but not sent": "Preset {n} läuft gerade auf {a} – es wird ins Projekt geschrieben, aber nicht gesendet",
+"UNTESTED_WARN": "Achtung: {m} ist mit Fusion Master nicht getestet – getestet ist nur der FA253.\n\nSpeicheraufteilung, Kanalzahl und Prüfsummen können bei anderen Modellen abweichen. Im schlimmsten Fall landet ein falsches oder unvollständiges Preset im Amp, er verwirft es oder spielt einen Weg falsch. Teste zuerst leise und ohne wertvolle Chassis, und halte eine HFD-Config bereit, um zurückzuspielen.\n\nTrotzdem schreiben? (Gilt bis zum Neuladen der Seite.)",
+"{m} is untested – writing not confirmed": "{m} ist ungetestet – Schreiben nicht bestätigt",
+"Not sent": "Nicht gesendet",
+"untested model – writing at your own risk": "ungetestetes Modell – Schreiben auf eigenes Risiko",
+"FPE sector erased": "FPE-Sektor gelöscht",
+"group": "Gruppe",
+"Group taken from the amp: {a}": "Gruppe aus dem Amp übernommen: {a}",
+"Write FPE data to the amp – filters and speaker group (test)": "FPE-Daten in den Amp schreiben – Filter und Lautsprechergruppe (Test)",
+"FPE_META_TIP": "Test: schreibt Fusion-Master-Daten in die freien letzten 2 KB des FIR-Bereichs jedes Platzes – FIR-Rezepte, Limiter und die Lautsprechergruppe (welche Amps zusammengehören). FIR-Presets brauchen dafür Weg 3, in IIR-Presets ist der Bereich ohnehin ungenutzt. Mit „Speicher prüfen“ siehst du, ob der Amp ihn in Ruhe lässt."
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
@@ -831,7 +840,9 @@ const I18N_EN = {
 "VX_MAP_NOTE": "The assigned ways get replaced: all filters, plus gain, delay and polarity (if ticked). Delays are shifted so the earliest way sits at 0 µs. Measurements, drivers, limiter and master EQ stay as they are.",
 "VX_CHECK_NOTE": "Yellow dashed: VituixCAD (ideal, analogue). Blue: what the amp makes of it, FIR length and digital filters included, without delay and master EQ. Compared where the way is less than 30 dB below its maximum.",
 "VX_DONE_NOTE": "Only the project in the editor was changed. Save it or upload it to the amp as usual – a running preset is never written.",
-"VX_ONE_SPK": "Other speakers show up here once their amps are connected or they have a config of their own. Compatible: same speaker model or same amp module."
+"VX_ONE_SPK": "Other speakers show up here once their amps are connected or they have a config of their own. Compatible: same speaker model or same amp module.",
+"UNTESTED_WARN": "Caution: {m} hasn't been tested with Fusion Master – only the FA253 has.\n\nMemory layout, channel count and checksums may differ on other models. At worst a wrong or incomplete preset ends up in the amp, it discards it or plays a way wrong. Test at low level without precious drivers first, and keep an HFD config at hand to restore it.\n\nWrite anyway? (Applies until the page is reloaded.)",
+"FPE_META_TIP": "Test: writes Fusion Master data into the free last 2 KB of each slot's FIR area – FIR recipes, limiter and the speaker group (which amps belong together). FIR presets need way 3 for it; in IIR presets the area is unused anyway. Use “Check memory” to see whether the amp leaves it alone."
 };
 let LANG = (() => { try { return localStorage.getItem('fpe.lang') || 'en'; } catch (e) { return 'en'; } })();
 function _t(s, v) {

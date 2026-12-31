@@ -15,6 +15,7 @@ function syncCollect() { // everything where the editor and the connected amps d
   out.forEach((j, i) => j.id = i); return out; }
 async function syncRun(jobs) {
   if (WS.busy) return; jobs = jobs.filter(j => j.on && !j.block); if (!jobs.length) { toast(_t('Nothing to send')); return; }
+  if (!ampUntestedOk([...new Set(jobs.map(j => j.C))])) { toast(_t('Not sent')); return; }
   wsStoreVals(WS.cur, serOf(AMP)); wsSave();
   for (const j of jobs) { j.res = ''; j.bad = false; if (j.kind !== 'preset') continue;
     try { j.plan = await syncEncode(j); const rep = ampValidate(j.plan); if (!rep.every(t => t.pass)) { j.res = _t('cannot be uploaded:') + ' ' + rep.filter(t => !t.pass).map(t => t.name).join(', '); j.bad = true; } }
