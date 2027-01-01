@@ -704,7 +704,7 @@ const upMetaKey = o => o ? JSON.stringify({ inst: o.inst || null, pn: o.pn || ''
 async function ampUpload(C, plan, n, U = UP) {
   if (U.running) return; U.running = true; U.log = []; U.prog = 0; U.msg = _t('checking what changed …'); U.result = null; C.U = U;
   const show_ = () => { if (U === UP) renderUpload(); wsStripRender(); };
-  const step = msg => { U.done++; U.prog = U.done / U.steps; U.msg = msg; if (plan.trace) U.log.push(`${Math.round(performance.now() - U.t0)} ms · ${msg}`); show_(); };
+  const step = msg => { U.done++; U.prog = U.done / U.steps; U.msg = msg; show_(); };
   C.busy = true; let muted = false, err = null, have = null, W = null;
   try {
     if (!ampTested(C) && !UNTESTED[C.info.model || '?']) throw new Error(_t('{m} is untested – writing not confirmed', { m: C.info.model || '?' }));
@@ -726,7 +726,7 @@ async function ampUpload(C, plan, n, U = UP) {
       if (src) { plan.dly[10] = src[10]; plan.dly[11] = src[11]; plan.ch.forEach((c, k) => { if (!c) { plan.dly[4 + 2 * k] = src[4 + 2 * k]; plan.dly[5 + 2 * k] = src[5 + 2 * k]; } }); }
       else if (ampModel(C) !== 'FA253') throw new Error(_t('No valid delay record in this amp yet – upload one preset with HFD first, so Fusion Master can keep its device value.')); }
     const raw = C.st.raw, ampFir = !!(raw[31] >> (n - 1) & 1), ampIn = !ampFir && !!(raw[27 + n] & 0x80);
-    const full = !!plan.force || !!plan.isFir !== ampFir || (!plan.isFir && !plan.keepInFir && !!plan.inFir !== ampIn); // mode change: rewrite everything
+    const full = !!plan.isFir !== ampFir || (!plan.isFir && !plan.keepInFir && !!plan.inFir !== ampIn); // mode change: rewrite everything
     W = { full,
       bq: full || !plan.ch.every((c, k) => !c || upRecOk(have.bq[k], c.crc)),
       dly: full || !plan.dly.slice(0, 10).every((x, i) => x === have.dly[i]),
@@ -740,13 +740,12 @@ async function ampUpload(C, plan, n, U = UP) {
     const p27 = plan.isFir ? 0x77 : plan.inFir ? (0x80 | (plan.inFir.on ? 0x08 : 0)) : plan.keepInFir ? (raw[27 + n] & 0x88) : 0;
     W.flags = full || raw[27 + n] !== p27 || !!(raw[31] >> (n - 1) & 1) !== !!plan.isFir;
     const any = W.bq || W.dly || W.fir.some(Boolean) || W.name.some(Boolean) || W.inFir || W.meta || W.mx.some(Boolean) || W.flags;
-    U.what = [W.full ? (plan.force ? _t('everything (test)') : _t('mode change – everything')) : '', W.bq ? 'Biquads' : '', W.fir.map((f, k) => f ? `FIR ${k + 1}` : '').filter(Boolean).join(', '), W.inFir ? _t('input FIR') : '', W.meta || W.mx.some(Boolean) ? _t('FPE data') : '', W.dly && !W.bq ? 'Delays' : ''].filter(Boolean).join(' · ');
+    U.what = [W.full ? _t('mode change – everything') : '', W.bq ? 'Biquads' : '', W.fir.map((f, k) => f ? `FIR ${k + 1}` : '').filter(Boolean).join(', '), W.inFir ? _t('input FIR') : '', W.meta || W.mx.some(Boolean) ? _t('FPE data') : '', W.dly && !W.bq ? 'Delays' : ''].filter(Boolean).join(' · ');
     if (!any) { U.skipped = true; U.what = _t('nothing – slot was already up to date'); }
     else {
       U.steps = 2 + (W.bq ? 9 : 0) + (W.dly ? 1 : 0) + W.fir.filter(Boolean).length * 26 + (W.inFir ? 73 : 0) + (W.meta ? (W.metaOnly ? 10 : W.metaIir ? 2 : 1) : 0) + W.mx.reduce((a, m, k) => a + (m ? (W.fir[k] ? 1 : 11) : 0), 0) + 2; U.done = 0;
       // 1. mute (bit 7); the active preset stays as it is
-      U.t0 = performance.now(); let p = statusPacketOf(C);
-      if (plan.noMute) step(_t('not muted (test)')); else { p[6] |= 0x80; await ampSendC(C, [...p], [0x05]); muted = true; step(_t('muted')); }
+      let p = statusPacketOf(C); p[6] |= 0x80; await ampSendC(C, [...p], [0x05]); muted = true; step(_t('muted'));
       // 2. biquads (one shared sector for all three ways) + delays
       // ways the preset doesn't have (2-channel amps) are skipped like HFD does: no record change, their pages stay erased
       if (W.bq) { let first = true; for (let k = 0; k < 3; k++) { const c = plan.ch[k]; if (!c) continue;
@@ -786,7 +785,7 @@ async function ampUpload(C, plan, n, U = UP) {
       if (W.metaIir) { await upErase(C, FIR_ADDR(n, 2) + 0x1000); step(_t('FPE sector erased')); }
       if (W.meta) { for (let o = 0; o < plan.meta.length; o += 256) await upPage(C, META_ADDR(n) + o, plan.meta.slice(o, o + 256)); step(_t('FPE filter data written')); }
       // 4. FIR flags in the status packet (byte 27+n, byte 31)
-      p = statusPacketOf(C); if (!plan.noMute) p[6] |= 0x80; p[27 + n] = p27; if (plan.isFir) p[31] |= 1 << (n - 1); else p[31] &= ~(1 << (n - 1));
+      p = statusPacketOf(C); p[6] |= 0x80; p[27 + n] = p27; if (plan.isFir) p[31] |= 1 << (n - 1); else p[31] &= ~(1 << (n - 1));
       await ampSendC(C, [...p], [0x05]); step(_t('flags set'));
       if (W.meta) { const w = wsOf(C.info.serial); if (w) (w.rev = w.rev || {})[n] = plan.metaObj.rev; }
     }
