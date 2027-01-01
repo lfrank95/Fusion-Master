@@ -41,11 +41,12 @@ function firViewHTML(p) {
     <section class="fpane"><div class="fvh"><b>${_t('Windows compared')}</b><span class="muted">${_t('weighting across the 1500 taps')}</span></div><canvas id="firWin" height="120" aria-label="${_t('Windows compared')}"></canvas>
       <div class="flgs">${I.map(k => { const f = p.channels[k].fir; if (!f || f.src !== 'gen') return ''; const m = f.meth || 'tukey';
         return `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc((FIR_METHODS[m] || m).replace(/^.*· /, ''))}${m === 'kaiser' ? ' β ' + show(f.beta || 8, 1) : m === 'tukey' ? ' ' + show(f.taper, 2) : ''} · ${esc(p.channels[k].name)}</span>`; }).join('')}</div>
-      <div class="fvh"><b>${_t('Taps · {w}', { w: esc(p.channels[S.ci].name) })}</b><span class="muted">${_t('impulse response of the FIR, centre at tap {c} = {t} ms', { c: (p.channels[S.ci].fir ? p.channels[S.ci].fir.maxtaps || 1500 : 1500) >> 1, t: show(firLatMs(p), 1) })}</span></div><canvas id="firTaps" height="110" aria-label="${_t('Taps')}"></canvas>
+      <div class="fvh"><b id="firTapsT">${_t('Taps · {w}', { w: esc(p.channels[S.ci].name) })}</b><span class="muted">${_t('impulse response of the FIR, centre at tap {c} = {t} ms', { c: (p.channels[S.ci].fir ? p.channels[S.ci].fir.maxtaps || 1500 : 1500) >> 1, t: show(firLatMs(p), 1) })}</span></div><canvas id="firTaps" height="110" aria-label="${_t('Taps')}"></canvas>
       <p class="muted">${_t('Wide window (Tukey): steeper, more pre-ringing. Narrow window (Kaiser, Blackman): softer, less pre-ringing.')}</p></section></div>`;
 }
-function fcv(id) { const c = $('#' + id); if (!c) return null; const w = c.clientWidth, h = +c.getAttribute('height'), d = devicePixelRatio || 1;
-  if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.height = h + 'px'; } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return { x, w, h }; }
+function fcv(id) { const c = $('#' + id); if (!c) return null; if (!c.dataset.h) c.dataset.h = c.getAttribute('height'); // the canvas height attribute becomes the backing size below, so keep the CSS height apart
+  const w = c.clientWidth, h = +c.dataset.h, d = devicePixelRatio || 1;
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.height = h + 'px'; } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return { x, w, h }; }
 function firDraw() {
   if (!S.model || (S.view.sub || 'flt') !== 'fir') return; const p = S.model.presets[S.pi]; if (p.apptype !== '1') return;
   const I = wayIdx(p), MONO = '10px ui-monospace, Consolas, monospace';
@@ -70,6 +71,7 @@ function firDraw() {
       for (let i = 0; i <= 300; i++) { const u = Math.abs(i / 150 - 1), v = m === 'opt' ? 1 : firWin(u, m, f.taper, f.beta), X = L + (w - L - R) * i / 300, Y = h - B - (h - T - B) * v; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }
       x.strokeStyle = CH_COL[k % 6]; x.lineWidth = k === S.ci ? 2 : 1.3; if (m === 'opt') x.setLineDash([4, 3]); x.stroke(); x.setLineDash([]); }); x.lineWidth = 1; } }
   // taps of the selected output
+  { const t = $('#firTapsT'); if (t && p.channels[S.ci]) t.textContent = _t('Taps · {w}', { w: p.channels[S.ci].name }); }
   { const c = fcv('firTaps'); if (c) { const { x, w, h } = c, ch = p.channels[S.ci], g = ch && firCoefs(p, ch); if (!g || !g.c.length) { x.fillStyle = '#7d8896'; x.font = MONO; x.fillText(_t('no FIR'), 10, 20); return; }
     let mx = 1e-12; g.c.forEach(v => { mx = Math.max(mx, Math.abs(v)); }); const y0 = h * 0.62, sc = (h * 0.55) / mx, n = g.c.length;
     x.strokeStyle = '#1c232b'; x.beginPath(); x.moveTo(0, y0 + .5); x.lineTo(w, y0 + .5); x.moveTo(w / 2 + .5, 4); x.lineTo(w / 2 + .5, h - 4); x.stroke();
