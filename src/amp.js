@@ -101,7 +101,10 @@ async function ampOpen(d) { // open the device and add it as its own amp context
   C.dly = await ampSendC(C, [0x06, 0x04], [0x6a]);
   const nm = await ampSendC(C, [0x03, 0x08], [0x03]);
   const model = ampStr(await ampReadC(C, 0x0120, 0)), serial = ampStr(await ampReadC(C, 0x0100, 0));
-  C.info = { raw: ampHex(i1.slice(0, 16)), model, serial, name: ampStr(nm.slice(2)), product: d.productName };
+  let dsp = ''; try { dsp = ampStr(await ampReadC(C, 0x0140, 0)); } catch (e) {} // DSP id: empty on stock Fusion amps, set on retrofitted ones (amp id then reads 'OEM …')
+  const u16 = o => i1[o] | i1[o + 1] << 8;
+  C.info = { raw: ampHex(i1.slice(0, 16)), model, serial, name: ampStr(nm.slice(2)), product: d.productName, dsp: dsp || d.productName || '',
+    caps: { outs: i1[12], ins: i1[13], fw: `${i1[15]}.${String(i1[17]).padStart(2, '0')}`, inTaps: u16(50), taps: [u16(52), u16(54), u16(56)] } };
   ampStatusC(C, st);
   await ampCheckValid(C);
   Object.defineProperty(C, 'allowWrite', { get: () => true, set: () => {}, configurable: true }); // write protection removed on request: writes are always allowed
@@ -519,10 +522,13 @@ const INFIR_REC = n => 0x0420 + 0x40 * (n - 1), INFIR_NAME = n => 0x0200 + 0x80 
 const TESTED_MODELS = ['FA253'], UNTESTED = {};
 const ampModel = C => ((C && C.info && C.info.model || '').match(/FA\d+/i) || [''])[0].toUpperCase();
 const ampTested = C => TESTED_MODELS.includes(ampModel(C));
+// same DSP as the FA253: DSP3-213 with 3 outputs × 1500 taps, 4500-tap input FIR, firmware 5.81+ (FA252, retrofitted amps, bare modules)
+const ampDsp213 = C => { const i = C && C.info, c = i && i.caps; return !!(c && /DSP3-213/i.test(i.dsp || i.product || '') && c.outs === 3 && c.inTaps === 4500 && c.taps.every(t => t === 1500) && parseFloat(c.fw) >= 5.81); };
 function ampUntestedOk(list) {
   const bad = [...new Set(list.filter(C => C && C.info && !ampTested(C)).map(C => (C.info.model || '?')))].filter(m => !UNTESTED[m]);
   if (!bad.length) return true;
-  if (!confirm(_t('UNTESTED_WARN', { m: bad.join(', ') }))) return false;
+  const soft = list.filter(C => C && C.info && bad.includes(C.info.model || '?')).every(ampDsp213);
+  if (!confirm(_t(soft ? 'DSP213_WARN' : 'UNTESTED_WARN', { m: bad.join(', ') }))) return false;
   bad.forEach(m => { UNTESTED[m] = Date.now(); }); return true;
 }
 const META_ADDR = n => 0x010000 + 0x6000 * (n - 1) + 0x5800, META_MAX = 2048;

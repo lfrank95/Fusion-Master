@@ -849,7 +849,8 @@ const I18N_DE = {
 "main block": "Hauptblock",
 "FIR way {k}, second sector: erased": "FIR Weg {k}, zweiter Sektor: gelöscht",
 "FPE data way {k} written": "FPE-Daten Weg {k} geschrieben",
-"Output level (peak, dBFS)": "Ausgangspegel (Spitze, dBFS)"
+"Output level (peak, dBFS)": "Ausgangspegel (Spitze, dBFS)",
+"DSP213_WARN": "Testversion: {m} hat dasselbe DSP wie der FA253 (DSP3-213, 3 × 1500 Taps, Firmware ab 5.81), ist mit Fusion Master aber noch nicht bestätigt.\n\nSehr wahrscheinlich funktioniert das Schreiben genauso. Sicherheitshalber: vorher die Config in HFD sichern, zuerst leise testen. Mit HFD lässt sich jederzeit alles zurückspielen.\n\nSchreiben? (Gilt bis zum Neuladen der Seite.)"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
@@ -872,6 +873,7 @@ const I18N_EN = {
 "VX_CHECK_NOTE": "Yellow dashed: VituixCAD (ideal, analogue). Blue: what the amp makes of it, FIR length and digital filters included, without delay and master EQ. Compared where the way is less than 30 dB below its maximum.",
 "VX_DONE_NOTE": "Only the project in the editor was changed. Save it or upload it to the amp as usual – a running preset is never written.",
 "VX_ONE_SPK": "Other speakers show up here once their amps are connected or they have a config of their own. Compatible: same speaker model or same amp module.",
+"DSP213_WARN": "Test version: {m} has the same DSP as the FA253 (DSP3-213, 3 × 1500 taps, firmware 5.81+) but hasn't been confirmed with Fusion Master yet.\n\nWriting very likely works the same way. To be safe: save your config in HFD first and test at low level. HFD can restore everything at any time.\n\nWrite? (Applies until the page is reloaded.)",
 "UNTESTED_WARN": "Caution: {m} hasn't been tested with Fusion Master – only the FA253 has.\n\nMemory layout, channel count and checksums may differ on other models. At worst a wrong or incomplete preset ends up in the amp, it discards it or plays a way wrong. Test at low level without precious drivers first, and keep an HFD config at hand to restore it.\n\nWrite anyway? (Applies until the page is reloaded.)",
 "FPE_META_TIP": "Test: writes Fusion Master data into the free last 2 KB of each slot's FIR area – FIR recipes, limiter and the speaker group (which amps belong together). FIR presets need way 3 for it; in IIR presets the area is unused anyway. Use “Check memory” to see whether the amp leaves it alone."
 };

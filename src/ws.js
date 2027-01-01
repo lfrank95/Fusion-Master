@@ -144,7 +144,7 @@ async function wsAutoRead(C) {
   let note = '', took = false;
   await wsWith(w, async () => {
     let fresh = false;
-    if (!S.model) { let t = wsTemplate(w); if (!t && ampModule(C) === 'FA253' && typeof blankXml === 'function') { try { t = { xml: await blankXml(), name: 'Config.xml' }; } catch (e) {} } // nothing loaded: neutral FA253 layout, the rest comes from the amp
+    if (!S.model) { let t = wsTemplate(w); if (!t && (ampModule(C) === 'FA253' || ampDsp213(C)) && typeof blankXml === 'function') { try { t = { xml: await blankXml(), name: 'Config.xml' }; } catch (e) {} } // nothing loaded: neutral FA253 layout, the rest comes from the amp
       if (!t) { note = _t('no template'); return; } loadXML(t.xml, t.name, true); fresh = true; }
     const lead = !w.userOpened && (fresh || !w.autoDone) && !wsAmps(w).some(M => M !== C && M._imported);
     if (lead) { let n0 = 0;
@@ -224,7 +224,7 @@ function wsStripRender() {
   const rows = grp.map(M => { const i = AMPS.indexOf(M), mu = ampEff(M) & 7;
     return `<tr class="${M === C ? 'sel' : ''}"><td><select data-role="${i}" aria-label="${_t('Role')}">${ROLES.map(r => `<option ${r === ampRole(M) ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
       <td><input class="anm" data-aname="${i}" value="${esc(ampNameOf(M))}" placeholder="${esc('…' + serOf(M).slice(-4))}" aria-label="${_t('Name of this amp')}"></td>
-      <td><button class="ghost amb" data-asel="${i}" title="${esc(serOf(M))}${many ? ' · ' + _t('reference amp for “take from amp” and the Amp tab') : ''}"><span class="mono">${esc(ampModule(M))} · ${esc(serOf(M).slice(-4))}</span>${ampTested(M) ? '' : ` <i class="bad" title="${_t('untested model – writing at your own risk')}">⚠</i>`}</button></td>
+      <td><button class="ghost amb" data-asel="${i}" title="${esc(serOf(M))}${many ? ' · ' + _t('reference amp for “take from amp” and the Amp tab') : ''}"><span class="mono">${esc(ampModule(M))} · ${esc(serOf(M).slice(-4))}</span>${M.info && M.info.caps ? `<small class="mono" title="${esc((M.info.dsp || '') + ' · ' + M.info.caps.outs + ' out · FIR ' + M.info.caps.taps.join('/') + ' + ' + M.info.caps.inTaps)}"> fw ${esc(M.info.caps.fw)}</small>` : ''}${ampTested(M) ? '' : ` <i class="bad" title="${_t('untested model – writing at your own risk')}">⚠</i>`}</button></td>
       <td class="mono">P${M.st.preset}${mu ? ` <i class="mb" title="${_t('A way is muted')}">M</i>` : ''}</td>
       <td><input class="n" data-vol="${i}" value="${show(M.st.vol, 1)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Volume')}"> <small>dB</small></td>
       <td><input class="n" data-gd="${i}" value="${show(ampGd(M) / 1000, 3)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Master delay')}"> <small>ms</small></td>
