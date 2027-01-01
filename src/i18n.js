@@ -870,7 +870,8 @@ const I18N_DE = {
 "Later": "Später",
 "Save": "Speichern",
 "Please pick a model": "Bitte ein Modell wählen",
-"Set the Fusion model of this retrofitted amp": "Fusion-Modell dieses nachgerüsteten Amps festlegen"
+"Set the Fusion model of this retrofitted amp": "Fusion-Modell dieses nachgerüsteten Amps festlegen",
+"No valid delay record in this amp yet – upload one preset with HFD first, so Fusion Master can keep its device value.": "Noch kein gültiger Delay-Eintrag in diesem Amp – zuerst ein Preset mit HFD hochladen, damit Fusion Master den Gerätewert übernehmen kann."
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',

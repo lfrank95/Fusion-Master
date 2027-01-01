@@ -722,7 +722,10 @@ async function ampUpload(C, plan, n, U = UP) {
       fpePack(plan); if (plan.metaWarn.length) toast(plan.metaWarn.join(' · '), 1); }
     have = await upState(C, n);
     // delay record: bytes 10–11 are a per-device constant (FA253 c2 42, FA252 96 45) – keep the amp's own; keep its value for ways this preset doesn't have
-    if (have.dly && have.dly[2] === 0x63 && have.dly[3] === 0x64) { plan.dly[10] = have.dly[10]; plan.dly[11] = have.dly[11]; plan.ch.forEach((c, k) => { if (!c) { plan.dly[4 + 2 * k] = have.dly[4 + 2 * k]; plan.dly[5 + 2 * k] = have.dly[5 + 2 * k]; } }); }
+    { let src = have.dly && have.dly[2] === 0x63 && have.dly[3] === 0x64 ? have.dly : null; // this slot empty? the constant is per device, so take it from another preset of the same amp
+      for (let m = 1; m <= 3 && !src; m++) if (m !== n) { const d = await upRead(C, DLY_ADDR(m), false, 12); if (d[2] === 0x63 && d[3] === 0x64) src = d; }
+      if (src) { plan.dly[10] = src[10]; plan.dly[11] = src[11]; plan.ch.forEach((c, k) => { if (!c) { plan.dly[4 + 2 * k] = src[4 + 2 * k]; plan.dly[5 + 2 * k] = src[5 + 2 * k]; } }); }
+      else if (ampModel(C) !== 'FA253') throw new Error(_t('No valid delay record in this amp yet – upload one preset with HFD first, so Fusion Master can keep its device value.')); }
     const raw = C.st.raw, ampFir = !!(raw[31] >> (n - 1) & 1), ampIn = !ampFir && !!(raw[27 + n] & 0x80);
     const full = !!plan.isFir !== ampFir || (!plan.isFir && !plan.keepInFir && !!plan.inFir !== ampIn); // mode change: rewrite everything
     W = { full,
