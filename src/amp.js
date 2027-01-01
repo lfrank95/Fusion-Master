@@ -414,7 +414,7 @@ function ampFiltText(d) {
 
 
 // ================= Live control (writes to the amp) =================
-const ampChans = C => { const m = ((C && C.info && C.info.model) || '').match(/FA\d\d([123])/i); return m ? +m[1] : 0; }; // FA25x/FA12x/FA50x: last digit = amp channels; 0 = unknown (OEM)
+const ampChans = C => { const am = ampFusionModel(C); if (am === 'DSP3-213') return 3; const m = am.match(/FA\d\d([123])/i); return m ? +m[1] : 0; }; // FA25x/FA12x/FA50x: last digit = amp channels; 0 = unknown (OEM)
 async function ampCheckValid(C = AMP) { // a preset is valid when the biquad records of the amp's channels are valid (HFD leaves unused DSP outputs alone)
   C.valid = {}; const nw = ampChans(C) || 1;
   for (let n = 1; n <= 3; n++) { let ok = true;
@@ -532,6 +532,29 @@ const INFIR_REC = n => 0x0420 + 0x40 * (n - 1), INFIR_NAME = n => 0x0200 + 0x80 
 // FPE data: the last 2 KB of a preset's FIR area – unused in both 3×1500 and 1×4500 mode (HFD doesn't erase it in 4500 mode, so always check it against the FIR checksums)
 // Only the FA253 has been tested. For other models ask once per session and model before writing anything.
 const TESTED_MODELS = ['FA253'], UNTESTED = {};
+// retrofitted amps (DSP id 'OEM DSP3-213') don't say which Fusion they are: the user tells us once, it's kept per serial and in the amp's FPE block
+const AMP_MODELS = ['FA251', 'FA252', 'FA253', 'FA501', 'FA502', 'FA503', 'FA122', 'FA123', 'DSP3-213'];
+const ampIsOem = C => !!(C && C.info && /OEM/i.test(C.info.model || '') && !/FA\d/i.test(C.info.model || ''));
+const ampFusionModel = C => { if (!C || !C.info) return ''; const m = (C.info.model || '').match(/FA\d+/i); return m ? m[0].toUpperCase() : (ampIsOem(C) && ampMeta(C).ampModel) || ''; };
+function ampModelCheck(C) { // after the presets are read: take the model from the FPE block, or ask
+  if (!ampIsOem(C) || !ampDsp213(C)) return; const m = ampMeta(C);
+  const f = [1, 2, 3].map(n => { const P = C.presets && C.presets[n]; return P && P.fpe && P.fpe.amp && P.fpe.amp.m; }).find(x => AMP_MODELS.includes(x));
+  if (f) { if (m.ampModel !== f) { m.ampModel = f; ampSetMeta(C, m); wsStripRender(); } return; }
+  if (!m.ampModel) ampModelAsk(C);
+}
+function ampModelAsk(C) {
+  const el = $('#amDlg'); if (!el) return; const cur = ampMeta(C).ampModel || '';
+  el.innerHTML = `<div class="dlg" role="dialog" aria-label="${_t('Which Fusion amp is this?')}"><div class="dh"><b>${_t('Which Fusion amp is this?')}</b><span class="sp"></span><button class="ghost" id="amX" aria-label="${_t('Close')}">×</button></div>
+    <p>${_t('AMP_MODEL_NOTE', { s: esc(C.info.serial || ''), m: esc(C.info.model || '') })}</p>
+    <div class="amsel">${AMP_MODELS.map(x => `<label><input type="radio" name="amM" value="${x}" ${x === cur ? 'checked' : ''}> ${x === 'DSP3-213' ? _t('bare DSP3-213 module (3 outputs)') : x}</label>`).join('')}</div>
+    <p class="muted">${_t(metaOn() ? 'It is written into the amp with the next upload.' : 'It is stored in this browser; with “Write FPE data to the amp – filters and speaker group (test)” switched on (Amp tab, upload) it also goes into the amp with the next upload.')}</p>
+    <div class="row"><span class="sp"></span><button id="amLater">${_t('Later')}</button><button class="pri" id="amOk">${_t('Save')}</button></div></div>`;
+  el.hidden = false;
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'amOk') { const v = (el.querySelector('input[name=amM]:checked') || {}).value; if (!v) { toast(_t('Please pick a model')); return; }
+      const m = ampMeta(C); m.ampModel = v; ampSetMeta(C, m); ampCheckValid(C).then(() => { wsStripRender(); renderAmp(); }); toast(`${ampShort ? ampShort(C) : C.info.serial}: ${v}`); }
+    if (b.id === 'amOk' || b.id === 'amLater' || b.id === 'amX') { el.hidden = true; el.innerHTML = ''; } };
+}
 const ampModel = C => ((C && C.info && C.info.model || '').match(/FA\d+/i) || [''])[0].toUpperCase();
 const ampTested = C => TESTED_MODELS.includes(ampModel(C));
 // same DSP as the FA253: DSP3-213 with 3 outputs × 1500 taps, 4500-tap input FIR, firmware 5.81+ (FA252, retrofitted amps, bare modules)
@@ -679,7 +702,7 @@ async function upState(C, n) { // what's in slot n? (checksum records, names, de
   return r; }
 const upStr = b => { let s = ''; for (const c of b) { if (!c || c === 0xff) break; s += String.fromCharCode(c); } return s; };
 const upRecOk = (r, crc) => !!r && r[3] === 0x63 && (r[0] | r[1] << 8) === crc;
-const upMetaKey = o => o ? JSON.stringify({ x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
+const upMetaKey = o => o ? JSON.stringify({ am: (o.amp && o.amp.m) || null, x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
 // Upload one preset. Only writes what differs from the amp (the amp's checksums vs. the new state).
 // U: progress object (the global UP for the Amp tab, or one per amp when uploading in parallel)
 async function ampUpload(C, plan, n, U = UP) {
@@ -693,6 +716,7 @@ async function ampUpload(C, plan, n, U = UP) {
     { const o = 4 + 12 * (n - 1); plan.dly[10] = C.dly[o + 10]; plan.dly[11] = C.dly[o + 11]; } // leave the unknown field as it is (it's amp-specific)
     if (plan.metaObj) { const o = plan.metaObj, w = wsOf(C.info.serial); o.t = new Date().toISOString(); o.amp = { s: C.info.serial, r: (ampMeta(C).role || ''), n: ampNameOf(C) || '' };
       if (ampMeta(C).spk) o.spk = ampMeta(C).spk;
+      if (ampIsOem(C) && ampMeta(C).ampModel) o.amp.m = ampMeta(C).ampModel; // retrofitted amp: remember which Fusion it is
       if (w) { o.g = wsGroupMeta(w); o.pid = wsPid(w); o.rev = ((w.rev = w.rev || {})[n] || 0) + 1; if (plan.h) o.h = plan.h; else if (w === WS.cur && plan.pIdx >= 0) o.h = wsPHash(wsVariant(w, C, plan.pIdx)); }
       if (plan.lim) o.lim = plan.lim;
       fpePack(plan); if (plan.metaWarn.length) toast(plan.metaWarn.join(' · '), 1); }

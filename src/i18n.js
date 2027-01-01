@@ -861,7 +861,16 @@ const I18N_DE = {
 "Copied – paste it into your message": "Kopiert – in die Nachricht einfügen",
 "The amp is in use by another program or tab – close the Hypex Filter Design (and other Fusion Master tabs), then try again.": "Der Amp wird von einem anderen Programm oder Tab benutzt – Hypex Filter Design (und andere Fusion-Master-Tabs) schließen und nochmal versuchen.",
 "The amp did not answer – unplug and replug the USB cable (or switch the amp off and on) and try again.": "Der Amp hat nicht geantwortet – USB-Kabel ab- und wieder anstecken (oder Amp aus- und einschalten) und nochmal versuchen.",
-"Please send the details below to the Fusion Master author.": "Bitte die Details an den Autor von Fusion Master schicken."
+"Please send the details below to the Fusion Master author.": "Bitte die Details an den Autor von Fusion Master schicken.",
+"Which Fusion amp is this?": "Welcher Fusion-Amp ist das?",
+"AMP_MODEL_NOTE": "Dieses Gerät ({s}) meldet sich als „{m}“ – ein Fusion-Amp mit nachgerüstetem DSP. Welches Modell es ist, verrät es nicht. Fusion Master braucht das für die Zahl der Kanäle (z. B. FA252 = 2). Das Modell steht auf dem Typenschild auf der Rückseite.",
+"bare DSP3-213 module (3 outputs)": "einzelnes DSP3-213-Modul (3 Ausgänge)",
+"It is written into the amp with the next upload.": "Es wird beim nächsten Hochladen in den Amp geschrieben.",
+"It is stored in this browser; with “Write FPE data to the amp – filters and speaker group (test)” switched on (Amp tab, upload) it also goes into the amp with the next upload.": "Es wird in diesem Browser gespeichert; mit eingeschaltetem „FPE-Daten in den Amp schreiben – Filter und Lautsprechergruppe (Test)“ (Amp-Tab, Hochladen) kommt es beim nächsten Hochladen auch in den Amp.",
+"Later": "Später",
+"Save": "Speichern",
+"Please pick a model": "Bitte ein Modell wählen",
+"Set the Fusion model of this retrofitted amp": "Fusion-Modell dieses nachgerüsteten Amps festlegen"
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',
@@ -885,6 +894,7 @@ const I18N_EN = {
 "VX_DONE_NOTE": "Only the project in the editor was changed. Save it or upload it to the amp as usual – a running preset is never written.",
 "VX_ONE_SPK": "Other speakers show up here once their amps are connected or they have a config of their own. Compatible: same speaker model or same amp module.",
 "DSP213_WARN": "Test version: {m} has the same DSP as the FA253 (DSP3-213, 3 × 1500 taps, firmware 5.81+) but hasn't been confirmed with Fusion Master yet.\n\nWriting very likely works the same way. To be safe: save your config in HFD first and test at low level. HFD can restore everything at any time.\n\nWrite? (Applies until the page is reloaded.)",
+"AMP_MODEL_NOTE": "This device ({s}) reports itself as “{m}” – a Fusion amp with a retrofitted DSP. It doesn't say which model it is. Fusion Master needs this for the number of channels (e.g. FA252 = 2). You'll find the model on the type plate at the back.",
 "UNTESTED_WARN": "Caution: {m} hasn't been tested with Fusion Master – only the FA253 has.\n\nMemory layout, channel count and checksums may differ on other models. At worst a wrong or incomplete preset ends up in the amp, it discards it or plays a way wrong. Test at low level without precious drivers first, and keep an HFD config at hand to restore it.\n\nWrite anyway? (Applies until the page is reloaded.)",
 "FPE_META_TIP": "Test: writes Fusion Master data into the free last 2 KB of each slot's FIR area – FIR recipes, limiter and the speaker group (which amps belong together). FIR presets need way 3 for it; in IIR presets the area is unused anyway. Use “Check memory” to see whether the amp leaves it alone."
 };

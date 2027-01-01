@@ -206,7 +206,7 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
 #emptyAmp{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--ln)}#emptyAmp .act{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 /* link dialog */
 #wsDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}
-#wsDlg[hidden]{display:none}
+#wsDlg[hidden]{display:none}#amDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:21;display:flex;align-items:flex-start;justify-content:center;padding-top:14vh}#amDlg[hidden]{display:none}#amDlg .dlg{max-width:460px}#amDlg p{margin:8px 0;font-size:13px;line-height:1.5}.amsel{display:grid;grid-template-columns:repeat(3,auto);gap:6px 18px;margin:10px 0;font-size:13px}.amsel label{display:flex;gap:6px;align-items:center;cursor:pointer}.amsel label:last-child{grid-column:1/-1}.oemset{font-style:normal;margin-left:6px;color:var(--ac);cursor:pointer}
 #vxDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding-top:6vh;overflow:auto}#vxDlg[hidden]{display:none}
 .vxd{width:600px;max-height:86vh;overflow:auto}.vxs{font-size:12px;color:var(--mu)}.vxs .on{color:#7cc0f2;font-weight:600}.vxs .ok{color:var(--tx)}
 .vxb{background:#0f1317;border:1px solid var(--ln);border-radius:7px;padding:7px 10px;display:flex;flex-direction:column;gap:4px}.vxb ol{margin:2px 0 0 18px;padding:0;font-size:12px}.vxb p{margin:0}
@@ -325,6 +325,7 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
 <div id="wsDlg" hidden></div>
 <div id="rewDlg" hidden></div>
 <div id="vxDlg" hidden></div>
+<div id="amDlg" hidden></div>
 <script>
 /*DSP*/
 /*APP*/

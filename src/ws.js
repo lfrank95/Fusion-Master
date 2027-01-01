@@ -140,7 +140,7 @@ async function wsAutoRead(C) {
   if (!C.dev) return;
   try { for (const n of [1, 2, 3]) { C.reading = _t('Reading preset {n} of 3 from {a} …', { n, a: ampRole(C) + ' · ' + ampShort(C) }); wsStripRender(); C.busy = true; await ampReadOne(C, n); C.busy = false; } }
   catch (e) { C.busy = false; C.reading = null; toast(`${ampRole(C)}: ${_t('reading presets')} – ${e.message}`, 1); wsStripRender(); return; }
-  C.reading = null; try { wsGroupFromAmp(C); } catch (e) {} const w = wsOf(serOf(C)); if (!w) { wsStripRender(); return; }
+  C.reading = null; try { wsGroupFromAmp(C); } catch (e) {} try { ampModelCheck(C); } catch (e) {} const w = wsOf(serOf(C)); if (!w) { wsStripRender(); return; }
   let note = '', took = false;
   await wsWith(w, async () => {
     let fresh = false;
@@ -226,7 +226,7 @@ function wsStripRender() {
   const rows = grp.map(M => { const i = AMPS.indexOf(M), mu = ampEff(M) & 7;
     return `<tr class="${M === C ? 'sel' : ''}"><td><select data-role="${i}" aria-label="${_t('Role')}">${ROLES.map(r => `<option ${r === ampRole(M) ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
       <td><input class="anm" data-aname="${i}" value="${esc(ampNameOf(M))}" placeholder="${esc('…' + serOf(M).slice(-4))}" aria-label="${_t('Name of this amp')}"></td>
-      <td><button class="ghost amb" data-asel="${i}" title="${esc(serOf(M))}${many ? ' · ' + _t('reference amp for “take from amp” and the Amp tab') : ''}"><span class="mono">${esc(ampModule(M))} · ${esc(serOf(M).slice(-4))}</span>${M.info && M.info.caps ? `<small class="mono" title="${esc((M.info.dsp || '') + ' · ' + M.info.caps.outs + ' out · FIR ' + M.info.caps.taps.join('/') + ' + ' + M.info.caps.inTaps)}"> fw ${esc(M.info.caps.fw)}</small>` : ''}${ampTested(M) ? '' : ` <i class="bad" title="${_t('untested model – writing at your own risk')}">⚠</i>`}</button></td>
+      <td><button class="ghost amb" data-asel="${i}" title="${esc(serOf(M))}${many ? ' · ' + _t('reference amp for “take from amp” and the Amp tab') : ''}"><span class="mono">${esc(ampModule(M))} · ${esc(serOf(M).slice(-4))}</span>${ampIsOem(M) ? `<i class="oemset" data-amset="${i}" title="${_t('Set the Fusion model of this retrofitted amp')}">✎</i>` : ''}${M.info && M.info.caps ? `<small class="mono" title="${esc((M.info.dsp || '') + ' · ' + M.info.caps.outs + ' out · FIR ' + M.info.caps.taps.join('/') + ' + ' + M.info.caps.inTaps)}"> fw ${esc(M.info.caps.fw)}</small>` : ''}${ampTested(M) ? '' : ` <i class="bad" title="${_t('untested model – writing at your own risk')}">⚠</i>`}</button></td>
       <td class="mono">P${M.st.preset}${mu ? ` <i class="mb" title="${_t('A way is muted')}">M</i>` : ''}</td>
       <td><input class="n" data-vol="${i}" value="${show(M.st.vol, 1)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Volume')}"> <small>dB</small></td>
       <td><input class="n" data-gd="${i}" value="${show(ampGd(M) / 1000, 3)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Master delay')}"> <small>ms</small></td>
@@ -302,6 +302,7 @@ async function wsVolSet(M, v) { if (!M || !M.st) return; return ampWriteStatus((
 function wsBind() {
   const el = $('#ampStrip'); if (!el || el._b) return; el._b = 1;
   el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.asel != null && e.target.closest('[data-amset]')) { const M = AMPS[+e.target.closest('[data-amset]').dataset.amset]; if (M) ampModelAsk(M); return; }
     if (b.dataset.asel != null) { wsSelectAmp(AMPS[+b.dataset.asel]); return; }
     if (b.dataset.wsel != null) { const w = WS.list.find(x => x.id === b.dataset.wsel), a = w ? wsAmps(w) : []; if (a.length) wsSelectAmp(a.includes(AMP) ? AMP : a.sort((x, y) => ROLES.indexOf(ampRole(x)) - ROLES.indexOf(ampRole(y)))[0]); return; }
     if (b.id === 'wsAdd') { ampConnect(true).then(wsSync); return; }
@@ -415,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => { wsBind(); wsDlgBind(); });
 function wsFirLib() { const o = {}; if (S.model) S.model.presets.forEach(p => p.channels.forEach(ch => { if (p.apptype === '1' && ch.fir && ch.fir.src === 'gen') { const sp = firSpec(p, ch), k = 'h' + firSig(sp); o[k] = sp; } })); return o; }
 
 // ---------- Speaker model per amp, copying presets between speakers ----------
-const ampModule = C => (C && C.info && C.info.model) || '';
+const ampModule = C => { const i = C && C.info; if (!i) return ''; return ampIsOem(C) && ampMeta(C).ampModel ? `${ampMeta(C).ampModel} (OEM)` : (i.model || ''); };
 const metaOf = ser => ampMetaAll()[ser] || {};
 function wsInfo(w) { // model(s) and amp module(s) of a speaker (remembered ones too, for members that aren't connected)
   const spk = new Set(), mod = new Set(), roles = [];
