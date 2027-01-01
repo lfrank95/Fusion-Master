@@ -611,8 +611,12 @@ function inFirPlan(p) { if (p.apptype === '1' || !p.infir || !p.infir.loaded) re
 const modeAmp = (C, n) => !C || !C.st ? '?' : (C.st.raw[31] >> (n - 1) & 1) ? 'FIR 3×1500' : (C.st.raw[27 + n] & 0x80) ? `IIR + ${_t('input FIR')}${C.st.raw[27 + n] & 0x08 ? '' : ' (' + _t('off') + ')'}` : 'IIR';
 const modeEd = p => p.apptype === '1' ? 'FIR 3×1500' : p.infir && p.infir.loaded ? `IIR + ${_t('input FIR')}${p.infir.enabled ? '' : ' (' + _t('off') + ')'}` : 'IIR';
 const inFirWarn = (C, n, p) => C && C.st && !(C.st.raw[31] >> (n - 1) & 1) && (C.st.raw[27 + n] & 0x80) && !(p.apptype !== '1' && p.infir && p.infir.loaded) && p.infir ? '\n' + _t("Note: slot {n} in the amp has an input FIR (4500 taps). The editor preset doesn't – it will be switched off.", { n }) : '';
-function ampEncode(p) { const plan = ampEncode0(p); plan.pIdx = S.model ? S.model.presets.indexOf(p) : -1; plan.inFir = inFirPlan(p); plan.keepInFir = !p.infir && p.apptype !== '1'; if (metaOn() && (!plan.isFir || plan.fir[2])) { // FIR: needs way 3 (the FPE block sits behind its taps); IIR: the whole FIR area is free
+function ampEncode(p, C) { const plan = ampFitPlan(ampEncode0(p), C); plan.pIdx = S.model ? S.model.presets.indexOf(p) : -1; plan.inFir = inFirPlan(p); plan.keepInFir = !p.infir && p.apptype !== '1'; if (metaOn() && (!plan.isFir || plan.fir[2] || plan.nWays < 3)) { // FIR: needs way 3 (the FPE block sits behind its taps); IIR: the whole FIR area is free
     plan.metaObj = (plan.isFir && fpeMetaObj(p, plan)) || { v: 3, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, fs: S.fs, cfg: S.fileName || '', cn: p.channels.map(c => c.name), ways: [] }; fpePack(plan); } return plan; }
+function ampFitPlan(plan, C) { // an amp with fewer channels gets only its ways, like HFD writes them (FA252: ways 1–2)
+  const nw = C ? ampChans(C) : 0; plan.nWays = nw && nw < 3 ? nw : 3; plan.dropped = [];
+  for (let k = plan.nWays; k < 3; k++) { if (plan.ch[k]) plan.dropped.push(`${k + 1} (${plan.ch[k].name})`); plan.ch[k] = null; plan.fir[k] = null; plan.names[k] = ''; }
+  return plan; }
 function ampEncode0(p) { // editor preset → bytes, exactly as HFD writes them
   writeDoc(); const R = S.refs[p.index], fs = 93750, isFir = p.apptype === '1';
   const val = (o, k) => { const e = [...o.children].find(c => c.tagName === k); return e ? num(e.getAttribute('value')) : NaN; };
@@ -641,7 +645,8 @@ function ampEncode0(p) { // editor preset → bytes, exactly as HFD writes them
 }
 function ampValidate(plan) { // checks before anything gets written
   const T = [], ok = (name, pass, info) => T.push({ name, pass: !!pass, info: info || '' });
-  ok(_t('Three ways present'), plan.ch.every(Boolean), plan.ch.map(c => c ? c.name : '–').join(' / '));
+  const nw = plan.nWays || 3;
+  ok(nw === 3 ? _t('Three ways present') : _t('{n} ways present (amp has {n} channels)', { n: nw }), plan.ch.slice(0, nw).every(Boolean), plan.ch.slice(0, nw).map(c => c ? c.name : '–').join(' / ') + (plan.dropped && plan.dropped.length ? ' · ' + _t('not uploaded: way {w}', { w: plan.dropped.join(', ') }) : ''));
   if (plan.isFir) plan.fir.forEach((F, k) => { if (!F) return; const z = F.data.slice(0, 6000).every(b => b === 0); ok(_t('Way {k}: FIR not empty', { k: k + 1 }), !z, z ? _t('all 1500 coefficients are 0 – the way would be silent') : ''); });
   if (plan.inFir) { const z = plan.inFir.data.slice(0, 18000).every(b => b === 0); ok(_t('Input FIR not empty'), !z, z ? _t('all 4500 coefficients are 0') : plan.inFir.name); }
   if (plan.metaObj) ok(_t('FPE filter data'), true, [plan.meta ? _t('main block') + ' ' + plan.meta.length + ' B' : '', ...(plan.ext || []).map((b, k) => b ? `${_t('Way')} ${k + 1}: ${b.length} B` : ''), ...(plan.metaWarn || [])].filter(Boolean).join(' · '));
@@ -737,8 +742,8 @@ async function ampUpload(C, plan, n, U = UP) {
       inFir: !!(!plan.isFir && plan.inFir && (full || !upRecOk(have.inFir, plan.inFir.crc) || plan.inFir.name !== have.inName)) };
     W.meta = !!(plan.meta && (plan.isFir ? W.fir[2] || upMetaKey(have.meta) !== upMetaKey(plan.mainObj) : full || upMetaKey(have.meta) !== upMetaKey(plan.mainObj)));
     W.mx = [0, 1].map(k => !!(plan.isFir && plan.meta && plan.ext && plan.ext[k] && (W.fir[k] || fpeWKey(have.ext && have.ext[k]) !== fpeWKey(plan.extObj[k])))); // way 1/2 blocks: rewritten with their taps, or alone (second sector of the way)
-    W.metaOnly = W.meta && plan.isFir && !W.fir[2]; // way-3 FIR unchanged: only rewrite its second sector (end of the taps + FPE data)
-    W.metaIir = W.meta && !plan.isFir; // IIR: the sector holding the FPE block is otherwise unused – erase it and write the block
+    W.metaOnly = W.meta && plan.isFir && !W.fir[2] && !!plan.fir[2]; // way-3 FIR unchanged: only rewrite its second sector (end of the taps + FPE data)
+    W.metaIir = W.meta && (!plan.isFir || !plan.fir[2]); // IIR, or a 2-channel amp without way 3: the sector holding the FPE block is otherwise unused – erase it and write the block
     const p27 = plan.isFir ? 0x77 : plan.inFir ? (0x80 | (plan.inFir.on ? 0x08 : 0)) : plan.keepInFir ? (raw[27 + n] & 0x88) : 0;
     W.flags = full || raw[27 + n] !== p27 || !!(raw[31] >> (n - 1) & 1) !== !!plan.isFir;
     const any = W.bq || W.dly || W.fir.some(Boolean) || W.name.some(Boolean) || W.inFir || W.meta || W.mx.some(Boolean) || W.flags;
@@ -851,11 +856,11 @@ function renderUpload() {
   $('#upSrc').onchange = e => { UP.src = +e.target.value; UP.report = null; renderUpload(); };
   $('#upTgt').onchange = e => { UP.tgt = +e.target.value; renderUpload(); };
   $('#upMeta').onchange = e => { store.set('metaWrite', e.target.checked); UP.report = null; UP.plan = null; renderUpload(); wsStripRender(); };
-  $('#upCheck').onclick = () => { try { UP.plan = ampEncode(S.model.presets[src]); UP.report = ampValidate(UP.plan); } catch (e) { UP.report = [{ name: _t('Encoding'), pass: false, info: e.message }]; } renderUpload(); };
+  $('#upCheck').onclick = () => { try { UP.plan = ampEncode(S.model.presets[src], AMP); UP.report = ampValidate(UP.plan); } catch (e) { UP.report = [{ name: _t('Encoding'), pass: false, info: e.message }]; } renderUpload(); };
   $('#upGo').onclick = () => { const P = S.model.presets[src];
     if (!ampUntestedOk([C])) return;
     if (!confirm(_t('Write preset {p} ({m}) from the config into “{a}”, slot {n}?', { p: P.index, m: modeEd(P), a: ampNameOf(C) || C.info.serial, n: tgt }) + '\n\n' + _t('Only what differs from the amp gets written. The amp is muted meanwhile.') + inFirWarn(C, tgt, P))) return;
-    UP.plan = ampEncode(P); UP.report = ampValidate(UP.plan); if (!UP.report.every(t => t.pass)) { renderUpload(); return; }
+    UP.plan = ampEncode(P, AMP); UP.report = ampValidate(UP.plan); if (!UP.report.every(t => t.pass)) { renderUpload(); return; }
     UP.srcIdx = +P.index === tgt ? src : null; ampUpload(C, UP.plan, tgt); };
 }
 
@@ -912,7 +917,7 @@ async function ampImport(C, n, fresh, quiet) {
   const ad = isFir ? firAutoAll(S.model, (pp, cc) => pp === p) : []; 
   S.pi = S.model.presets.indexOf(p); commit(); renderAll();
   // cross-check: re-encode the editor preset and compare with the amp
-  let worst = 0; try { const pl = ampEncode(p); pl.ch.forEach((c, k) => { if (!c) return; c.coefs.forEach((a, i) => { const b = P.ch[k].bq[i]; [b.b2, b.b1, b.b0, b.a2, b.a1].forEach((v, j) => worst = Math.max(worst, Math.abs(v - a[j]))); }); }); } catch (e) { warn.push(_t('cross-check:') + ' ' + e.message); }
+  let worst = 0; try { const pl = ampEncode(p, AMP); pl.ch.forEach((c, k) => { if (!c) return; c.coefs.forEach((a, i) => { const b = P.ch[k].bq[i]; [b.b2, b.b1, b.b0, b.a2, b.a1].forEach((v, j) => worst = Math.max(worst, Math.abs(v - a[j]))); }); }); } catch (e) { warn.push(_t('cross-check:') + ' ' + e.message); }
   const okTxt = worst < 2e-6 ? _t('identical') : `max Δ ${worst.toExponential(1)}`;
   if (!quiet) toast((ad.length ? `${_t('FPE FIR recognised')} (${ad.join(', ')}) · ` : '') + _t('Preset {n} from “{a}” in the editor ({m})', { n, a: ampNameOf(C) || C.info.serial, m: isFir ? 'FIR' : 'IIR' }) + ` · ${_t('cross-check')} ${okTxt} · ${_t('Ctrl+Z undoes it')}${warn.length ? ' · ' + _t('{n} notes', { n: warn.length }) : ''}`, worst >= 2e-6 || warn.length > 0);
   if (warn.length) console.warn(warn.join('\n'));

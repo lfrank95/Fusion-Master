@@ -185,7 +185,7 @@ function wsEncodeFor(w, C, idx, n) { // ampEncode reads coefficients from the do
   const P = S.model.presets[idx], v = wsVariant(w, C, idx), keep = P.channels.map(ch => [ch.gain, ch.delay]), gd = P.gdelay;
   try { P.channels.forEach((ch, k) => { ch.gain = v.channels[k].gain; ch.delay = v.channels[k].delay; });
     if (C.dly) { const o = 4 + 12 * (n - 1); P.gdelay = Math.round((C.dly[o] | C.dly[o + 1] << 8) * 1e6 / 93750); } // keep the amp's master delay
-    return ampEncode(P);
+    return ampEncode(P, C);
   } finally { P.channels.forEach((ch, k) => { ch.gain = keep[k][0]; ch.delay = keep[k][1]; }); P.gdelay = gd; writeDoc(); }
 }
 async function wsUpload() { // strip button: push the current preset to every amp of this speaker that differs, in parallel

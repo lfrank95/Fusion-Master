@@ -1002,6 +1002,8 @@ const I18N_DE = {
   'linear phase · check pre-ringing': 'linearphasig · Pre-Ringing prüfen',
   'of': 'von',
   '{w}: the measurement is within ±1.5 dB – nothing to correct': '{w}: die Messung liegt innerhalb ±1,5 dB – nichts zu korrigieren',
+  '{n} ways present (amp has {n} channels)': '{n} Wege vorhanden (Amp hat {n} Kanäle)',
+  'not uploaded: way {w}': 'nicht hochgeladen: Weg {w}',
 };
 const I18N_EN = {
   'XO_NOTE': 'Coupled: both sides of a transition share frequency and alignment, one row is enough. Separate: set low-pass and high-pass on their own, e.g. for asymmetric transitions. Σ = sum of both ways at the mean transition frequency relative to the louder way, Δφ = phase difference there (electrical, without the drivers).',
