@@ -19,7 +19,7 @@ const DSP = (() => {
   }
   function magAt(num, a, f, fs) { const h = biquadH(num, a, f, fs); return Math.hypot(h[0], h[1]); }
   const LP_K = 0.9985036404567; // empirical, from an HFD file (LP2: DC gain -0.013 dB)
-  const TYPES = ['ftUnity', 'ftHighPass2', 'ftLowPass2', 'ftBoostCut', 'ftLowShelf', 'ftHighShelf', 'ftLT'];
+  const TYPES = ['ftUnity', 'ftHighPass2', 'ftLowPass2', 'ftBoostCut', 'ftLowShelf', 'ftHighShelf', 'ftLT', 'ftLowShelf1', 'ftHighShelf1'];
   // flt: {type, f, gain, q}; returns b[3], a[2] (Hypex sign convention: y = b.x + a1 y1 + a2 y2) + metadata
   function design(flt, fs) {
     const { type } = flt, f = +flt.f, g = +flt.gain, Q = +flt.q;
@@ -48,6 +48,13 @@ const DSP = (() => {
       const a = mz(fp, Q, fs), c = mz(fz, Q, fs), num = [1, -c[0], -c[1]];
       const b0 = Math.pow(10, g / 40) / magAt(num, a, f, fs); // HFD: |H(f)| = half the gain in dB
       return { b: num.map(x => x * b0), a, sconst: low ? 1 : Math.pow(10, g / 20), spoles: 2, szeros: 2 };
+    }
+    if (type === 'ftLowShelf1' || type === 'ftHighShelf1') { // 1st-order shelf (as VituixCAD: f = half the gain in dB); bilinear, prewarped at f
+      const G = Math.pow(10, g / 20), r = Math.sqrt(G), K = 1 / Math.tan(Math.PI * f / fs), low = type === 'ftLowShelf1';
+      // analogue, s normalised to f: high (G s + r)/(s + r), low (s + r)/(s + 1/r)
+      const n0 = low ? K + r : G * K + r, n1 = low ? r - K : r - G * K, d0 = low ? K + 1 / r : K + r, d1 = low ? 1 / r - K : r - K;
+      const mag = fr => { const x = fr / f; return low ? Math.hypot(x, r) / Math.hypot(x, 1 / r) : Math.hypot(G * x, r) / Math.hypot(x, r); }; // exact, for the FIR
+      return { b: [n0 / d0, n1 / d0, 0], a: [-d1 / d0, 0], sconst: 1, spoles: 1, szeros: 1, fpeOnly: true, mag };
     }
     if (type === 'ftLT') { // Linkwitz transform in one biquad: zeros = existing resonance (f, Q), poles = target (fp, qp), unity HF gain
       const fp = +flt.fp, qp = +flt.qp, a = mz(fp, qp, fs), c = mz(f, Q, fs), num = [1, -c[0], -c[1]];
