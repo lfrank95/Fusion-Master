@@ -237,7 +237,7 @@ function xoBind() {
   chans.addEventListener('click', e => {
     const q = e.target.closest('[data-fq]'); if (q) { S.view.fq = q.dataset.fq; renderAll(); return; }
     const x = e.target.closest('[data-xsub]'); if (x) { uiSub('xo'); return; }
-    const c = e.target.closest('[data-wc]'); if (c && !e.target.closest('input,button,select,label')) { const k = +c.dataset.wc; if (k !== S.ci) { commit(); S.ci = k; $('#ltCh').value = k; renderAll(); } return; }
+    const c = e.target.closest('[data-wc]'); if (c && !e.target.closest('input,button,select,label')) { const k = +c.dataset.wc; if (k !== S.ci || !c.classList.contains('on')) { commit(); S.ci = k; $('#ltCh').value = k; renderAll(); } return; }
     const b = e.target.closest('[data-xa]'); if (!b || b.disabled) return; const p = S.model.presets[S.pi], k = +b.dataset.xk, i = +b.dataset.xi, a = b.dataset.xa;
     if (a === 'en') { const q2 = p.channels[k].bq[i]; setField(k, i, 'enabled', !q2.enabled); commit(); renderAll(); return; }
     if (a === 'lin') { xoApply(b, (pp, kk, ii) => linSet(pp, kk, ii, b.dataset.xv === '1')); return; }

@@ -549,10 +549,10 @@ select.dd.ddh{display:none}
 body[data-view="p"] #app,body[data-view="p"] #empty,body[data-view="p"] #drv,body[data-view="p"] #amp,body[data-view="l"] #app,body[data-view="l"] #empty{display:none!important}
 
 /* ---- way cards as tabs of the filter list ---- */
-.wcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:0;align-items:end;position:relative;z-index:2}
+.wcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:0;align-items:stretch;position:relative;z-index:2}
 .wcard{border-radius:11px;padding:13px 16px;cursor:pointer;border:1px solid var(--ln);border-top:3px solid var(--c);background:var(--p1);display:flex;flex-direction:column;gap:9px;margin-bottom:12px;transition:transform .12s,box-shadow .12s,border-color .12s}
 .wcard:not(.on):hover{border-color:#3a4553;border-top-color:var(--c);background:#141a20;box-shadow:0 6px 18px rgba(0,0,0,.35);transform:translateY(-2px)}
-.wcard.on{background:#161c22;border-color:var(--c);border-bottom-color:#161c22;border-radius:11px 11px 0 0;margin-bottom:-1px;box-shadow:none;padding-bottom:15px}
+.wcard.on{background:#161c22;border-color:var(--c);border-bottom-color:#161c22;border-radius:11px 11px 0 0;margin-bottom:-1px;box-shadow:none}
 .wcard.quiet{opacity:.6}
 .wch{margin-bottom:0;gap:9px}.wch i{width:10px;height:10px}.wch .name{font-size:16px;max-width:190px}.wch small{overflow:hidden;text-overflow:ellipsis;min-width:0}.wch small{font-size:12px}
 .wdr{font-size:12.5px;color:#c3ccd5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2847,7 +2847,7 @@ function chHTML(p, ch, k) {
   const g = lc && p.apptype === '1' && fir.src === 'gen' ? genFir(p, ch) : null;
   const gen = lc && p.apptype === '1' && fir.src === 'gen';
   const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-xa="autoeq" title="${_t('Suggest correction filters from the loaded measurement')}">${_t('From measurement …')}</button><span class="sp"></span>
-    <span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">IIR ${u} / ${mx}${own.size ? ' · ' + _t('{n} of them crossover', { n: [...own].filter(i => !(p.apptype === '1' && ch.fir && ch.bq[i].lin) && ch.bq[i].enabled).length }) : ''}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>
+    <span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">IIR ${u} / ${mx}${(() => { const n = [...own].filter(i => !(p.apptype === '1' && ch.fir && ch.bq[i].lin) && ch.bq[i].enabled).length; return n ? ' · ' + _t('{n} of them crossover', { n }) : ''; })()}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>
     ${lc ? `<span class="mono muted">FIR ${p.apptype === '1' ? `${linRows(p, ch)} · ${fir.maxtaps || 1500} Taps` : _t('off (IIR mode)')}</span>` : ''}</div>`;
   const body = fq === 'eq' ? '' : `<div class="fltw"><div class="fltl">${(rows.length ? table : `<p class="muted">${_t('No corrections.')}</p>`) + xoOwnedNote(p, k) + adds}</div><aside class="insp" id="insp" aria-label="${_t('Selected filter')}"></aside></div>`;
   const meas = fq === 'eq' ? '' : `<div class="fir"><b>${_t('Measurement')}</b> ${mk ? `<span class="file" title="${esc(mk.name)}">${esc(mk.name)}</span><span class="mono muted">${mk.kind}${mk.phase ? '' : ' ' + _t('without phase')}</span><span class="seg" title="${_t('Was the driver measured through the Fusion with the preset active at the time (with filters) or without filters (raw)?')}"><button class="sm ${mk.withFilt ? 'on' : ''}" data-act="measFilt">${_t('with filters')}</button><button class="sm ${mk.withFilt ? '' : 'on'}" data-act="measRaw">${_t('raw')}</button></span><button class="sm ghost" data-act="measClear">×</button>` : `<span class="muted">${_t('REW: frequency response (.frd/.txt) or impulse response (.txt)')}</span><button class="sm" data-act="measLoad">${_t('load')}</button>`}</div>
@@ -6699,7 +6699,7 @@ function xoBind() {
   chans.addEventListener('click', e => {
     const q = e.target.closest('[data-fq]'); if (q) { S.view.fq = q.dataset.fq; renderAll(); return; }
     const x = e.target.closest('[data-xsub]'); if (x) { uiSub('xo'); return; }
-    const c = e.target.closest('[data-wc]'); if (c && !e.target.closest('input,button,select,label')) { const k = +c.dataset.wc; if (k !== S.ci) { commit(); S.ci = k; $('#ltCh').value = k; renderAll(); } return; }
+    const c = e.target.closest('[data-wc]'); if (c && !e.target.closest('input,button,select,label')) { const k = +c.dataset.wc; if (k !== S.ci || !c.classList.contains('on')) { commit(); S.ci = k; $('#ltCh').value = k; renderAll(); } return; }
     const b = e.target.closest('[data-xa]'); if (!b || b.disabled) return; const p = S.model.presets[S.pi], k = +b.dataset.xk, i = +b.dataset.xi, a = b.dataset.xa;
     if (a === 'en') { const q2 = p.channels[k].bq[i]; setField(k, i, 'enabled', !q2.enabled); commit(); renderAll(); return; }
     if (a === 'lin') { xoApply(b, (pp, kk, ii) => linSet(pp, kk, ii, b.dataset.xv === '1')); return; }
