@@ -42,14 +42,66 @@ function firViewHTML(p) {
       <div class="flgs">${I.map(k => { const f = p.channels[k].fir; if (!f || f.src !== 'gen') return ''; const m = f.meth || 'tukey';
         return `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc((FIR_METHODS[m] || m).replace(/^.*· /, ''))}${m === 'kaiser' ? ' β ' + show(f.beta || 8, 1) : m === 'tukey' ? ' ' + show(f.taper, 2) : ''} · ${esc(p.channels[k].name)}</span>`; }).join('')}</div>
       <div class="fvh"><b id="firTapsT">${_t('Taps · {w}', { w: esc(p.channels[S.ci].name) })}</b><span class="muted">${_t('impulse response of the FIR, centre at tap {c} = {t} ms', { c: (p.channels[S.ci].fir ? p.channels[S.ci].fir.maxtaps || 1500 : 1500) >> 1, t: show(firLatMs(p), 1) })}</span></div><canvas id="firTaps" height="110" aria-label="${_t('Taps')}"></canvas>
-      <p class="muted">${_t('Wide window (Tukey): steeper, more pre-ringing. Narrow window (Kaiser, Blackman): softer, less pre-ringing.')}</p></section></div>`;
+      <p class="muted">${_t('Wide window (Tukey): steeper, more pre-ringing. Narrow window (Kaiser, Blackman): softer, less pre-ringing.')}</p></section></div>
+  ${firImpHTML(p)}`;
 }
+// ---- impulse of every way (IIR + FIR together), so the pre-ringing before the peak can be seen ----
+function firImpHTML(p) { const m = S.view.fimp === 'lin' ? 'lin' : 'db', sum = !!S.view.fimpSum, I = wayIdx(p);
+  return `<section class="fpane fimp"><div class="fvh"><b>${_t('Impulse')}</b><span class="muted" id="firImpT" title="${_t('Every curve is scaled to its own peak.')}">${_t('whole way (IIR and FIR), 0 ms = peak of {w}', { w: sum ? _t('the sum') : esc(p.channels[S.ci].name) })}</span><span class="sp"></span>
+    ${I.map(k => `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc(p.channels[k].name)}</span>`).join('')}<span class="flg"><i class="dash"></i>${_t('Sum')}</span>
+    <span class="seg"><button class="sm ${m === 'db' ? 'on' : ''}" data-fimp="db" title="${_t('Envelope in dB: shows even faint pre-ringing')}">dB</button><button class="sm ${m === 'lin' ? 'on' : ''}" data-fimp="lin">${_t('linear')}</button></span>
+    <label class="swl"><input type="checkbox" data-fimpsum ${sum ? 'checked' : ''}><span class="sw ${sum ? 'on' : ''}"><i></i></span>${_t('Sum')}</label></div>
+    <canvas id="firImp" height="280" aria-label="${_t('Impulse')}"></canvas>
+    <p class="muted" id="firImpInfo"></p></section>`; }
+const impCache = {};
+function firImpData(p) { // per way: impulse and envelope on a common time axis
+  const key = JSON.stringify([p.channels, p.apptype, p.gdelay, S.fs, Object.keys(S.firData).length]); if (impCache.key === key) return impCache.d;
+  const fr = linFreqs(), N = LIN.N, ref = Math.min(...p.channels.map(ch => chLatency(p, ch)));
+  const fade = f => f < 20000 ? 1 : f > 23000 ? 0 : 0.5 * (1 + Math.cos(Math.PI * (f - 20000) / 3000));
+  const ir = spec => { const re = new Float64Array(N), im = new Float64Array(N), ar = new Float64Array(N), ai = new Float64Array(N);
+    for (let k = 0; k <= N / 2; k++) { const w = fade(fr[k]), a = spec[k][0] * w, b = spec[k][1] * w; re[k] = a; im[k] = b; if (k > 0 && k < N / 2) { re[N - k] = a; im[N - k] = -b; ar[k] = 2 * a; ai[k] = 2 * b; } }
+    im[0] = 0; im[N / 2] = 0; ar[0] = re[0]; ar[N / 2] = re[N / 2]; fft(re, im, true); fft(ar, ai, true); // analytic signal → envelope
+    const env = new Float64Array(N); for (let n = 0; n < N; n++) env[n] = Math.hypot(ar[n], ai[n]); return { h: re, env }; };
+  const I = wayIdx(p), W = {}, specs = {}; I.forEach(k => { specs[k] = elecResp(p, { ...p.channels[k], mute: false }, fr, ref, 0); W[k] = ir(specs[k]); });
+  const sumS = fr.map((_, i) => I.reduce((a, k) => [a[0] + specs[k][i][0], a[1] + specs[k][i][1]], [0, 0])), Sum = ir(sumS);
+  impCache.key = key; return impCache.d = { W, Sum, N, I }; }
+function firImpDraw(p) {
+  const c = fcv('firImp'); if (!c) return; const { x, w, h } = c, D = firImpData(p), db = S.view.fimp !== 'lin', sum = !!S.view.fimpSum;
+  const R = sum ? D.Sum : D.W[S.ci] || D.W[D.I[0]]; if (!R) return;
+  const M = D.N, at = (a, n) => a[((n % M) + M) % M]; // the impulse is circular: what comes before sample 0 sits at the end
+  let P = 0, pm = 0; for (let n = 0; n < M; n++) if (Math.abs(R.h[n]) > pm) { pm = Math.abs(R.h[n]); P = n; } if (P > M / 2) P -= M;
+  const pk = r => { if (!r.pk) { let a = 0, b = 0; for (let n = 0; n < M; n++) { a = Math.max(a, Math.abs(r.h[n])); b = Math.max(b, r.env[n]); } r.pk = [a || 1, b || 1]; } return r.pk; }; // each curve against its own peak
+  const t0 = -9, t1 = 5, L = 48, Rr = 12, T = 10, B = 24, n0 = P + Math.round(t0 / 1000 * S.fs), n1 = P + Math.round(t1 / 1000 * S.fs);
+  const tx = n => L + (w - L - Rr) * (n - n0) / (n1 - n0), FL = -80, MONO = '10px ui-monospace, Consolas, monospace';
+  const ty = db ? v => T + (h - T - B) * Math.min(1, -v / -FL) : v => T + (h - T - B) * (0.5 - v * 0.47);
+  // pre-ringing area
+  x.fillStyle = 'rgba(240,192,74,.07)'; x.fillRect(L, T, tx(P) - L, h - T - B);
+  x.font = MONO; x.fillStyle = '#c9a54c'; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText(_t('pre-ringing'), L + 6, T + 4);
+  x.fillStyle = '#7d8896'; x.textAlign = 'right'; x.fillText(_t('ringing after'), w - Rr - 6, T + 4);
+  x.textBaseline = 'middle';
+  if (db) for (let v = 0; v >= FL; v -= 20) { const y = Math.round(ty(v)) + .5; x.strokeStyle = v === 0 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - Rr, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(v + ' dB', L - 4, y); }
+  else { [1, 0.5, 0, -0.5, -1].forEach(v => { const y = Math.round(ty(v)) + .5; x.strokeStyle = v === 0 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - Rr, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(show(v, 1), L - 4, y); }); }
+  x.textAlign = 'center'; x.textBaseline = 'top';
+  for (let ms = t0; ms <= t1; ms++) { const X = Math.round(tx(P + ms / 1000 * S.fs)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(ms + ' ms', X, h - B + 6); }
+  const plot = (r, col, lw, dash) => { x.save(); x.beginPath(); x.rect(L, T, w - L - Rr, h - T - B); x.clip(); x.strokeStyle = col; x.lineWidth = lw; x.setLineDash(dash || []); x.beginPath();
+    for (let n = n0; n <= n1; n++) { const v = db ? 20 * Math.log10(Math.max(1e-9, at(r.env, n) / pk(r)[1])) : at(r.h, n) / pk(r)[0], X = tx(n), Y = ty(v); n === n0 ? x.moveTo(X, Y) : x.lineTo(X, Y); } x.stroke(); x.restore(); };
+  D.I.forEach(k => { if (k !== S.ci || sum) plot(D.W[k], CH_COL[k % 6] + (sum ? '70' : '90'), 1.1); });
+  if (!sum) plot(D.W[S.ci], CH_COL[S.ci % 6], 1.8); else plot(D.Sum, '#e9edf1', 1.8, [5, 3]);
+  // numbers for the reference curve: where the pre-ringing starts (−40 dB) and its strongest wave before the main flank
+  let on = null; for (let n = P - Math.round(0.009 * S.fs); n < P; n++) if (at(R.env, n) > pk(R)[1] * 0.01) { on = n; break; }
+  let zc = P; while (zc > P - Math.round(0.009 * S.fs) && at(R.env, zc - 1) >= pk(R)[1] * 0.5) zc--; /* main lobe: envelope within −6 dB of the peak … */ while (zc > P - Math.round(0.009 * S.fs) && Math.sign(at(R.h, zc - 1)) === Math.sign(at(R.h, P))) zc--; /* … and its whole first swing */ let wv = 0, wn = null; for (let n = P - Math.round(0.009 * S.fs); n < zc; n++) if (Math.abs(at(R.h, n)) > wv) { wv = Math.abs(at(R.h, n)); wn = n; }
+  if (on != null && on < zc) { const X = Math.round(tx(on)) + .5; x.save(); x.strokeStyle = '#f0c04a'; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.restore(); }
+  const nm = sum ? _t('Sum') : p.channels[S.ci].name, inf = $('#firImpInfo'), hd = $('#firImpT'); if (hd) hd.textContent = _t('whole way (IIR and FIR), 0 ms = peak of {w}', { w: sum ? _t('the sum') : nm });
+  if (inf) inf.textContent = on != null && on < zc && wn != null
+    ? _t('{w}: pre-ringing above −40 dB from {t} ms before the peak · strongest pre-wave {d} dB at {u} ms', { w: nm, t: show((P - on) / S.fs * 1000, 1), d: show(20 * Math.log10(wv / pm), 0), u: show((wn - P) / S.fs * 1000, 2) })
+    : _t('{w}: no pre-ringing above −40 dB', { w: nm }); }
 function fcv(id) { const c = $('#' + id); if (!c) return null; if (!c.dataset.h) c.dataset.h = c.getAttribute('height'); // the canvas height attribute becomes the backing size below, so keep the CSS height apart
   const w = c.clientWidth, h = +c.dataset.h, d = devicePixelRatio || 1;
   if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.height = h + 'px'; } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return { x, w, h }; }
 function firDraw() {
   if (!S.model || (S.view.sub || 'flt') !== 'fir') return; const p = S.model.presets[S.pi]; if (p.apptype !== '1') return;
   const I = wayIdx(p), MONO = '10px ui-monospace, Consolas, monospace';
+  try { firImpDraw(p); } catch (e) { console.error('FIRIMP', e); }
   // pre-ringing per frequency vs. threshold
   { const c = fcv('firPr'); if (c) { const { x, w, h } = c, L = 44, R = 10, T = 8, B = 22, fx = f => L + (w - L - R) * Math.log(f / 100) / Math.log(200), series = [];
     I.forEach(k => { const ch = p.channels[k], g = firCoefs(p, ch); if (!g || !g.c.length || (ch.fir.src === 'gen' && !g.lin)) return; series.push([preRing(g.key, g.c).curve, CH_COL[k % 6], k === S.ci ? 2.2 : 1.2]); });
@@ -85,7 +137,9 @@ window.addEventListener('resize', () => { if ((S.view && S.view.sub) === 'fir') 
       p.channels.forEach((c, k2) => { if (k2 === k || !c.fir || c.fir.src !== 'gen') return; c.fir.meth = src.meth; c.fir.taper = src.taper; c.fir.beta = src.beta; }); }
     return r; }; }
 document.addEventListener('DOMContentLoaded', () => { const chans = $('#chans'); if (!chans) return;
+  chans.addEventListener('click', e => { const b = e.target.closest('[data-fimp]'); if (b) { S.view.fimp = b.dataset.fimp; renderAll(); } });
   chans.addEventListener('change', e => { const t = e.target;
+    if (t.hasAttribute('data-fimpsum')) { S.view.fimpSum = t.checked; renderAll(); return; }
     if (t.hasAttribute('data-firsame')) { store.set('firSame', t.checked); if (t.checked && S.model) { const p = S.model.presets[S.pi], ch = p.channels[S.ci]; if (ch.fir && ch.fir.src === 'gen') setField(S.ci, null, 'firMeth', ch.fir.meth || 'tukey'); commit(); } renderAll(); return; }
     if (t.dataset.k === 'firTaper' || t.dataset.k === 'firBeta') requestAnimationFrame(renderAll); }); });
 
@@ -145,6 +199,10 @@ const presetLabel = p => p.name ? `${p.index} · ${p.name}` : 'Preset ' + p.inde
 
 // ---------- German for this module and the new parts of the crossover views ----------
 Object.assign(I18N_DE, {
+  'whole way (IIR and FIR), 0 ms = peak of {w}': 'ganzer Weg (IIR + FIR) · 0 ms = Spitze von {w}', 'the sum': 'der Summe', 'linear': 'linear', 'Envelope in dB: shows even faint pre-ringing': 'Hüllkurve in dB: zeigt auch leises Vorschwingen',
+  'pre-ringing': 'Vorschwingen', 'Every curve is scaled to its own peak.': 'Jede Kurve ist auf ihre eigene Spitze bezogen.', 'ringing after': 'Nachschwingen',
+  '{w}: pre-ringing above −40 dB from {t} ms before the peak · strongest pre-wave {d} dB at {u} ms': '{w}: Vorschwingen über −40 dB ab {t} ms vor der Spitze · stärkste Vorwelle (vor der Hauptspitze) {d} dB bei {u} ms',
+  '{w}: no pre-ringing above −40 dB': '{w}: kein Vorschwingen über −40 dB',
   'Ways': 'Wege', 'Woofer': 'Tieftöner', 'Midrange': 'Mitteltöner', 'Tweeter': 'Hochtöner', 'Subwoofer': 'Subwoofer', 'Full range': 'Breitbänder', 'no driver named': 'kein Chassis eingetragen',
   'Click: open the filter list of {w}': 'Klick: Filterliste von {w} öffnen', 'edited below': 'wird unten bearbeitet', 'Edit filters': 'Filter bearbeiten', 'no corrections': 'keine Korrekturen', 'No corrections.': 'Keine Korrekturen.',
   'From the crossover:': 'Dazu aus der Weiche:', 'edit in the crossover view': 'im Reiter Weiche bearbeiten', 'coupled with {w}': 'gekoppelt mit {w}', 'Low-pass': 'Tiefpass', 'High-pass': 'Hochpass', '{n} of them crossover': '{n} davon Weiche', 'inverted': 'invertiert', 'normal': 'normal',
