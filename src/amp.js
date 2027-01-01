@@ -414,10 +414,11 @@ function ampFiltText(d) {
 
 
 // ================= Live control (writes to the amp) =================
-async function ampCheckValid(C = AMP) { // a preset is valid when all three biquad records are valid (plus the FIR records if FIRs are loaded)
-  C.valid = {};
+const ampChans = C => { const m = ((C && C.info && C.info.model) || '').match(/FA\d\d([123])/i); return m ? +m[1] : 0; }; // FA25x/FA12x/FA50x: last digit = amp channels; 0 = unknown (OEM)
+async function ampCheckValid(C = AMP) { // a preset is valid when the biquad records of the amp's channels are valid (HFD leaves unused DSP outputs alone)
+  C.valid = {}; const nw = ampChans(C) || 1;
   for (let n = 1; n <= 3; n++) { let ok = true;
-    for (let k = 0; k < 3; k++) { const r = await ampReadC(C, 0x0404 + 0x40 * (n - 1) + 4 * k, 0, 4); if (r[3] !== 0x63) ok = false; }
+    for (let k = 0; k < nw; k++) { const r = await ampReadC(C, 0x0404 + 0x40 * (n - 1) + 4 * k, 0, 4); if (r[3] !== 0x63) ok = false; }
     C.valid[n] = ok; }
 }
 function ampStatusPacket(C = AMP) { // current status as a write packet, the way HFD does it: byte 1 = 00, byte 26 = 00, live data from byte 40 dropped
@@ -696,6 +697,8 @@ async function ampUpload(C, plan, n, U = UP) {
       if (plan.lim) o.lim = plan.lim;
       fpePack(plan); if (plan.metaWarn.length) toast(plan.metaWarn.join(' · '), 1); }
     have = await upState(C, n);
+    // delay record: bytes 10–11 are a per-device constant (FA253 c2 42, FA252 96 45) – keep the amp's own; keep its value for ways this preset doesn't have
+    if (have.dly && have.dly[2] === 0x63 && have.dly[3] === 0x64) { plan.dly[10] = have.dly[10]; plan.dly[11] = have.dly[11]; plan.ch.forEach((c, k) => { if (!c) { plan.dly[4 + 2 * k] = have.dly[4 + 2 * k]; plan.dly[5 + 2 * k] = have.dly[5 + 2 * k]; } }); }
     const raw = C.st.raw, ampFir = !!(raw[31] >> (n - 1) & 1), ampIn = !ampFir && !!(raw[27 + n] & 0x80);
     const full = !!plan.isFir !== ampFir || (!plan.isFir && !plan.keepInFir && !!plan.inFir !== ampIn); // mode change: rewrite everything
     W = { full,
@@ -718,13 +721,14 @@ async function ampUpload(C, plan, n, U = UP) {
       // 1. mute (bit 7); the active preset stays as it is
       let p = statusPacketOf(C); p[6] |= 0x80; await ampSendC(C, [...p], [0x05]); muted = true; step(_t('muted'));
       // 2. biquads (one shared sector for all three ways) + delays
-      if (W.bq) for (let k = 0; k < 3; k++) { const c = plan.ch[k];
+      // ways the preset doesn't have (2-channel amps) are skipped like HFD does: no record change, their pages stay erased
+      if (W.bq) { let first = true; for (let k = 0; k < 3; k++) { const c = plan.ch[k]; if (!c) continue;
         await upSmall(C, BQ_REC(n, k) + 3, [0xff]);
-        if (k === 0) await upErase(C, BQ_ADDR(n, 0));
+        if (first) await upErase(C, BQ_ADDR(n, 0));
         await upPage(C, BQ_ADDR(n, k), c.bq.slice(0, 256)); step(_t('way {k}: page {p}', { k: k + 1, p: 1 }));
         await upPage(C, BQ_ADDR(n, k) + 256, c.bq.slice(256, 512)); step(_t('way {k}: page {p}', { k: k + 1, p: 2 }));
-        if (k === 0) await upSmall(C, DLY_ADDR(n), plan.dly);
-        await upSmall(C, BQ_REC(n, k), [c.crc & 255, c.crc >> 8, 0, 0x63]); step(_t('way {k}: checksum set', { k: k + 1 })); }
+        if (first) await upSmall(C, DLY_ADDR(n), plan.dly); first = false;
+        await upSmall(C, BQ_REC(n, k), [c.crc & 255, c.crc >> 8, 0, 0x63]); step(_t('way {k}: checksum set', { k: k + 1 })); } }
       else if (W.dly) { await upSmall(C, DLY_ADDR(n), plan.dly); step('Delays'); }
       // 3. FIR per way – only the changed ones
       for (let k = 0; k < 3; k++) { if (!W.fir[k]) continue; const F = plan.fir[k], A = FIR_ADDR(n, k);
@@ -788,7 +792,7 @@ async function ampUpload(C, plan, n, U = UP) {
 async function ampVerify(C, plan, n) {
   if (UP.running) return; UP.running = true; UP.msg = _t('checking …'); UP.prog = 1; renderUpload(); C.busy = true; const verify = []; let verr = null;
   try {
-    for (let k = 0; k < 3; k++) { const b = await upRead(C, BQ_ADDR(n, k), true, 304), r = await upRead(C, BQ_REC(n, k), false, 4);
+    for (let k = 0; k < 3; k++) { if (!plan.ch[k]) continue; const b = await upRead(C, BQ_ADDR(n, k), true, 304), r = await upRead(C, BQ_REC(n, k), false, 4);
       verify.push({ what: `${_t('Way')} ${k + 1} Biquads`, ok: b.every((x, i) => x === plan.ch[k].bq[i]) && r[3] === 0x63 && (r[0] | r[1] << 8) === plan.ch[k].crc }); }
     if (plan.isFir) for (let k = 0; k < 3; k++) { const F = plan.fir[k]; if (!F) continue; const b = await upRead(C, FIR_ADDR(n, k), true, 6000), r = await upRead(C, FIR_REC(n, k), false, 4);
       verify.push({ what: `${_t('Way')} ${k + 1} FIR`, ok: b.every((x, i) => x === F.data[i]) && r[3] === 0x63 && (r[0] | r[1] << 8) === F.crc }); }
