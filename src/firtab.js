@@ -132,7 +132,9 @@ function pnEdit(b) {
   const w = document.createElement('span'); w.className = 'tab on pned'; w.dataset.p = b.dataset.p; w.append(box); b.replaceWith(w); b = w;
   document.body.appendChild(tip); const r = b.getBoundingClientRect(); tip.style.left = Math.max(6, Math.min(r.left, innerWidth - 290)) + 'px'; tip.style.top = (r.bottom + 8) + 'px'; tip.style.setProperty('--ax', '18px');
   let done = false; const end = ok => { if (done) return; done = true; tip.remove();
-    if (ok) { const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, PN_MAX); if (v !== (p.name || '')) { if (v) p.name = v; else delete p.name; commit(); } }
+    if (ok) { const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, PN_MAX); if (v !== (p.name || '')) { if (v) p.name = v; else delete p.name;
+      if (typeof WS !== 'undefined') WS.list.forEach(w => { if (w === WS.cur) return; const M = w.ctx && w.ctx.model, q = M && M.presets.find(x => x.index === p.index); if (q) { if (v) q.name = v; else delete q.name; } }); // the same name in every model of the system
+      commit(); } }
     renderAll(); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
   inp.addEventListener('blur', () => end(true)); inp.addEventListener('click', e => e.stopPropagation()); inp.focus(); inp.select();

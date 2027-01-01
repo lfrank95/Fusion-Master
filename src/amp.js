@@ -170,7 +170,7 @@ async function ampReadOne(C, n, prog) { // read one preset: biquads, delays, che
       }
       try { const h = await upRead(C, META_ADDR(n), true, 32); if (h[0] === 0x46 && h[1] === 0x50 && h[2] === 0x45 && h[3] === 0x31) { const L = h[4] | h[5] << 8; P.fpe = await fpeReadExt(C, n, fpeMetaParse(L + 8 <= 32 ? h : await upRead(C, META_ADDR(n), true, L + 8)));
         if (P.fpe && P.fpe.spk && !ampMeta(C).spk) { const m = ampMeta(C); m.spk = P.fpe.spk; ampSetMeta(C, m); }
-        if (P.fpe) fpeOutAdopt(C, P.fpe); } } catch (e) {} // adopt the speaker model from the amp if none is set here yet
+        if (P.fpe) { fpeOutAdopt(C, P.fpe); fpeInstAdopt(C, P.fpe); } } } catch (e) {} // adopt the speaker model from the amp if none is set here yet
       try { const r = await ampReadC(C, INFIR_REC(n), 0, 4), f = C.st ? C.st.raw[27 + n] : 0;
         if (!firMode && r[3] === 0x63 && (f & 0x80)) { const nb = await ampReadC(C, INFIR_NAME(n), 0, 32); let nm = ''; for (const x of nb) { if (!x || x === 0xff) break; nm += String.fromCharCode(x); }
           const raw = await upRead(C, FIR_ADDR(n, 0), true, 18000), crc = ampCrc(raw), c = []; for (let i = 4499; i >= 0; i--) c.push(q824(raw, i * 4));
@@ -698,7 +698,7 @@ async function upState(C, n) { // what's in slot n? (checksum records, names, de
   return r; }
 const upStr = b => { let s = ''; for (const c of b) { if (!c || c === 0xff) break; s += String.fromCharCode(c); } return s; };
 const upRecOk = (r, crc) => !!r && r[3] === 0x63 && (r[0] | r[1] << 8) === crc;
-const upMetaKey = o => o ? JSON.stringify({ pn: o.pn || '', xu: o.xu || null, out: o.out || null, am: (o.amp && o.amp.m) || null, x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
+const upMetaKey = o => o ? JSON.stringify({ inst: o.inst || null, pn: o.pn || '', xu: o.xu || null, out: o.out || null, am: (o.amp && o.amp.m) || null, x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
 // Upload one preset. Only writes what differs from the amp (the amp's checksums vs. the new state).
 // U: progress object (the global UP for the Amp tab, or one per amp when uploading in parallel)
 async function ampUpload(C, plan, n, U = UP) {
@@ -714,6 +714,7 @@ async function ampUpload(C, plan, n, U = UP) {
       if (ampMeta(C).spk) o.spk = ampMeta(C).spk;
       if (plan.pName) o.pn = plan.pName; if (plan.unl) o.xu = plan.unl; // preset name, transitions separated by hand
       { const out = fpeOut(C); if (out) o.out = out; } // what the setup assistant recorded per output (driver name, role)
+      { const am = ampMeta(C), ins = {}; if (typeof am.trim === 'number') ins.t = am.trim; if (typeof am.dly === 'number') ins.d = Math.round(am.dly); if (am.inv) ins.i = 1; if (am.meq && am.meq.bands && am.meq.bands.length) ins.e = am.meq.bands.map(b => [b.enabled ? 1 : 0, b.f, b.gain, b.q]); if (Object.keys(ins).length) o.inst = ins; } // this speaker's trim, delay, polarity, master EQ
       if (ampIsOem(C) && ampMeta(C).ampModel) o.amp.m = ampMeta(C).ampModel; // retrofitted amp: remember which Fusion it is
       if (w) { o.g = wsGroupMeta(w); o.pid = wsPid(w); o.rev = ((w.rev = w.rev || {})[n] || 0) + 1; if (plan.h) o.h = plan.h; else if (w === WS.cur && plan.pIdx >= 0) o.h = wsPHash(wsVariant(w, C, plan.pIdx)); }
       if (plan.lim) o.lim = plan.lim;
@@ -892,7 +893,7 @@ async function ampImport(C, n, fresh, quiet) {
       if (d.type === 'ftUnity' || d.type === '?') bq.push(Object.assign(base, { enabled: false, type: 'ftUnity', f: 1000, gain: 0, q: 0.707 }));
       else { if (d.err > 1e-5) warn.push(`${ch.name} BQ${i + 1}: ${_t('decoding inexact')}`); bq.push(Object.assign(base, { enabled: true, type: d.type, f: d.f, gain: d.gain || 0, q: d.q }, d.type === 'ftLT' ? { fp: d.fp, qp: d.qp } : {})); } });
     ch.bq = bq; detectXO(ch); ch.bq.forEach(b => b.link = undefined);
-    ch.gain = Math.round(20 * Math.log10(Math.abs(gk)) * 100) / 100; ch.invert = gk < 0;
+    ch.gain = Math.round(20 * Math.log10(Math.abs(gk)) * 100) / 100; ch.invert = (gk < 0) !== !!ampMeta(C).inv; // the speaker's own polarity flip is not part of the model
     ch.delay = Math.round(A.delay * 1e6 / fs);
     if (isFir && ch.fir && A.fir) { const key = `amp:${C.info.serial}:${n}:${k}`; S.firData[key] = A.fir.c.slice();
       Object.assign(ch.fir, { src: 'file', key, loaded: true, enabled: !!(flags >> k & 1), n: 1500, file: A.fir.name || `Amp_${ch.name}.txt` });
@@ -959,3 +960,8 @@ function fpeOutAdopt(C, f) { // another browser wrote it: take it over where not
   if (!Array.isArray(f.out)) return; const m = ampMeta(C); let ch = false;
   f.out.forEach((x, k) => { if (!x || !m.out[k]) return; if (x.d && !m.out[k].drv) { m.out[k].drv = String(x.d).slice(0, 40); ch = true; } if (x.w && !m.out[k].way) { m.out[k].way = x.w; ch = true; } });
   if (ch && !m.setup) m.setup = Date.now(); if (ch) ampSetMeta(C, m); }
+function fpeInstAdopt(C, f) { // trim, delay, polarity and master EQ of this speaker, written by another browser
+  const x = f.inst; if (!x || typeof x !== 'object') return; const m = ampMeta(C); let ch = false;
+  if (typeof x.t === 'number' && typeof m.trim !== 'number') { m.trim = x.t; ch = true; } if (typeof x.d === 'number' && typeof m.dly !== 'number') { m.dly = x.d; ch = true; }
+  if (x.i && m.inv == null) { m.inv = true; ch = true; } if (Array.isArray(x.e) && !m.meq) { m.meq = { on: true, bands: x.e.slice(0, 6).map(a => ({ type: 0, enabled: !!a[0], f: +a[1] || 1000, gain: +a[2] || 0, q: +a[3] || 1 })) }; ch = true; }
+  if (ch) ampSetMeta(C, m); }
