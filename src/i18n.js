@@ -850,7 +850,18 @@ const I18N_DE = {
 "FIR way {k}, second sector: erased": "FIR Weg {k}, zweiter Sektor: gelöscht",
 "FPE data way {k} written": "FPE-Daten Weg {k} geschrieben",
 "Output level (peak, dBFS)": "Ausgangspegel (Spitze, dBFS)",
-"DSP213_WARN": "Testversion: {m} hat dasselbe DSP wie der FA253 (DSP3-213, 3 × 1500 Taps, Firmware ab 5.81), ist mit Fusion Master aber noch nicht bestätigt.\n\nSehr wahrscheinlich funktioniert das Schreiben genauso. Sicherheitshalber: vorher die Config in HFD sichern, zuerst leise testen. Mit HFD lässt sich jederzeit alles zurückspielen.\n\nSchreiben? (Gilt bis zum Neuladen der Seite.)"
+"DSP213_WARN": "Testversion: {m} hat dasselbe DSP wie der FA253 (DSP3-213, 3 × 1500 Taps, Firmware ab 5.81), ist mit Fusion Master aber noch nicht bestätigt.\n\nSehr wahrscheinlich funktioniert das Schreiben genauso. Sicherheitshalber: vorher die Config in HFD sichern, zuerst leise testen. Mit HFD lässt sich jederzeit alles zurückspielen.\n\nSchreiben? (Gilt bis zum Neuladen der Seite.)",
+"Connect Fusion amp": "Fusion-Amp verbinden",
+"Pick your amp in the browser window and click “Connect”.": "Im Browserfenster den Amp auswählen und auf „Verbinden“ klicken.",
+"One amp per click – press “+ Amp” for the next one. Amps you allowed once connect by themselves next time. Close the Hypex Filter Design first.": "Pro Klick ein Amp – für den nächsten „+ Amp“ drücken. Einmal freigegebene Amps verbinden sich beim nächsten Mal von selbst. Vorher den Hypex Filter Design schließen.",
+"is the Hypex Filter Design still open? Close it, unplug/replug USB and try again.": "ist der Hypex Filter Design noch offen? Schließen, USB ab- und wieder anstecken und nochmal versuchen.",
+"No answer to": "Keine Antwort auf",
+"Connecting failed": "Verbinden fehlgeschlagen",
+"Copy details": "Details kopieren",
+"Copied – paste it into your message": "Kopiert – in die Nachricht einfügen",
+"The amp is in use by another program or tab – close the Hypex Filter Design (and other Fusion Master tabs), then try again.": "Der Amp wird von einem anderen Programm oder Tab benutzt – Hypex Filter Design (und andere Fusion-Master-Tabs) schließen und nochmal versuchen.",
+"The amp did not answer – unplug and replug the USB cable (or switch the amp off and on) and try again.": "Der Amp hat nicht geantwortet – USB-Kabel ab- und wieder anstecken (oder Amp aus- und einschalten) und nochmal versuchen.",
+"Please send the details below to the Fusion Master author.": "Bitte die Details an den Autor von Fusion Master schicken."
 };
 const I18N_EN = {
   'TTGT_TIP': 'What the time view shows: at the ear = every way with its flight time to the listening position from “Drivers & directivity” (measured ways converted, unmeasured ones from the driver positions); as under “Convert to” = the choice in the graph; as measured = no conversion.',

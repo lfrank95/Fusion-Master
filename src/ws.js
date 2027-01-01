@@ -212,7 +212,9 @@ function wsTabHTML(g) {
 function wsStripRender() {
   const el = $('#ampStrip'); if (!el) return;
   const live = AMPS.filter(C => C.dev);
-  if (!live.length) { el.hidden = true; return; }
+  if (!live.length) { // nothing connected yet: big connect button (browsers only open the device picker on a click)
+    el.hidden = false; const hid = 'hid' in navigator;
+    el.innerHTML = `<div class="aconn">${hid ? `<button class="pri" id="wsAdd">${_t('Connect Fusion amp')}</button><div><b>${_t('Pick your amp in the browser window and click “Connect”.')}</b><br><small>${_t('One amp per click – press “+ Amp” for the next one. Amps you allowed once connect by themselves next time. Close the Hypex Filter Design first.')}</small></div>` : `<b>${_t('WebHID is missing – please use Chrome or Edge')}</b>`}</div>${CONN_ERR.length ? `<div class="cerr"><b>${_t('Connecting failed')}:</b> ${esc(CONN_ERR.map(x => `${x.dev}${x.step ? ' (' + x.step + ')' : ''}: ${x.msg}`).join(' · '))}<br>${esc(CONN_ERR[0].hint)} <button class="sm ghost" id="connCopy">${_t('Copy details')}</button></div>` : ''}`; return; }
   el.hidden = false; wsAssign();
   if (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'checkbox') return; // don't redraw while the user is typing
   const groups = WS.list.map(w => ({ w, a: live.filter(C => w.members.includes(serOf(C))) })).filter(g => g.a.length);
@@ -303,6 +305,7 @@ function wsBind() {
     if (b.dataset.asel != null) { wsSelectAmp(AMPS[+b.dataset.asel]); return; }
     if (b.dataset.wsel != null) { const w = WS.list.find(x => x.id === b.dataset.wsel), a = w ? wsAmps(w) : []; if (a.length) wsSelectAmp(a.includes(AMP) ? AMP : a.sort((x, y) => ROLES.indexOf(ampRole(x)) - ROLES.indexOf(ampRole(y)))[0]); return; }
     if (b.id === 'wsAdd') { ampConnect(true).then(wsSync); return; }
+    if (b.id === 'connCopy') { const t = connDetails(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(_t('Copied – paste it into your message')), () => prompt(_t('Copy details'), t)); return; }
     if (b.id === 'wsCpl') { wsDlgOpen(); return; }
     if (b.id === 'wsCopy') { wsCopyOpen(); return; }
     if (b.id === 'wsUp') { wsUpload(); return; }

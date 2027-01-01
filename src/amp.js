@@ -55,9 +55,9 @@ async function ampSetMute(C, bits, mask = 7) {
     while (C.muteWant) { const w = C.muteWant; C.muteWant = null;
       const p = statusPacketOf(C), nb = (p[6] & ~w.mask) | (w.bits & w.mask);
       if (nb === p[6]) continue;
-      p[6] = nb; await ampSendC(C, [...p], [0x05, 0x01]);
+      p[6] = nb; await ampSendC(C, [...p], [0x05]);
       await new Promise(r => setTimeout(r, 150));
-      let st = null; for (let i = 0; i < 4 && !st; i++) { try { st = await ampSendC(C, [0x06, 0x02], [0x05, 0x01], 600); } catch (e) { await new Promise(r => setTimeout(r, 200)); } }
+      let st = null; for (let i = 0; i < 4 && !st; i++) { try { st = await ampSendC(C, [0x06, 0x02], [0x05], 600); } catch (e) { await new Promise(r => setTimeout(r, 200)); } }
       if (st) ampStatusC(C, st);
       if (st && ((C.st.mute ^ nb) & w.mask)) toast(`${ampNameOf(C) || "Amp " + C.info.serial}: ${_t('mute not applied')}`, 1); }
   } catch (e) { toast(`${ampNameOf(C) || "Amp " + C.info.serial}: Mute – ${e.message}`, 1); }
@@ -71,7 +71,7 @@ function ampSendC(C, bytes, expect, ms = 600) {
   if (isW && C.log.length < 4000) C.log.push([Math.round(performance.now()), 'OUT', ampHex(bytes)]);
   const run = () => new Promise((res, rej) => {
     const buf = new Uint8Array(64); buf.set(bytes);
-    const t = setTimeout(() => { C.wait = null; rej(new Error('Keine Antwort auf ' + k)); }, ms);
+    const t = setTimeout(() => { C.wait = null; rej(new Error(_t('No answer to') + ' ' + k)); }, ms);
     C.wait = { expect, res: d => { clearTimeout(t); C.wait = null; res(d); } };
     C.dev.sendReport(0, buf).catch(e => { clearTimeout(t); C.wait = null; rej(e); });
   });
@@ -85,7 +85,7 @@ function ampOnReport(C, e) {
 const ampRead = (...a) => ampReadC(AMP, ...a);
 async function ampReadC(C, addr, bank, len = 32) { // memory read: 65 <len> <addr16 LE> <bank16 LE>, up to 3 tries if there's no answer
   let err; for (let t = 0; t < 3; t++) { try { const d = await ampSendC(C, [0x65, len, addr & 255, addr >> 8, bank & 255, bank >> 8], [0x65, len]); return d.slice(2, 2 + len); }
-    catch (e) { err = e; if (/Blockiert/.test(e.message)) break; C.retries = (C.retries || 0) + 1; await new Promise(r => setTimeout(r, 60)); } }
+    catch (e) { err = e; if (e.message.startsWith(_t('Blocked:'))) break; C.retries = (C.retries || 0) + 1; await new Promise(r => setTimeout(r, 60)); } }
   throw err;
 }
 const ampStr = u => { let s = ''; for (const b of u) { if (!b || b === 0xff) break; s += String.fromCharCode(b); } return s; };
@@ -93,14 +93,17 @@ const ampStr = u => { let s = ''; for (const b of u) { if (!b || b === 0xff) bre
 async function ampOpen(d) { // open the device and add it as its own amp context
   if (AMPS.some(x => x.dev === d)) return AMPS.find(x => x.dev === d);
   const C = newAmp(); C.dev = d;
-  if (!d.opened) await d.open();
-  d.addEventListener('inputreport', e => ampOnReport(C, e));
-  const i1 = await ampSendC(C, [0x06, 0x01], [0x06]);
-  const st = await ampSendC(C, [0x06, 0x02], [0x05, 0x01]);
-  C.lim = await ampSendC(C, [0x06, 0x03], [0x66]);
-  C.dly = await ampSendC(C, [0x06, 0x04], [0x6a]);
-  const nm = await ampSendC(C, [0x03, 0x08], [0x03]);
-  const model = ampStr(await ampReadC(C, 0x0120, 0)), serial = ampStr(await ampReadC(C, 0x0100, 0));
+  let step = 'open', i1, st, nm, model, serial; // step names end up in the error message, so a failed connect says where it stopped
+  try {
+    if (!d.opened) await d.open();
+    d.addEventListener('inputreport', e => ampOnReport(C, e));
+    step = 'info 06 01'; i1 = await ampSendC(C, [0x06, 0x01], [0x06]);
+    step = 'status 06 02'; st = await ampSendC(C, [0x06, 0x02], [0x05]);
+    step = 'limiter 06 03'; C.lim = await ampSendC(C, [0x06, 0x03], [0x66]);
+    step = 'delay 06 04'; C.dly = await ampSendC(C, [0x06, 0x04], [0x6a]);
+    step = 'FIR name 03 08'; nm = await ampSendC(C, [0x03, 0x08], [0x03]);
+    step = 'model 0x0120'; model = ampStr(await ampReadC(C, 0x0120, 0)); step = 'serial 0x0100'; serial = ampStr(await ampReadC(C, 0x0100, 0));
+  } catch (e) { e.step = step; throw e; }
   let dsp = ''; try { dsp = ampStr(await ampReadC(C, 0x0140, 0)); } catch (e) {} // DSP id: empty on stock Fusion amps, set on retrofitted ones (amp id then reads 'OEM …')
   const u16 = o => i1[o] | i1[o + 1] << 8;
   C.info = { raw: ampHex(i1.slice(0, 16)), model, serial, name: ampStr(nm.slice(2)), product: d.productName, dsp: dsp || d.productName || '',
@@ -111,13 +114,20 @@ async function ampOpen(d) { // open the device and add it as its own amp context
   AMPS.push(C); AMPS.sort((x, y) => x.info.serial.localeCompare(y.info.serial)); // stable order by serial number
   ampStartPoll(C); return C;
 }
+let CONN_ERR = []; // last failed connects, shown in the strip with a hint and a copy button for support
+function connHint(e) { const m = `${e.name} ${e.msg}`;
+  if (e.step === 'open' || /NotAllowed|InvalidState|Failed to open/i.test(m)) return _t('The amp is in use by another program or tab – close the Hypex Filter Design (and other Fusion Master tabs), then try again.');
+  if (/No answer|Keine Antwort/.test(m)) return _t('The amp did not answer – unplug and replug the USB cable (or switch the amp off and on) and try again.');
+  return _t('Please send the details below to the Fusion Master author.'); }
+function connDetails() { return ['Fusion Master ' + (typeof FPE_VER !== 'undefined' ? FPE_VER : '') + ' · ' + navigator.userAgent, ...CONN_ERR.map(x => `${x.dev} | step: ${x.step} | ${x.name}: ${x.msg}`), ...AMPS.map(C => `ok: ${C.info.model} / ${C.info.dsp} · ${JSON.stringify(C.info.caps || {})} · raw ${C.info.raw}`)].join('\n'); }
 async function ampConnect(pick) { // pick: open the browser's device picker for another amp
   if (!('hid' in navigator)) { toast(_t('WebHID is missing – please use Chrome or Edge'), 1); return; }
   try {
     let list = (await navigator.hid.getDevices()).filter(d => d.vendorId === 0x345e && !AMPS.some(x => x.dev === d));
     if (pick || !list.length && !AMPS.length) list = list.concat((await navigator.hid.requestDevice({ filters: [{ vendorId: 0x345e }] })).filter(d => !AMPS.some(x => x.dev === d)));
     let last = null, first = null;
-    for (const d of list) { try { last = await ampOpen(d); first = first || last; } catch (e) { toast('USB: ' + e.message, 1); } }
+    CONN_ERR = [];
+    for (const d of list) { try { last = await ampOpen(d); first = first || last; } catch (e) { const x = { dev: d.productName || 'Fusion', step: e.step || '', name: e.name || '', msg: e.message }; x.hint = connHint(x); CONN_ERR.push(x); toast(`USB (${x.dev}${x.step ? ', ' + x.step : ''}): ${e.message} – ${x.hint}`, 1); try { if (d.opened) await d.close(); } catch (y) {} } }
     if (pick && last) AMP = last; else if (!AMP.dev && AMPS.length) AMP = AMPS[0];
     if (last) toast(`${_t('Connected:')} ${AMPS.map(x => ampNameOf(x) || x.info.serial).join(', ')}`);
     else if (pick) toast(_t('No further Fusion selected'));
@@ -133,7 +143,7 @@ function ampStatusC(C, d) {
   const a = C.peak, now = performance.now(); [C.st.inV, C.st.outV].forEach((v, i) => { const db = ampLvl(v); if (!a[i] || db >= a[i].db || now - a[i].t > 1500) a[i] = { db, t: now }; });
 }
 function ampStatusChanged(C) { ampMuteTrack(C); const k = ampHex(C.st.raw.slice(0, 40)); if (k !== C._sk) { C._sk = k; if (typeof limOnStatus === 'function') limOnStatus(C); if (C === AMP) renderCtl(); ampListUpdate(); wsStripRender(); if (C === AMP && S.model && DRV.tab !== 'a') draw(); } }
-function ampStartPoll(C = AMP) { ampStopPoll(C); const tick = async () => { if (!C.dev || C.busy || C.q_pending) return; C.q_pending = true; try { const r = await ampSendC(C, [0x06, 0x02], [0x05, 0x01], 400); if (!C.busy) { ampStatusC(C, r); if (C === AMP) ampMeters(); ampListMeters(C); ampStatusChanged(C); } } catch (e) {} C.q_pending = false; }; C.poll = setInterval(tick, 80); }
+function ampStartPoll(C = AMP) { ampStopPoll(C); const tick = async () => { if (!C.dev || C.busy || C.q_pending) return; C.q_pending = true; try { const r = await ampSendC(C, [0x06, 0x02], [0x05], 400); if (!C.busy) { ampStatusC(C, r); if (C === AMP) ampMeters(); ampListMeters(C); ampStatusChanged(C); } } catch (e) {} C.q_pending = false; }; C.poll = setInterval(tick, 80); }
 function ampStopPoll(C = AMP) { clearInterval(C.poll); C.poll = null; }
 // preset n: biquad pages at 0x10*(n+1) + 2*(way-1), checksum records from 0x0404 + 0x40*(n-1) + 4*(way-1)
 async function ampReadOne(C, n, prog) { // read one preset: biquads, delays, checksums, FIRs
@@ -347,6 +357,7 @@ function bindAmp() {
   $('#ampDisc').onclick = () => ampDisconnect(AMP);
   $('#ampList').onclick = e => { const b = e.target.closest('[data-ai]'); if (!b) return; const C = AMPS[+b.dataset.ai]; if (C && C !== AMP) wsSelectAmp(C); };
   if ('hid' in navigator) setTimeout(() => navigator.hid.getDevices().then(l => { if (l.some(d => d.vendorId === 0x345e)) ampConnect(false); }), 300);
+  setTimeout(() => { if (typeof wsStripRender === 'function') wsStripRender(); }, 0); // show the connect button right away
   $('#ampRead').onclick = () => ampReadPresets(); $('#ampDump').onclick = ampSaveDump;
   if ('hid' in navigator) navigator.hid.addEventListener('disconnect', e => { const C = AMPS.find(x => x.dev === e.device); if (C) { C.dev = null; C.allowWrite = false; ampStopPoll(C); const i = AMPS.indexOf(C); AMPS.splice(i, 1); if (C === AMP) AMP = AMPS[0] || newAmp(); toast(`${_t('Fusion disconnected:')} ${ampNameOf(C) || C.info.serial}`, 1); renderAmp(); wsSync(); } });
 }
@@ -421,11 +432,11 @@ async function ampWriteStatus(mod, label, C = AMP) {
   const presetChange = p[2] !== C.st.raw[2];
   C.wbusy = true; C.busy = true; if (C === AMP) renderCtl(); // pause polling, lock the controls
   try {
-    await ampSendC(C, [...p], [0x05, 0x01]);
+    await ampSendC(C, [...p], [0x05]);
     // after a change the amp sends more status packets (volume ramp; on a preset change the DSP program restarts).
     // so wait first, then read back cleanly and compare.
     await new Promise(r => setTimeout(r, presetChange ? 1500 : 250));
-    let st = null; for (let i = 0; i < 5 && !st; i++) { try { st = await ampSendC(C, [0x06, 0x02], [0x05, 0x01], 600); } catch (e) { await new Promise(r => setTimeout(r, 300)); } }
+    let st = null; for (let i = 0; i < 5 && !st; i++) { try { st = await ampSendC(C, [0x06, 0x02], [0x05], 600); } catch (e) { await new Promise(r => setTimeout(r, 300)); } }
     if (!st) throw new Error(_t('amp stopped responding'));
     ampStatusC(C, st);
     if (presetChange) { try { C.dly = await ampSendC(C, [0x06, 0x04], [0x6a]); C.lim = await ampSendC(C, [0x06, 0x03], [0x66]); C.info.name = ampStr((await ampSendC(C, [0x03, 0x08], [0x03])).slice(2)); } catch (e) {} }
@@ -442,17 +453,17 @@ async function ampSwitchPreset(C, n, quiet) { // like HFD: switch while muted, w
   try {
     let p = statusPacketOf(C); p[2] = n; p[6] |= 0x80;            // switch preset, muted
     C.log.push([Math.round(performance.now()), 'INFO', `preset change → ${n}`]);
-    await ampSendC(C, [...p], [0x05, 0x01], 1500);
+    await ampSendC(C, [...p], [0x05], 1500);
     for (let t = 0; t < 20 && !ok; t++) {                            // wait up to 10 s for the amp to report the new preset
       await sleep(500);
-      try { const r = await ampSendC(C, [0x06, 0x02], [0x05, 0x01], 800); ampStatusC(C, r); ok = r[2] === n; } catch (e) {}
+      try { const r = await ampSendC(C, [0x06, 0x02], [0x05], 800); ampStatusC(C, r); ok = r[2] === n; } catch (e) {}
     }
     if (!ok) throw new Error(_t("amp doesn't report the new preset"));
     try { C.info.name = ampStr((await ampSendC(C, [0x03, 0x08], [0x03], 1500)).slice(2)); C.dly = await ampSendC(C, [0x06, 0x04], [0x6a]); C.lim = await ampSendC(C, [0x06, 0x03], [0x66]); } catch (e) {}
     await sleep(300);
   } catch (e) { err = e; }
   // unmute (even after an error), unless it was muted before
-  if (!keepMute) for (let t = 0; t < 3; t++) { try { const r0 = await ampSendC(C, [0x06, 0x02], [0x05, 0x01], 800); ampStatusC(C, r0); const p = statusPacketOf(C); p[6] &= 0x7f; ampStatusC(C, await ampSendC(C, [...p], [0x05, 0x01], 1500)); break; } catch (e) { await sleep(400); } }
+  if (!keepMute) for (let t = 0; t < 3; t++) { try { const r0 = await ampSendC(C, [0x06, 0x02], [0x05], 800); ampStatusC(C, r0); const p = statusPacketOf(C); p[6] &= 0x7f; ampStatusC(C, await ampSendC(C, [...p], [0x05], 1500)); break; } catch (e) { await sleep(400); } }
   C.wbusy = false; C.busy = false; C._sk = null;
   if (!quiet) toast(err ? `${_t('Preset change:')} ${err.message}` : _t('Preset {n} active', { n }), !!err); renderAmp();
   if (err && quiet) throw err; // only group switching wants the error back
@@ -677,7 +688,7 @@ async function ampUpload(C, plan, n, U = UP) {
   C.busy = true; let muted = false, err = null, have = null, W = null;
   try {
     if (!ampTested(C) && !UNTESTED[C.info.model || '?']) throw new Error(_t('{m} is untested – writing not confirmed', { m: C.info.model || '?' }));
-    C.dly = await ampSendC(C, [0x06, 0x04], [0x6a]); ampStatusC(C, await ampSendC(C, [0x06, 0x02], [0x05, 0x01]));
+    C.dly = await ampSendC(C, [0x06, 0x04], [0x6a]); ampStatusC(C, await ampSendC(C, [0x06, 0x02], [0x05]));
     { const o = 4 + 12 * (n - 1); plan.dly[10] = C.dly[o + 10]; plan.dly[11] = C.dly[o + 11]; } // leave the unknown field as it is (it's amp-specific)
     if (plan.metaObj) { const o = plan.metaObj, w = wsOf(C.info.serial); o.t = new Date().toISOString(); o.amp = { s: C.info.serial, r: (ampMeta(C).role || ''), n: ampNameOf(C) || '' };
       if (ampMeta(C).spk) o.spk = ampMeta(C).spk;
@@ -705,7 +716,7 @@ async function ampUpload(C, plan, n, U = UP) {
     else {
       U.steps = 2 + (W.bq ? 9 : 0) + (W.dly ? 1 : 0) + W.fir.filter(Boolean).length * 26 + (W.inFir ? 73 : 0) + (W.meta ? (W.metaOnly ? 10 : W.metaIir ? 2 : 1) : 0) + W.mx.reduce((a, m, k) => a + (m ? (W.fir[k] ? 1 : 11) : 0), 0) + 2; U.done = 0;
       // 1. mute (bit 7); the active preset stays as it is
-      let p = statusPacketOf(C); p[6] |= 0x80; await ampSendC(C, [...p], [0x05, 0x01]); muted = true; step(_t('muted'));
+      let p = statusPacketOf(C); p[6] |= 0x80; await ampSendC(C, [...p], [0x05]); muted = true; step(_t('muted'));
       // 2. biquads (one shared sector for all three ways) + delays
       if (W.bq) for (let k = 0; k < 3; k++) { const c = plan.ch[k];
         await upSmall(C, BQ_REC(n, k) + 3, [0xff]);
@@ -745,12 +756,12 @@ async function ampUpload(C, plan, n, U = UP) {
       if (W.meta) { for (let o = 0; o < plan.meta.length; o += 256) await upPage(C, META_ADDR(n) + o, plan.meta.slice(o, o + 256)); step(_t('FPE filter data written')); }
       // 4. FIR flags in the status packet (byte 27+n, byte 31)
       p = statusPacketOf(C); p[6] |= 0x80; p[27 + n] = p27; if (plan.isFir) p[31] |= 1 << (n - 1); else p[31] &= ~(1 << (n - 1));
-      await ampSendC(C, [...p], [0x05, 0x01]); step(_t('flags set'));
+      await ampSendC(C, [...p], [0x05]); step(_t('flags set'));
       if (W.meta) { const w = wsOf(C.info.serial); if (w) (w.rev = w.rev || {})[n] = plan.metaObj.rev; }
     }
   } catch (e) { err = e; U.log.push(_t('aborted:') + ' ' + e.message); }
   // 5. always unmute again
-  if (muted) { try { await sleep(200); ampStatusC(C, await ampSendC(C, [0x06, 0x02], [0x05, 0x01])); const p = statusPacketOf(C); p[6] &= 0x7f; ampStatusC(C, await ampSendC(C, [...p], [0x05, 0x01])); } catch (e) { U.log.push(_t('unmuting failed:') + ' ' + e.message); } }
+  if (muted) { try { await sleep(200); ampStatusC(C, await ampSendC(C, [0x06, 0x02], [0x05])); const p = statusPacketOf(C); p[6] &= 0x7f; ampStatusC(C, await ampSendC(C, [...p], [0x05])); } catch (e) { U.log.push(_t('unmuting failed:') + ' ' + e.message); } }
   // 6. read back: everything written in full, skipped parts via their checksum records
   let verify = [], verr = null;
   if (!err) try { U.msg = _t('reading back …'); show_();
