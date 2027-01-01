@@ -1,6 +1,15 @@
 // ================= Crossover views: strip, way cards, transitions, time table, limiter head, FIR warnings =================
 // Builds on the editor (app.js): every edit goes through setField/commit so undo, upload and FPE data stay as they are.
 
+// ---------- ways the speaker's amps really have (FA252: 2) – the others get no controls ----------
+function spkWays() { const amps = typeof wsAmps === 'function' && WS.cur ? wsAmps(WS.cur).filter(M => M.info) : [];
+  const n = amps.map(M => ampChans(M)).filter(x => x > 0); return n.length ? Math.max(...n) : 3; }
+const wayOn = (p, k) => !!p.channels[k] && +p.channels[k].group <= spkWays();
+const wayIdx = p => p.channels.map((_, k) => k).filter(k => wayOn(p, k));
+{ const _d = draw; draw = function (...a) { if (!S.model) return _d.apply(this, a); const p = S.model.presets[S.pi], bk = S.view.hide, h = { ...bk }; let any = false;
+    p.channels.forEach((c, k) => { if (!wayOn(p, k)) { h[k] = true; any = true; } }); if (!any) return _d.apply(this, a); S.view.hide = h; try { return _d.apply(this, a); } finally { S.view.hide = bk; } }; }
+{ const _r = renderAll; renderAll = function (...a) { if (S.model) { const p = S.model.presets[S.pi]; if (!wayOn(p, S.ci)) { const k = wayIdx(p)[0]; if (k != null) S.ci = k; } } return _r.apply(this, a); }; }
+
 // ---------- small curve icons for filter types and slopes ----------
 const ICO_KNEE = { LR: 'M1 3H5Q9 3 11 6.5L14 11', BW: 'M1 3H8Q11 3 12 6L15 11', VQ: 'M1 3H6Q8.5 0.5 10.5 3.5L14 11' };
 const ICO_SLOPE = { 6: 'M2 10L16 7', 12: 'M2 11L16 5', 18: 'M4 11L14 2.5', 24: 'M6 11.5L12 0.5', 48: 'M8 11.5L10 0.5' };
@@ -60,10 +69,10 @@ const XO_KINDS = { LR: 'Linkwitz-Riley', BW: 'Butterworth', VQ: 'Variable Q' };
 function xoFind(ch, pred, near) { let best = -1, bd = Infinity;
   ch.bq.forEach((b, i) => { if (!b.known || !pred(b.type)) return; const d = near ? Math.abs(Math.log(b.f / near)) : b.f; if (d < bd) { bd = d; best = i; } }); return best; }
 function xoModel(p) {
-  const C = p.channels, n = C.length, T = [];
-  for (let k = 0; k + 1 < n; k++) { const lp = xoFind(C[k], isLPt), hp = xoFind(C[k + 1], isHPt, lp >= 0 ? C[k].bq[lp].f : null); T.push({ a: k, b: k + 1, lp, hp }); }
-  const sub = n ? xoFind(C[0], isHPt) : -1, top = n ? xoFind(C[n - 1], isLPt) : -1;
-  return { T, sub, top: n > 1 ? top : (top >= 0 && (sub < 0 || C[0].bq[top].f > C[0].bq[sub].f) ? top : -1) };
+  const C = p.channels, I = wayIdx(p), n = I.length, T = [];
+  for (let j = 0; j + 1 < n; j++) { const a = I[j], b = I[j + 1], lp = xoFind(C[a], isLPt), hp = xoFind(C[b], isHPt, lp >= 0 ? C[a].bq[lp].f : null); T.push({ a, b, lp, hp }); }
+  const lo = I[0], hi = I[n - 1], sub = n ? xoFind(C[lo], isHPt) : -1, top = n ? xoFind(C[hi], isLPt) : -1;
+  return { T, sub, top: n > 1 ? top : (top >= 0 && (sub < 0 || C[lo].bq[top].f > C[lo].bq[sub].f) ? top : -1), lo, hi };
 }
 const xoInFile = (p, k) => { const f = p.channels[k].fir; return p.apptype === '1' && !!f && f.src === 'file' && f.loaded && f.n > 0; };
 const xoAlign = b => isXO(b.type) ? b.align : `12 dB · Q ${show(b.q, 2)}`;
@@ -85,17 +94,17 @@ function xoChip(p, t) {
   return `<button class="xchip ${cpl || !a || !b ? '' : 'asym'}" data-xsub="1" title="${_t('Open the crossover view')}">${kneeIcon(xoKind(x), false)}<b class="mono">${f} Hz</b><small>${esc(al)}</small><span class="mini">${fir ? 'FIR' : 'IIR'}</span>${cpl ? '⛓' : ''}</button>`;
 }
 function xoStripHTML(p) {
-  const M = xoModel(p), C = p.channels, s = M.sub >= 0 ? C[0].bq[M.sub] : null, tp = M.top >= 0 ? C[C.length - 1].bq[M.top] : null;
+  const M = xoModel(p), C = p.channels, s = M.sub >= 0 ? C[M.lo].bq[M.sub] : null, tp = M.top >= 0 ? C[M.hi].bq[M.top] : null, I = wayIdx(p);
   const way = k => `<span class="xway" style="--c:${CH_COL[k % 6]}"><i></i>${esc(C[k].name)}</span>`;
   return `<div class="xstrip"><span class="xlab">${_t('Crossover')}</span>
     ${s ? `<button class="xchip sub ${s.enabled ? '' : 'off'}" data-xsub="1">${kneeIcon(xoKind(s), true)}<b class="mono">${fShow(s.f)} Hz</b><small>${esc(xoAlign(s))} · ${_t('Subsonic')}</small></button><i class="xln"></i>` : ''}
-    ${C.map((_, k) => way(k) + (k < M.T.length ? `<i class="xln"></i>${xoChip(p, M.T[k])}<i class="xln"></i>` : '')).join('')}
+    ${I.map((k, j) => way(k) + (j < M.T.length ? `<i class="xln"></i>${xoChip(p, M.T[j])}<i class="xln"></i>` : '')).join('')}
     ${tp ? `<i class="xln"></i><button class="xchip ${tp.enabled ? '' : 'off'}" data-xsub="1"><b class="mono">${fShow(tp.f)} Hz</b><small>${_t('Top low-pass')}</small></button>` : ''}</div>`;
 }
 
 // ---------- way cards: gain, delay, polarity per way ----------
 function wayCardsHTML(p) {
-  return `<div class="wcards">${p.channels.map((c, k) => { const corr = c.bq.filter(b => b.known && b.enabled && b.type !== 'ftUnity' && b.type !== 'xoChild' && !isXO(b.type) && !isLPt(b.type) && !isHPt(b.type)).length, dr = chassisOf(c), au = chAudible(p, k);
+  return `<div class="wcards">${p.channels.map((c, k) => { if (!wayOn(p, k)) return ''; const corr = c.bq.filter(b => b.known && b.enabled && b.type !== 'ftUnity' && b.type !== 'xoChild' && !isXO(b.type) && !isLPt(b.type) && !isHPt(b.type)).length, dr = chassisOf(c), au = chAudible(p, k);
     const fi = c.fir && p.apptype === '1' ? (c.fir.src === 'gen' ? 'FIR ' + (FIR_METHODS[c.fir.meth || 'tukey'] || '').replace(/^.*· /, '') : 'FIR ' + _t('file')) : '';
     return `<div class="ch wcard ${k === S.ci ? 'on' : ''} ${au ? '' : 'quiet'}" data-c="${k}" data-wc="${k}" style="--c:${CH_COL[k % 6]}">
       <div class="wch"><i></i><input class="name" data-k="name" value="${esc(c.name)}" size="${Math.max(2, c.name.length)}" spellcheck="false" title="${_t('Channel name')}"><small>${esc(dr || _t('Output {n}', { n: c.group }))}</small><span class="sp"></span><small class="muted">${corr === 1 ? _t('1 correction') : _t('{n} corrections', { n: corr })}${fi ? ' · ' + esc(fi) : ''}</small>${(() => { const ms = wayMSState(p, k); return `<button class="ms m ${ms.m ? 'on' : ''}" data-xa="ms" data-key="um" data-xk="${k}" aria-pressed="${ms.m}" title="${_t('Mute')}">M</button><button class="ms s ${ms.s ? 'on' : ''}" data-xa="ms" data-key="solo" data-xk="${k}" aria-pressed="${ms.s}" title="Solo">S</button>`; })()}</div>
@@ -124,8 +133,8 @@ function xoEditorHTML(p) {
   const none = '<span class="xc"></span>'.repeat(5);
   const rows = [];
   // subsonic
-  if (M.sub >= 0) { const b = C[0].bq[M.sub]; rows.push(row(`${sw(0, M.sub, b.enabled)}<span><b>${_t('Subsonic')}</b><small>${_t('protection high-pass')} ${esc(C[0].name)}</small></span>`, xoCells(p, 0, M.sub, { off: !b.enabled }), '', b.enabled ? '' : 'off')); }
-  else if (C.length) rows.push(row(`<span><b>${_t('Subsonic')}</b><small>${_t('no high-pass in {w}', { w: esc(C[0].name) })}</small></span>`, none, `<button class="sm" data-xa="add" data-xk="0" data-xt="xoHP" data-xfq="20">+ ${_t('add')}</button>`, 'off'));
+  const L = M.lo; if (M.sub >= 0) { const b = C[L].bq[M.sub]; rows.push(row(`${sw(L, M.sub, b.enabled)}<span><b>${_t('Subsonic')}</b><small>${_t('protection high-pass')} ${esc(C[L].name)}</small></span>`, xoCells(p, L, M.sub, { off: !b.enabled }), '', b.enabled ? '' : 'off')); }
+  else if (L != null) rows.push(row(`<span><b>${_t('Subsonic')}</b><small>${_t('no high-pass in {w}', { w: esc(C[L].name) })}</small></span>`, none, `<button class="sm" data-xa="add" data-xk="${L}" data-xt="xoHP" data-xfq="20">+ ${_t('add')}</button>`, 'off'));
   M.T.forEach(t => {
     const A = C[t.a], B = C[t.b], lab = `${dot(t.a)}${esc(A.name)} ↔ ${dot(t.b)}${esc(B.name)}`;
     if (t.lp < 0 && t.hp < 0 && (xoInFile(p, t.a) || xoInFile(p, t.b))) { rows.push(row(`<span><b>${lab}</b><small class="muted">${_t('inside the loaded FIR file – use “decompose” in the Frequency view to edit it here')}</small></span>`, none, '')); return; }
@@ -140,7 +149,7 @@ function xoEditorHTML(p) {
       rows.push(row(`<span class="half" style="--c:${CH_COL[t.a % 6]}">${_t('Low-pass {w}', { w: esc(A.name) })}</span>`, xoCells(p, t.a, t.lp), '', 'sep' + on));
       rows.push(row(`<span class="half" style="--c:${CH_COL[t.b % 6]}">${_t('High-pass {w}', { w: esc(B.name) })}</span>`, xoCells(p, t.b, t.hp), '', 'sep last' + on)); }
   });
-  if (M.top >= 0) { const k = C.length - 1, b = C[k].bq[M.top]; rows.push(row(`${sw(k, M.top, b.enabled)}<span><b>${_t('Top low-pass')}</b><small>${esc(C[k].name)}</small></span>`, xoCells(p, k, M.top, { off: !b.enabled }), '', b.enabled ? '' : 'off')); }
+  if (M.top >= 0) { const k = M.hi, b = C[k].bq[M.top]; rows.push(row(`${sw(k, M.top, b.enabled)}<span><b>${_t('Top low-pass')}</b><small>${esc(C[k].name)}</small></span>`, xoCells(p, k, M.top, { off: !b.enabled }), '', b.enabled ? '' : 'off')); }
   return xoStripHTML(p) + `<div class="xed"><div class="xr xh"><div class="xlab2">${_t('low ↓ to high ↑')}</div><span>${_t('Type')}</span><span>${_t('Slope')}</span><span>f</span><span>Q</span><span>${_t('Implementation')}</span><div></div></div>${rows.join('')}</div>
     ${xoTilesHTML(p, M, xsel)}
     <p class="muted">${_t('XO_NOTE')}</p>`;
@@ -216,7 +225,7 @@ function xoStep(t, dir, e) { const p = S.model.presets[S.pi], k = +t.dataset.xk,
 // ---------- time view: delays & polarity per way, arrival at the listening position ----------
 function timeHTML(p) {
   const g = geo(), ear = g.sim ? g.test : g.ear;
-  const rows = p.channels.map((ch, k) => { const fc = firCoefs(p, ch); let fir = 0;
+  const rows = wayIdx(p).map(k => { const ch = p.channels[k], fc = firCoefs(p, ch); let fir = 0;
     if (fc && fc.c.length) { let m = 0, mi = 0; fc.c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); mi = i; } }); fir = mi / S.fs * 1e6; }
     return { k, ch, tot: p.gdelay + ch.delay + fir + pathCm(ch, ear) / 0.0343 }; });
   const t0 = rows.length ? rows[0].tot : 0;
@@ -233,9 +242,9 @@ function timeHTML(p) {
 }
 function timePairsHTML(p) { // at the crossover points: arrival incl. the minimum-phase filters
   const a = wayArrUs(p), out = [];
-  for (let k = 0; k + 1 < p.channels.length; k++) { const A = p.channels[k], B = p.channels[k + 1], f = xoverFreq(p, A, B); if (!f) continue;
-    const ta = a[k] + groupDelayUs(p, A, f), tb = a[k + 1] + groupDelayUs(p, B, f), d = tb - ta, deg = ((d * 1e-6 * f * 360) % 360 + 540) % 360 - 180;
-    out.push(`<div class="tr2"><span><b style="color:${CH_COL[k % 6]}">${esc(A.name)}</b> ↔ <b style="color:${CH_COL[(k + 1) % 6]}">${esc(B.name)}</b> <small class="muted">~${fShow(roundF(f))} Hz</small></span><span class="mono">${d >= 0 ? '+' : '−'}${show(Math.abs(d) / 1000, 3)} ms</span><span class="mono ${Math.abs(deg) < 30 ? 'ok' : Math.abs(deg) < 60 ? 'hint' : 'warn'}">${show(deg, 0)}° ${_t('at fc')}</span></div>`); }
+  const I = wayIdx(p); for (let j = 0; j + 1 < I.length; j++) { const k = I[j], k2 = I[j + 1], A = p.channels[k], B = p.channels[k2], f = xoverFreq(p, A, B); if (!f) continue;
+    const ta = a[k] + groupDelayUs(p, A, f), tb = a[k2] + groupDelayUs(p, B, f), d = tb - ta, deg = ((d * 1e-6 * f * 360) % 360 + 540) % 360 - 180;
+    out.push(`<div class="tr2"><span><b style="color:${CH_COL[k % 6]}">${esc(A.name)}</b> ↔ <b style="color:${CH_COL[k2 % 6]}">${esc(B.name)}</b> <small class="muted">~${fShow(roundF(f))} Hz</small></span><span class="mono">${d >= 0 ? '+' : '−'}${show(Math.abs(d) / 1000, 3)} ms</span><span class="mono ${Math.abs(deg) < 30 ? 'ok' : Math.abs(deg) < 60 ? 'hint' : 'warn'}">${show(deg, 0)}° ${_t('at fc')}</span></div>`); }
   return out.length ? `<div class="tdl tpairs"><div class="tr2 th"><span>${_t('Transitions')}</span><span>${_t('Offset')}</span><span>${_t('Phase')}</span></div>${out.join('')}</div>` : '';
 }
 
@@ -286,7 +295,7 @@ function inspHTML(p) {
   const d = b.known && b.type !== 'ftUnity' ? DSP.design(effBq(ch)[i], S.fs) : null;
   const gd = !d || lin ? null : (() => { const ph = fr => { const h = DSP.biquadH(d.b, d.a, fr, S.fs); return Math.atan2(h[1], h[0]); }; const f1 = b.f * 0.99, f2 = b.f * 1.01; let dp = ph(f2) - ph(f1); while (dp > Math.PI) dp -= 2 * Math.PI; while (dp < -Math.PI) dp += 2 * Math.PI; return -dp / (2 * Math.PI * (f2 - f1)) * 1000; })();
   const bw = b.type === 'ftBoostCut' && b.q > 0 ? 2 * Math.asinh(1 / (2 * b.q)) / Math.LN2 : null;
-  const others = p.channels.map((c, k2) => k2 === k ? '' : `<button class="sm" data-xa="mv" data-xk="${k}" data-xi="${i}" data-to="${k2}"><i class="xdot" style="background:${CH_COL[k2 % 6]}"></i>${esc(c.name)}</button>`).join('');
+  const others = p.channels.map((c, k2) => k2 === k || !wayOn(p, k2) ? '' : `<button class="sm" data-xa="mv" data-xk="${k}" data-xi="${i}" data-to="${k2}"><i class="xdot" style="background:${CH_COL[k2 % 6]}"></i>${esc(c.name)}</button>`).join('');
   return `<div class="ih"><span class="ino" style="background:${w ? (w.lvl === 'r' ? '#ff7b72' : '#e3b341') : col}">${i + 1}</span>${typeIcon(b)}<b>${esc(TYPE_LABEL[b.type] || b.type)}</b><small class="muted">${esc(ch.name)} · Filter ${i + 1}</small></div>
     <div class="ig">${fields}</div>
     ${w ? `<div class="fwarn ${w.lvl === 'r' ? 'wr' : 'wy'}">⚠ ${esc(w.msg)}</div>` : ''}
@@ -295,7 +304,7 @@ function inspHTML(p) {
       <button class="icard ${lin ? 'on fir' : ''}" ${!lin && lc && b.type !== 'ftLT' ? `data-act="lin" data-b="${i}"` : ''} ${lc && b.type !== 'ftLT' ? '' : 'disabled'} title="${lc ? '' : _t('This channel has no FIR block.')}"><b>FIR</b><small>${_t('linear phase · check pre-ringing')}</small></button></div>
     <dl class="idl">${lin ? `<dt>${_t('Group delay')}</dt><dd>${_t('constant (FIR latency)')}</dd>` : gd != null ? `<dt>${_t('Group delay')}</dt><dd class="mono">${show(gd, 2)} ms @ ${fShow(roundF(b.f))} Hz</dd>` : ''}${bw ? `<dt>${_t('Bandwidth')}</dt><dd class="mono">${show(bw, 2)} ${_t('oct')}</dd>` : ''}</dl>
     <div class="ib"><button class="sm" data-xa="dup" data-xk="${k}" data-xi="${i}">${_t('Duplicate')}</button>
-      ${p.channels.length > 1 ? `<details class="tmenu up"><summary class="sm">${_t('To other way …')}</summary><div class="tmenu-b">${others}</div></details>` : ''}
+      ${wayIdx(p).length > 1 ? `<details class="tmenu up"><summary class="sm">${_t('To other way …')}</summary><div class="tmenu-b">${others}</div></details>` : ''}
       <span class="sp"></span><button class="sm danger" data-xa="del" data-xk="${k}" data-xi="${i}">${_t('Delete')}</button></div>`;
 }
 function inspRender() { const el = $('#insp'); if (!el || !S.model) return; const a = document.activeElement; if (a && el.contains(a) && a.tagName === 'INPUT') return; el.innerHTML = inspHTML(S.model.presets[S.pi]); }
@@ -357,8 +366,8 @@ const wayMSState = (p, k) => { const o = +p.channels[k].group - 1, amps = typeof
 function wayArrUs(p) { const g = geo(), ear = g.sim ? g.test : g.ear;
   return p.channels.map(ch => { const fc = firCoefs(p, ch); let fir = 0; if (fc && fc.c.length) { let m = 0, mi = 0; fc.c.forEach((v, i) => { if (Math.abs(v) > m) { m = Math.abs(v); mi = i; } }); fir = mi / S.fs * 1e6; }
     return p.gdelay + ch.delay + fir + pathCm(ch, ear) / 0.0343; }); }
-function timeAlign(p) { const a = wayArrUs(p), mx = Math.max(...a); let n = 0;
-  p.channels.forEach((ch, k) => { const add = mx - a[k]; if (add > 5) { setField(k, null, 'delay', String((ch.delay + add) / 1000)); n++; } });
+function timeAlign(p) { const a = wayArrUs(p), mx = Math.max(...wayIdx(p).map(k => a[k])); let n = 0;
+  p.channels.forEach((ch, k) => { if (!wayOn(p, k)) return; const add = mx - a[k]; if (add > 5) { setField(k, null, 'delay', String((ch.delay + add) / 1000)); n++; } });
   if (!n) { toast(_t('All ways already arrive together')); return; } commit(); renderAll(); toast(_t('Delays set – all ways arrive together at the listening position (geometry only, without the drivers’ phase)')); }
 function xoSumCheck(p, ti) { const M = xoModel(p), t = M.T[ti]; if (!t) return;
   const solo = p.channels.map((_, k) => k !== t.a && k !== t.b), same = p.channels.every((_, k) => !!S.view.hide[k] === solo[k]) && S.view.sum;
@@ -370,7 +379,7 @@ function wayMaxDb(p, ch) { const r = elecResp(p, { ...ch, mute: false }, FREQS, 
   FREQS.forEach((f, i) => { if (f < 10 || f > 20000) return; const d = 20 * Math.log10(Math.max(1e-9, Math.hypot(...r[i]))); if (d > mx) { mx = d; fm = f; } }); return { mx, fm, r }; }
 function limViewHTML(p) {
   const amps = typeof limAmps === 'function' ? limAmps() : [], C = amps[0], n = +p.index, same = WS.cur && WS.cur.limSame !== false;
-  const rows = p.channels.map((ch, k) => { const way = ch.group - 1, h = wayMaxDb(p, ch), bad = h.mx > 0.05;
+  const rows = p.channels.map((ch, k) => { if (!wayOn(p, k)) return ''; const way = ch.group - 1, h = wayMaxDb(p, ch), bad = h.mx > 0.05;
     const res = `<span class="${bad ? 'warn' : 'ok'}">${bad ? '⚠ ' + _t('clips – {d} dB too much', { d: show(h.mx, 1) }) : _t('{d} dB headroom', { d: show(-h.mx, 1) })}</span><small class="muted mono">${_t('max. boost')} ${h.mx >= 0 ? '+' : ''}${show(h.mx, 1)} dB @ ${fShow(roundF(h.fm))} Hz</small>`;
     if (!C || way < 0 || way > 2) return `<div class="lr" style="--c:${CH_COL[k % 6]}"><span class="tn"><i></i><b>${esc(ch.name)}</b></span><span class="lres">${res}</span></div>`;
     const d = limShown(C)[way], o = limAmpVals(C)[way], mx = limMax(C), dis = C.wbusy ? 'disabled' : '';
@@ -396,12 +405,13 @@ function limDraw() {
   x.fillStyle = '#7d8896'; x.textAlign = 'right'; for (let d = top; d >= bot; d -= 6) { const y = Math.round(yd(d)) + .5; x.strokeStyle = '#1c232b'; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - padR, y); x.stroke(); x.fillText(d, padL - 6, y); }
   x.textAlign = 'center'; for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) x.fillText(f >= 1000 ? f / 1000 + 'k' : f, fx(f), H - 8);
   x.save(); x.beginPath(); x.rect(padL, padT, W - padL - padR, H - padT - padB); x.clip();
-  p.channels.forEach((ch, k) => { const { r } = wayMaxDb(p, ch), db = r.map(h => 20 * Math.log10(Math.max(1e-9, Math.hypot(...h))));
+  p.channels.forEach((ch, k) => { if (!wayOn(p, k)) return; const { r } = wayMaxDb(p, ch), db = r.map(h => 20 * Math.log10(Math.max(1e-9, Math.hypot(...h))));
     x.beginPath(); let on = false; FREQS.forEach((f, i) => { if (f > GMAX * 1.02) return; const X = fx(f), Y = yd(db[i]); on ? x.lineTo(X, Y) : x.moveTo(X, Y); on = true; }); x.strokeStyle = CH_COL[k % 6]; x.lineWidth = 1.8; x.stroke();
     x.fillStyle = 'rgba(229,83,75,.35)'; FREQS.forEach((f, i) => { if (db[i] > 0 && f <= GMAX && i > 0) { x.fillRect(fx(FREQS[i - 1]), yd(db[i]), fx(f) - fx(FREQS[i - 1]) + .5, yd(0) - yd(db[i])); } }); });
   x.setLineDash([6, 4]); x.strokeStyle = '#e5534b'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(padL, yd(0) + .5); x.lineTo(W - padR, yd(0) + .5); x.stroke(); x.restore();
 }
-function xoAfterRender() { if (!S.model) return; const sub = S.view.sub || 'flt';
+function xoAfterRender() { if (!S.model) return; const sub = S.view.sub || 'flt', p0 = S.model.presets[S.pi];
+  $$('#legend [data-hide]').forEach(cb => { const l = cb.closest('label'); if (l) l.hidden = !wayOn(p0, +cb.dataset.hide); });
   if (sub === 'flt') { fltDecorate(); inspRender(); }
   if (sub === 'lim') requestAnimationFrame(limDraw);
   const lb = $('#lim') && $('#lim').closest('.box'); if (lb && sub === 'lim') lb.hidden = !!(typeof limAmps === 'function' && limAmps().length);

@@ -234,7 +234,7 @@ function wsStripRender() {
     + offl.map(s => `<tr class="muted"><td>${esc((metaOf(s).role) || '–')}</td><td colspan="6">…${esc(s.slice(-4))} · ${_t('not connected')}</td></tr>`).join('');
   const allRow = many ? `<tr class="all"><td></td><td colspan="2">${_t('all')} <small class="muted">${_t('(balance stays)')}</small></td><td></td><td><input class="n" data-volall="1" value="${show(grp[0].st.vol, 1)}" ${grp.every(wr) ? '' : 'disabled'} title="${_t('All amps of the group by the same step – the balance stays')}"> <small>dB</small></td><td></td><td></td></tr>` : '';
   // ways: shared by the whole speaker; M/S act on every amp of it
-  const tiles = [0, 1, 2].map(o => {
+  const tiles = [0, 1, 2].slice(0, typeof spkWays === 'function' ? spkWays() : 3).map(o => {
     const k = p ? p.channels.findIndex(ch => +ch.group === o + 1) : -1, ch = k >= 0 ? p.channels[k] : null, G = grp.length ? grp : [C];
     const bit = key => { const n = G.filter(M => ((M[key] || 0) >> o) & 1).length; return n === G.length ? 'on' : n ? 'part' : ''; };
     const um = bit('um'), so = bit('solo'), dim = G.every(M => (ampEff(M) >> o) & 1);
