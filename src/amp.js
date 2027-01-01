@@ -559,7 +559,7 @@ function ampUntestedOk(list) {
 }
 const META_ADDR = n => 0x010000 + 0x6000 * (n - 1) + 0x5800, META_MAX = 2048;
 const EXT_ADDR = (n, k) => FIR_ADDR(n, k) + 0x1800; // FIR mode: free 2 KB behind the 24 tap pages of way 1/2 (own FPE block per way)
-const FPE_VER = '0.3'; // app version written into the FPE block
+const FPE_VER = '0.3.0'; // app version written into the FPE block
 function fpeMetaObj(p, plan) { // what goes into the free 2 KB (JSON with a checksum)
   const ways = p.channels.map((ch, k) => { const F = plan.fir[k]; if (!F || !ch.fir || ch.fir.src !== 'gen') return null;
     const m = ch.fir.meth || 'tukey', win = { meth: m, name: (FIR_METHODS[m] || m) }; if (m === 'tukey') win.taper = ch.fir.taper; if (m === 'kaiser') win.beta = ch.fir.beta || 8;

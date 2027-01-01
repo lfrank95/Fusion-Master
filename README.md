@@ -4,11 +4,12 @@
 **FusionMaster** is a web-based control center for Hypex FusionAmps, running directly in your browser on **Windows, macOS, and Linux**—no installation required.
 
 ## Key Features
-* **Multi-Amp Management & Stereo-Linking (Global vs. Local):** Connect and manage multiple amplifiers simultaneously. Centrally edit crossovers and shared filters across a stereo pair instead of duplicating work, while keeping individual adjustments (such as room EQ or channel delays) local to each amp.
+* **System View (Stereo up to 7.1):** Connect several amps and run them as one system. Speakers of the same model share one tuning automatically; per speaker you only set role, trim, delay (ms, m or ft), polarity and master EQ. Presets switch on every amp at once, one system volume keeps the trims, and every speaker shows its output level, colour-coded per channel like an AV receiver.
+* **Crossover Editor in Four Views:** Frequency (one filter list with IIR/FIR per row), Crossover (transitions from low to high, coupled automatically when both ends match), Time (delays, polarity, phase EQ per output) and FIR (windowing per output, pre-ringing per frequency, window and tap plots), plus the limiter.
 * **IIR/FIR Hybrid Workflow:** Purpose-built for the strengths of the FusionAmp platform—using IIR filters for steep crossover slopes while dedicating the 1,500 FIR taps (at 93.75 kHz) specifically to phase linearization.
-* **FIR Design & Pre-Ringing Analysis:** Integrated visual analysis tools, including graphs that indicate the risk of audible pre-ringing.
+* **FIR Design & Pre-Ringing Analysis:** Integrated visual analysis tools, including graphs that indicate the risk of audible pre-ringing; filters the FIR can't follow are flagged right next to their frequency.
 * **VituixCAD Import:** A small wizard reads a VituixCAD project (`.vxp`), follows each branch from the generator to its driver and writes it into a preset: crossovers, EQs, shelves and Linkwitz transforms (linear-phase blocks go into the FIR), plus gain, delay and polarity. It then shows how closely the amp's result matches VituixCAD. Best set VituixCAD's DSP to "Hypex FA".
-* **On-Amp Metadata Storage:** Stores preset names, group configurations, and FIR recipes directly in unused Flash padding on the amplifier (2 KB behind the FIR taps of each way in 3×1500 mode, 2 KB at the end of the FIR area otherwise)—so your project metadata travels with the hardware. Plug in an FA253 without any project loaded and Fusion Master rebuilds the editor from the amp: filters, FIR recipes (window type, linear-phase filters, phase EQ), way names, model and group.
+* **On-Amp Metadata Storage:** Stores preset names, speaker models and groups, each speaker's trim, delay and polarity, the driver per output, and FIR recipes directly in unused Flash padding on the amplifier (2 KB behind the FIR taps of each way in 3×1500 mode, 2 KB at the end of the FIR area otherwise)—so your project metadata travels with the hardware. Plug in an FA253 without any project loaded and Fusion Master rebuilds the editor from the amp: filters, FIR recipes (window type, linear-phase filters, phase EQ), way names, model and group.
 
 ## Requirements
 * **Browser:** A Chromium-based browser (Chrome, Edge, Brave, Opera) with **WebHID** support. Firefox and Safari are currently not supported.
@@ -19,7 +20,7 @@ Open `index.html` in Chrome or Edge – that's the whole app in one file. Close 
 
 ## Project Layout
 * `index.html` – the built app (generated, don't edit by hand)
-* `src/` – sources: `shell.html` (page and CSS), `app.js` (editor), `amp.js` (USB protocol, upload), `ws.js` (speakers, linking), `lim.js` (limiter), `sync.js` (sync), `fird.js` (FIR decomposition, phase EQ), `drv.js` (drivers & directivity), `dsp.js` (HFD-compatible biquads), `vx.js` (VituixCAD import), `i18n.js` (German translations)
+* `src/` – sources: `shell.html` (page and CSS), `app.js` (editor), `amp.js` (USB protocol, upload), `ws.js` (speaker models, linking), `sys.js` (system view), `ui.js` (app shell), `xo.js` (crossover views), `firtab.js` (FIR view, phase EQ, preset names), `dd.js` (dropdowns, tooltips), `setup.js` (set-up assistant), `lim.js` (limiter), `sync.js` (sync), `fird.js` (FIR decomposition, phase EQ), `drv.js` (drivers & directivity), `dsp.js` (HFD-compatible biquads), `vx.js` (VituixCAD import), `i18n.js` (German translations)
 * `build.py` – run `python3 build.py` to rebuild `index.html` from `src/`
 
 UI text is written in English in the code and wrapped in `_t()`; the German versions live in `src/i18n.js`.
