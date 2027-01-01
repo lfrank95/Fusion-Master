@@ -148,6 +148,16 @@ function sysEqBind(el) {
 const sysEqShort = C => { const B = ((ampMeta(C).meq || {}).bands || []).filter(b => b.enabled); if (!B.length) return ''; const b = B[0];
   return `${_t('Peak')} ${b.f >= 1000 ? fx(b.f / 1000, 1) + ' kHz' : Math.round(b.f) + ' Hz'} ${b.gain > 0 ? '+' : ''}${fx(b.gain, 1)} dB${B.length > 1 ? ' +' + (B.length - 1) : ''}`; };
 
+// ---------- update the running preset: written like any upload (only what differs), the amp is muted for the moment ----------
+function sysRunJobs() { return sysLive().filter(C => C.allowWrite !== false).map(C => { const n = C.st.preset, w = wsOf(serOf(C)), M = w && wsModel(w), idx = M ? M.presets.findIndex(p => +p.index === n) : -1;
+    return idx < 0 ? null : { kind: 'preset', w, C, idx, n, on: true, allowRun: true, st: wsStateAt(w, C, idx) }; }).filter(Boolean); }
+async function sysUpdateRunning() {
+  const J = sysRunJobs(); if (!J.length) { toast(_t('No amp ready to write'), 1); return; }
+  const pend = J.filter(j => j.st !== 'ok'), ns = [...new Set(J.map(j => j.n))];
+  if (!confirm(_t('UPDATE_RUN', { n: ns.join(', '), a: J.length, c: pend.length }))) return;
+  await syncRun(J); sysRender();
+}
+
 // ---------- the system page (view “System”) ----------
 function sysModels() { // groups with at least one speaker, in channel order of their first speaker
   const L = sysAmps(); return WS.list.map(w => ({ w, a: L.filter(C => w.members.includes(serOf(C))) })).filter(g => g.a.length).sort((x, y) => sysOrd(x.a[0]) - sysOrd(y.a[0])); }
@@ -178,7 +188,8 @@ function sysRender() {
   const top = L.filter(C => typeof ampMeta(C).trim === 'number' && ampMeta(C).trim === sysTopTrim()).map(sysLabel).join(', ');
   const hdr = `<div class="syh"><h2>${esc(SYS.ui.name || _t('System'))}</h2><span class="chip">${_t('{a} amps · {m} models', { a: L.length, m: gs.length })}</span><span class="sp"></span>
     ${pend.length ? `<span class="sypend"><i></i>${_t(pend.length === 1 ? '1 amp with changes' : '{n} amps with changes', { n: pend.length })}<button class="pri sm" data-sy="sync">${_t('Upload')}</button></span>` : `<span class="muted">✓ ${_t('everything in the amps')}</span>`}
-    <button class="sm" data-sy="copy">⧉ ${_t('Copy preset …')}</button><button class="sm" data-sy="add">+ ${_t('Connect amp')}</button></div>`;
+    <button class="sm" data-sy="copy">⧉ ${_t('Copy preset …')}</button><button class="sm" data-sy="add">+ ${_t('Connect amp')}</button>
+    <button class="sm ${sysRunJobs().some(j => j.st !== 'ok') ? 'pri' : ''}" data-sy="run" ${live.length && !WS.busy ? '' : 'disabled'} title="${_t('Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment')}">↻ ${_t('Update running preset')}</button></div>`;
   const pres = [1, 2, 3].map(n => { const p = P && P.find(x => +x.index === n), run = runOf(n);
     return `<button role="tab" aria-selected="${n === sel}" class="${n === sel ? 'on' : ''}" data-pre="${n}"><span class="mono">${n}</span><b>${esc(p && p.name || 'Preset ' + n)}</b>${run ? `<small class="run">${_t('running')}</small>` : ''}</button>`; }).join('');
   const sw = SYS.sw ? `<div class="sysw ${SYS.sw.ok ? 'ok' : 'bad'}"><span>${esc(SYS.sw.txt)}</span>${SYS.sw.ok ? '' : `<button class="sm" data-sy="retry">${_t('Try again')}</button><button class="sm" data-sy="back">${_t('All back to preset {n}', { n: SYS.sw.prev })}</button>`}</div>` : '';
@@ -212,6 +223,7 @@ function sysBind() {
     if (a === 'retry') { sysSwitch(SYS.sw.n, true); return; }
     if (a === 'back') { SYS.sel = SYS.sw.prev; sysSwitch(SYS.sw.prev, true); return; }
     if (a === 'mute') { SYS.ui.allMute = !SYS.ui.allMute; sysSave(); sysMuteApply(); return; }
+    if (a === 'run') { sysUpdateRunning(); return; }
     if (a === 'sync') { if (typeof syncOpen === 'function') syncOpen(); return; }
     if (a === 'copy') { if (S.model) wsCopyOpen(); else toast(_t('No project loaded'), 1); return; }
     if (a === 'add') { ampConnect(true).then(wsSync); return; }
@@ -264,9 +276,16 @@ Object.assign(I18N_DE, {
   'acts before the crossover on every way of this speaker': 'wirkt vor der Weiche auf alle Wege dieses Lautsprechers', 'Frequency response of the master EQ': 'Frequenzgang des Master-EQ', 'Band on/off': 'Band an/aus',
   'No bands yet – e.g. a peak against a room mode.': 'Noch keine Bänder – z. B. eine Glocke gegen eine Raummode.', 'Done': 'Fertig', 'Close': 'Schließen',
   'SYS_EQ_NOTE': 'Gehört zu diesem Lautsprecher, nicht zum Modell. Fusion Master kann den Master-EQ noch nicht in den Amp schreiben – die Werte liegen vorerst hier und in der Projektdatei.',
+  'No amp ready to write': 'Kein Amp bereit zum Schreiben', 'Update running preset': 'Laufendes Preset aktualisieren',
+  'Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment': 'Schreibt das gerade laufende Preset in alle Amps – nur was sich geändert hat; jeder Amp ist dabei kurz stumm',
+  'UPDATE_RUN': 'Das laufende Preset ({n}) wird jetzt in {a} Amp(s) geschrieben, {c} davon mit Änderungen.\n\nWie beim normalen Hochladen wird nur geschrieben, was sich unterscheidet, und jeder Amp ist dafür kurz stumm (bei FIR-Änderungen einige Sekunden).\n\nJetzt aktualisieren?',
   'SYS_NOTE': 'Trim, Systemlautstärke und Delay gehen sofort an die Amps. Die Polarität wird pro Amp ins Preset geschrieben. Die Abstimmung eines Modells (Weiche, Korrekturen, FIR, Limiter) bearbeitet man einmal; sie geht an alle Amps dieses Modells. Shift + −/+ macht größere Schritte.',
 });
 Object.assign(I18N_EN, {
+  'UPDATE_RUN': 'The running preset ({n}) will now be written into {a} amp(s), {c} of them with changes.\n\nAs with any upload only what differs is written, and each amp is muted for that moment (a few seconds if FIR blocks change).\n\nUpdate now?',
   'SYS_EQ_NOTE': 'Belongs to this speaker, not to the model. Fusion Master can\'t write the master EQ into the amp yet – the values stay here and in the project file for now.',
+  'No amp ready to write': 'Kein Amp bereit zum Schreiben', 'Update running preset': 'Laufendes Preset aktualisieren',
+  'Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment': 'Schreibt das gerade laufende Preset in alle Amps – nur was sich geändert hat; jeder Amp ist dabei kurz stumm',
+  'UPDATE_RUN': 'Das laufende Preset ({n}) wird jetzt in {a} Amp(s) geschrieben, {c} davon mit Änderungen.\n\nWie beim normalen Hochladen wird nur geschrieben, was sich unterscheidet, und jeder Amp ist dafür kurz stumm (bei FIR-Änderungen einige Sekunden).\n\nJetzt aktualisieren?',
   'SYS_NOTE': 'Trim, system volume and delay go to the amps right away. Polarity is written into the preset per amp. A model\'s tuning (crossover, corrections, FIR, limiter) is edited once and goes to every amp of that model. Shift + −/+ takes bigger steps.',
 });

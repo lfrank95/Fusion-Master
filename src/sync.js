@@ -26,7 +26,7 @@ async function syncRun(jobs) {
   await Promise.all(amps.map(async C => { const U = { running: false, log: [], prog: 0, msg: '' }; C.SU = U;
     for (const j of jobs.filter(x => x.C === C)) { if (j.bad) continue; j.run = true; syncDlgRefresh();
       if (j.kind === 'preset') {
-        if (C.st && C.st.preset === j.n) { j.res = _t('running right now – skipped'); j.bad = true; j.run = false; continue; }
+        if (C.st && C.st.preset === j.n && !j.allowRun) { j.res = _t('running right now – skipped'); j.bad = true; j.run = false; continue; }
         const r = await ampUpload(C, j.plan, j.n, U), good = r && !r.err && !r.verr && r.verify.every(v => v.ok);
         j.res = good ? (r.skipped ? '✓ ' + _t('was already up to date') : '✓ ' + r.what) : '✗ ' + (r && r.err ? r.err.message : r && r.verr ? _t('verification interrupted:') + ' ' + r.verr.message : _t('read-back differs'));
         if (good) wsMarkSentW(j.w, C, j.idx); else j.bad = true;
