@@ -538,24 +538,13 @@ const ampIsOem = C => !!(C && C.info && /OEM/i.test(C.info.model || '') && !/FA\
 const ampFusionModel = C => { if (!C || !C.info) return ''; const m = (C.info.model || '').match(/FA\d+/i); return m ? m[0].toUpperCase() : (ampIsOem(C) && ampMeta(C).ampModel) || ''; };
 const ASKED_MODEL = {};
 function ampModelCheck(C) { // after the presets are read: take the model from the FPE block, or ask
+  if (typeof suCheck === 'function' && suCheck(C)) return; // new amp without FPE data: the set-up assistant asks everything
   if (!ampIsOem(C) || !ampDsp213(C)) return; const m = ampMeta(C);
   const f = [1, 2, 3].map(n => { const P = C.presets && C.presets[n]; return P && P.fpe && P.fpe.amp && P.fpe.amp.m; }).find(x => AMP_MODELS.includes(x));
   if (f) { if (m.ampModel !== f) { m.ampModel = f; ampSetMeta(C, m); wsStripRender(); } return; }
   if (!m.ampModel && !ASKED_MODEL[serOf(C)]) { ASKED_MODEL[serOf(C)] = 1; ampModelAsk(C); } // ask once per session; ✎ in the strip asks again
 }
-function ampModelAsk(C) {
-  const el = $('#amDlg'); if (!el) return; const cur = ampMeta(C).ampModel || '';
-  el.innerHTML = `<div class="dlg" role="dialog" aria-label="${_t('Which Fusion amp is this?')}"><div class="dh"><b>${_t('Which Fusion amp is this?')}</b><span class="sp"></span><button class="ghost" id="amX" aria-label="${_t('Close')}">×</button></div>
-    <p>${_t('AMP_MODEL_NOTE', { s: esc(C.info.serial || ''), m: esc(C.info.model || '') })}</p>
-    <div class="amsel">${AMP_MODELS.map(x => `<label><input type="radio" name="amM" value="${x}" ${x === cur ? 'checked' : ''}> ${x === 'DSP3-213' ? _t('bare DSP3-213 module (3 outputs)') : x}</label>`).join('')}</div>
-    <p class="muted">${_t(metaOn() ? 'It is written into the amp with the next upload.' : 'It is stored in this browser; with “Write FPE data to the amp – filters, speaker group and models” switched on (Amp tab, upload) it also goes into the amp with the next upload.')}</p>
-    <div class="row"><span class="sp"></span><button id="amLater">${_t('Later')}</button><button class="pri" id="amOk">${_t('Save')}</button></div></div>`;
-  el.hidden = false;
-  el.onclick = e => { const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'amOk') { const v = (el.querySelector('input[name=amM]:checked') || {}).value; if (!v) { toast(_t('Please pick a model')); return; }
-      const m = ampMeta(C); m.ampModel = v; ampSetMeta(C, m); ampCheckValid(C).then(() => { wsStripRender(); renderAmp(); }); toast(`${ampShort ? ampShort(C) : C.info.serial}: ${v}`); }
-    if (b.id === 'amOk' || b.id === 'amLater' || b.id === 'amX') { el.hidden = true; el.innerHTML = ''; } };
-}
+function ampModelAsk(C) { suOpen(C); } // the set-up assistant (setup.js) asks for the model, the outputs and the speaker
 const ampModel = C => ((C && C.info && C.info.model || '').match(/FA\d+/i) || [''])[0].toUpperCase();
 const ampTested = C => TESTED_MODELS.includes(ampModel(C));
 // same DSP as the FA253: DSP3-213 with 3 outputs × 1500 taps, 4500-tap input FIR, firmware 5.81+ (FA252, retrofitted amps, bare modules)
