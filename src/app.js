@@ -211,7 +211,7 @@ function verify() {
 }
 
 // ---------- Transfer function ----------
-const NF = 360, FMIN = 10, FMAX = 40000;
+const NF = 360, FMIN = 10, FMAX = 40000, GMIN = 10, GMAX = 22000; // FMIN/FMAX: computing grid · GMIN/GMAX: what the graph shows
 const FREQS = Array.from({ length: NF }, (_, i) => FMIN * Math.pow(FMAX / FMIN, i / (NF - 1)));
 const firCache = {};
 // ---- FIR: source and generation (linear phase) ----
@@ -629,13 +629,13 @@ function draw() {
   const nLow = (S.view.phase ? 1 : 0) + (S.view.pre ? 1 : 0);
   const padL = 44, padR = 12, padT = 10, phH = nLow ? Math.round(H * (nLow === 2 ? 0.22 : 0.32)) : 0, gap = nLow ? 18 : 0, padB = 22;
   const mH = H - padT - padB - nLow * (phH + gap);
-  const fx = f => padL + (W - padL - padR) * Math.log(f / FMIN) / Math.log(FMAX / FMIN);
+  const fx = f => padL + (W - padL - padR) * Math.log(f / GMIN) / Math.log(GMAX / GMIN);
   const yd = d => padT + mH * (top - d) / (top - bot);
-  G = { fx, yd, padL, padR, padT, mH, W, H, top, bot, xf: px => FMIN * Math.pow(FMAX / FMIN, (px - padL) / (W - padL - padR)), dy: py => top - (py - padT) / mH * (top - bot) };
+  G = { fx, yd, padL, padR, padT, mH, W, H, top, bot, xf: px => GMIN * Math.pow(GMAX / GMIN, (px - padL) / (W - padL - padR)), dy: py => top - (py - padT) / mH * (top - bot) };
   // grid
   x.font = '11px ui-monospace, Consolas, monospace'; x.textBaseline = 'middle';
   const grid = (y0, y1) => {
-    for (let d = 1; d <= 10000; d *= 10) for (let k = 1; k < 10; k++) { const f = d * k; if (f < FMIN || f > FMAX) continue;
+    for (let d = 1; d <= 10000; d *= 10) for (let k = 1; k < 10; k++) { const f = d * k; if (f < GMIN || f > GMAX) continue;
       x.strokeStyle = k === 1 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(fx(f) + .5, y0); x.lineTo(fx(f) + .5, y1); x.stroke(); }
   };
   grid(padT, padT + mH);
@@ -650,6 +650,15 @@ function draw() {
   resp.forEach((r, k) => { if (!S.view.hide[k]) line(r, CH_COL[k % 6] + (aud[k] ? '' : '55'), k === S.ci ? 2.2 : 1.4, aud[k] ? null : [4, 4]); });
   if (S.view.sum) line(sum, '#e9edf1', 1.6, [5, 3]);
   if (typeof rewDraw === 'function') rewDraw(p, line, aud);
+  if (S.view.firDev !== false && typeof firErrCurve === 'function') p.channels.forEach((ch, k) => { if (S.view.hide[k]) return; const e = firErrCurve(p, ch); if (!e) return;
+    const r = resp[k], real = r.map(h => db(h)), segs = []; let cur = null;
+    FREQS.forEach((f, i) => { const bad = Number.isFinite(e[i]) && Math.abs(e[i]) > 0.3 && f <= GMAX; if (bad) { if (!cur) segs.push(cur = []); cur.push(i); } else cur = null; });
+    if (!segs.length) return;
+    x.save(); x.beginPath(); x.rect(padL, padT, W - padL - padR, mH); x.clip();
+    segs.forEach(sg => { if (sg.length < 2) return; x.beginPath(); sg.forEach((i, j) => { const X = fx(FREQS[i]), Y = yd(real[i]); j ? x.lineTo(X, Y) : x.moveTo(X, Y); });
+      for (let j = sg.length - 1; j >= 0; j--) { const i = sg[j]; x.lineTo(fx(FREQS[i]), yd(real[i] - e[i])); } x.closePath(); x.fillStyle = 'rgba(255,123,114,.16)'; x.fill();
+      x.beginPath(); sg.forEach((i, j) => { const X = fx(FREQS[i]), Y = yd(real[i] - e[i]); j ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.strokeStyle = '#ff7b72'; x.lineWidth = 1.3; x.setLineDash([4, 3]); x.stroke(); x.setLineDash([]); });
+    x.restore(); });
   const decR = S.dec && S.dec.pi === S.pi && S.dec.clone ? chResp(p, S.dec.clone, useMeas, ref) : null;
   if (decR) line(decR, '#ffd84d', 1.8, [7, 3]);
   // phase: continuous (no ±180° jumps). Each way runs on from its loudest point; neighbours are put on
@@ -721,20 +730,25 @@ function draw() {
     const r = resp[S.ci];
     ch.bq.forEach((b, i) => {
       if (!b.enabled || !b.known || b.type === 'ftUnity' || b.type === 'xoChild') return;
-      const X = fx(Math.min(FMAX, Math.max(FMIN, b.f)));
+      const X = fx(Math.min(GMAX, Math.max(GMIN, b.f)));
       let Y;
       if (b.type === 'ftLT') Y = yd(Math.max(bot, Math.min(top, 40 * Math.log10(b.f / b.fp)))); // handle: f₀ and bass boost
       else if (HAS_GAIN[b.type]) Y = yd(Math.max(bot, Math.min(top, b.gain)));
       else { const j = FREQS.findIndex(f => f >= b.f); Y = yd(Math.max(bot, Math.min(top, db(r[Math.max(0, j)])))); }
       G.handles.push({ i, X, Y });
-      x.beginPath(); x.arc(X, Y, 6.5, 0, 7); x.fillStyle = S.hot === i ? '#fff' : '#0f1317'; x.fill(); x.lineWidth = 2; x.strokeStyle = CH_COL[S.ci % 6]; x.stroke();
-      x.fillStyle = S.hot === i ? '#0f1317' : '#cfd6de'; x.font = '9px ui-monospace, Consolas, monospace'; x.textAlign = 'center'; x.fillText(i + 1, X, Y + .5);
+      const wl = typeof firWarnRows === 'function' ? firWarnRows(p, ch)[i] : null, col = wl ? (wl.lvl === 'r' ? '#ff7b72' : '#e3b341') : CH_COL[S.ci % 6], hot = S.hot === i;
+      if (hot) { x.beginPath(); x.arc(X, Y, 9, 0, 7); x.fillStyle = col + '2e'; x.fill(); x.lineWidth = 1.2; x.strokeStyle = col; x.stroke(); }
+      x.beginPath(); x.arc(X, Y, hot ? 4.5 : 4, 0, 7); x.fillStyle = col; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#0f1317'; x.stroke();
+      x.textAlign = 'center';
+      if (hot) { const lab = `${i + 1} · ${TYPE_LABEL[b.type] || ''}`; x.font = '600 10.5px system-ui, sans-serif'; const w = x.measureText(lab).width + 16, yb = Y - 29;
+        x.fillStyle = col; x.beginPath(); if (x.roundRect) x.roundRect(X - w / 2, yb, w, 17, 8.5); else x.rect(X - w / 2, yb, w, 17); x.fill(); x.fillStyle = '#111'; x.fillText(lab, X, yb + 9); }
+      else { x.fillStyle = col; x.font = '600 10px ui-monospace, Consolas, monospace'; x.fillText(i + 1, X, Y - 11); }
     });
   }
   // cursor
   if (S.cursor) {
     const { px } = S.cursor; const f = G.xf(px);
-    if (f >= FMIN && f <= FMAX) {
+    if (f >= GMIN && f <= GMAX) {
       x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(px + .5, padT); x.lineTo(px + .5, padT + mH); x.stroke(); x.setLineDash([]);
       const j = Math.min(NF - 1, Math.round((NF - 1) * Math.log(f / FMIN) / Math.log(FMAX / FMIN)));
       const parts = [fShow(FREQS[j]) + ' Hz'];
@@ -901,45 +915,31 @@ function chTabsHTML(p) {
 }
 function linRows(p, ch) { return ch.bq.filter(b => b.type !== 'xoChild' && linActive(p, ch, b)).length; }
 function chHTML(p, ch, k) {
-  const fir = ch.fir, lc = !!fir, sub = S.view.sub || 'iir';
-  const mk = S.meas[p.index + '/' + ch.group];
-  const lat = ch.delay / 1000;
-  const u = iirUse(p, ch), mx = (S.refs[p.index] && S.refs[p.index].ch[ch.group] ? S.refs[p.index].ch[ch.group].bqs.length : 15), nl = linRows(p, ch);
-  // split rows by where they run; a crossover's child rows follow it; empty slots stay hidden
+  let sub = S.view.sub || 'flt'; if (sub === 'iir' || sub === 'fir') sub = S.view.sub = 'flt';
+  if (sub === 'xo') return xoEditorHTML(p);
+  if (sub === 'time') return timeHTML(p);
+  const col = `style="--c:${CH_COL[k % 6]}"`;
+  if (sub === 'lim') return limHeadHTML(p) + chTabsHTML(p) + `<section class="ch sel" data-c="${k}" ${col}>${limChHTML(p, k)}</section>`;
+  const fir = ch.fir, lc = !!fir, mk = S.meas[p.index + '/' + ch.group];
+  const u = iirUse(p, ch), mx = (S.refs[p.index] && S.refs[p.index].ch[ch.group] ? S.refs[p.index].ch[ch.group].bqs.length : 15);
+  // one list, IIR and FIR together in slot order; a crossover's child rows follow it; empty slots stay hidden
   let showParent = false; const rows = [];
   ch.bq.forEach((b, i) => {
     if (b.type === 'xoChild') { if (showParent) rows.push(bqRow(b, i, lc)); return; }
-    const isLin = linActive(p, ch, b) || (p.apptype === '1' && b.lin && b.type !== 'ftUnity');
-    showParent = b.type !== 'ftUnity' && (sub === 'fir' ? isLin : !isLin);
-    if (showParent) rows.push(bqRow(b, i, lc));
+    showParent = b.type !== 'ftUnity'; if (showParent) rows.push(bqRow(b, i, lc));
   });
-  const table = `<table class="bq"><colgroup><col class="c0"><col class="c1"><col class="c2"><col><col><col>${lc ? '<col class="c7">' : ''}</colgroup><thead><tr><th>#</th><th></th><th>${_t('Type')}</th><th>f / Hz</th><th>Gain</th><th>Q</th>${lc ? `<th title="${_t('One click moves the filter to the other tab')}">${sub === 'fir' ? '→ IIR' : '→ FIR'}</th>` : ''}</tr></thead><tbody>
+  const fq = S.view.fq === 'eq' ? 'eq' : 'flt';
+  const tabs = `<div class="fqtabs" role="tablist" aria-label="${_t('Area')}"><button role="tab" class="${fq === 'flt' ? 'on' : ''}" aria-selected="${fq === 'flt'}" data-fq="flt">${_t('Corrections')}</button><button role="tab" class="${fq === 'eq' ? 'on' : ''}" aria-selected="${fq === 'eq'}" data-fq="eq">${_t('Master EQ')}</button><span class="sp"></span><span class="muted">${fq === 'eq' ? _t('acts on all ways before the crossover') : esc(ch.name) + ' · ' + _t('applies to preset {n}', { n: esc(p.index) })}</span></div>`;
+  const table = `<table class="bq"><colgroup><col class="c0"><col class="c1"><col class="c2"><col><col><col>${lc ? '<col class="c7">' : ''}</colgroup><thead><tr><th>#</th><th></th><th>${_t('Type')}</th><th>f / Hz</th><th>Gain</th><th>Q</th>${lc ? `<th>${_t('Implementation')}</th>` : ''}</tr></thead><tbody>
   ${rows.join('')}</tbody></table>`;
-  const empty = `<p class="muted">${sub === 'fir' ? _t('No linear-phase filters. Add one with “+ Filter” or move one over from the IIR tab with “→ FIR”.') : _t('No filters.')}</p>`;
-  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="${sub === 'fir' ? 1 : 0}">+ Filter</button><button class="sm" data-act="addXO" data-lin="${sub === 'fir' ? 1 : 0}">+ ${_t('Crossover')}</button>
-    ${sub === 'iir' ? `<span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">${_t('Biquad slots')} ${u} / ${mx}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>` : ''}</div>`;
-  let body;
-  if (sub === 'lim') body = limChHTML(p, k);
-  else if (sub === 'fir' && !lc) body = `<p class="muted">${_t('This channel has no FIR block.')}</p>`;
-  else if (sub === 'fir' && p.apptype !== '1') body = `<p class="muted">${_t('Preset {n} runs in IIR mode. FIR mode adds about 8 ms of latency to all ways.', { n: esc(p.index) })}</p><button class="sm" data-act="toFirMode">${_t('Switch preset to FIR mode')}</button>`;
-  else body = (rows.length ? table : empty) + adds + (sub === 'fir' ? `<div class="fir firrow">${firRowHTML(p, ch)}</div>${decHTML(p, ch, k)}${peqHTML(p, ch)}` : '');
-  return chTabsHTML(p) + `<section class="ch sel" data-c="${k}" style="--c:${CH_COL[k % 6]}">
-  <div class="chhead">
-    <input class="name" data-k="name" value="${esc(ch.name)}" spellcheck="false" title="${_t('Channel name')}">
-    <label>Gain <span><input data-k="gain" class="n" value="${show(ch.gain, 1)}" inputmode="decimal"> dB</span></label>
-    <label>Delay <span><input data-k="delay" class="n" value="${show(lat, 3)}" inputmode="decimal"> ms</span><em>${show(ch.delay * 0.0343, 1)} cm · ${Math.round(ch.delay * S.fs / 1e6)} smp</em></label>
-    <label class="cb"><input type="checkbox" data-k="invert" ${ch.invert ? 'checked' : ''}>${_t('Polarity')} ⇄</label>
-    <span class="grp">${_t('Output {n}', { n: ch.group })}</span>
-    <span class="seg subtabs" role="tablist" aria-label="${_t('Filter kind')}">
-      <button class="${sub === 'iir' ? 'on' : ''}" data-act="sub" data-sub="iir" role="tab" aria-selected="${sub === 'iir'}">IIR <small class="${u > mx ? 'warn' : ''}">${u}/${mx}</small></button>
-      <button class="${sub === 'fir' ? 'on' : ''}" data-act="sub" data-sub="fir" role="tab" aria-selected="${sub === 'fir'}">FIR <small>${p.apptype === '1' ? nl : '–'}</small></button>
-      <button class="${sub === 'lim' ? 'on' : ''}" data-act="sub" data-sub="lim" role="tab" aria-selected="${sub === 'lim'}">Limiter</button>
-    </span>
-  </div>
-  ${body}
-  <div class="fir"><b>${_t('Measurement')}</b> ${mk ? `<span class="file" title="${esc(mk.name)}">${esc(mk.name)}</span><span class="mono muted">${mk.kind}${mk.phase ? '' : ' ' + _t('without phase')}</span><span class="seg" title="${_t('Was the driver measured through the Fusion with the preset active at the time (with filters) or without filters (raw)?')}"><button class="sm ${mk.withFilt ? 'on' : ''}" data-act="measFilt">${_t('with filters')}</button><button class="sm ${mk.withFilt ? '' : 'on'}" data-act="measRaw">${_t('raw')}</button></span><button class="sm ghost" data-act="measClear">×</button>` : `<span class="muted">${_t('REW: frequency response (.frd/.txt) or impulse response (.txt)')}</span><button class="sm" data-act="measLoad">${_t('load')}</button>`}</div>
-  ${mk ? measMetaHTML(p, mk) : ''}
-</section>`;
+  const g = lc && p.apptype === '1' && fir.src === 'gen' ? genFir(p, ch) : null;
+  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-act="addXO" data-lin="0">+ ${_t('Crossover')}</button><span class="sp"></span>
+    <span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">IIR ${u} / ${mx}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>
+    ${lc ? `<span class="mono muted">FIR ${p.apptype === '1' ? `${linRows(p, ch)} · ${fir.maxtaps || 1500} Taps${g && g.lin ? ' · ' + esc(FIR_METHODS[fir.meth || 'tukey']) : ''}` : _t('off (IIR mode)')}</span>` : ''}</div>`;
+  const body = fq === 'eq' ? '' : (rows.length ? table : `<p class="muted">${_t('No filters.')}</p>`) + adds + (lc && p.apptype === '1' ? `<div class="fir firrow">${firRowHTML(p, ch)}</div>${decHTML(p, ch, k)}${peqHTML(p, ch)}` : '');
+  const meas = fq === 'eq' ? '' : `<div class="fir"><b>${_t('Measurement')}</b> ${mk ? `<span class="file" title="${esc(mk.name)}">${esc(mk.name)}</span><span class="mono muted">${mk.kind}${mk.phase ? '' : ' ' + _t('without phase')}</span><span class="seg" title="${_t('Was the driver measured through the Fusion with the preset active at the time (with filters) or without filters (raw)?')}"><button class="sm ${mk.withFilt ? 'on' : ''}" data-act="measFilt">${_t('with filters')}</button><button class="sm ${mk.withFilt ? '' : 'on'}" data-act="measRaw">${_t('raw')}</button></span><button class="sm ghost" data-act="measClear">×</button>` : `<span class="muted">${_t('REW: frequency response (.frd/.txt) or impulse response (.txt)')}</span><button class="sm" data-act="measLoad">${_t('load')}</button>`}</div>
+  ${mk ? measMetaHTML(p, mk) : ''}`;
+  return xoStripHTML(p) + wayCardsHTML(p) + `<section class="ch sel flt" data-c="${k}" ${col}>${tabs}${body}${meas}</section>`;
 }
 function limChHTML(p, k) {
   const ch = p.channels[k], atMs = a => a > 0 && a < 1 ? 1 / ((1 - a) * 40000) * 1000 : NaN, relMs = a => a > 0 && a < 1 ? limRelMs(1 / (1 - a)) : NaN;
@@ -975,29 +975,29 @@ function prBadge(g) {
 function updFirRows() { const p = S.model.presets[S.pi]; $$('.ch').forEach(sec => { const ch = p.channels[+sec.dataset.c], el = $('.firrow', sec); if (ch && el) el.innerHTML = firRowHTML(p, ch); }); renderReport(); renderAssist(); renderBaf(); renderTiming(); renderLim();
   $$('.ch em').forEach(em => { const ch = p.channels[+em.closest('.ch').dataset.c]; em.textContent = `${show(ch.delay * 0.0343, 1)} cm · ${Math.round(ch.delay * S.fs / 1e6)} smp`; });
   $$('.ch [data-k="delay"]').forEach(inp => { if (inp !== document.activeElement) inp.value = show(p.channels[+inp.closest('.ch').dataset.c].delay / 1000, 3); }); }
-function ifBtn(b, i, dis) { const on = S.model.presets[S.pi].apptype === '1' && b.lin;
-  return `<button class="iff ${on ? 'on' : ''}" data-act="lin" data-b="${i}" ${dis ? 'disabled' : ''} title="${on ? _t('Runs linear-phase in the FIR – click to move it to the IIR tab') : _t('Runs as an IIR biquad – click to move it, linear-phase, to the FIR tab')}">${on ? '→ IIR' : '→ FIR'}</button>`; }
+function ifBtn(b, i, dis) { const on = S.model.presets[S.pi].apptype === '1' && b.lin, act = dis ? '' : `data-act="lin" data-b="${i}"`;
+  return `<span class="seg iseg"><button class="sm ${on ? '' : 'on'}" ${on ? act : ''} ${dis ? 'disabled' : ''} title="${_t('minimum phase · no latency')}">IIR</button><button class="sm ${on ? 'on fir' : ''}" ${on ? '' : act} ${dis ? 'disabled' : ''} title="${_t('linear phase in the FIR · check pre-ringing')}">FIR</button></span>`; }
 function linkInfo(b) { const p = S.model.presets[S.pi]; return partners(p, b).map(m => `${p.channels[m.k].name} #${m.i + 1}`).join(', '); }
 function bqRow(b, i, lc) {
   if (b.type === 'xoChild') return `<tr class="child" data-row="${i}"><td>${i + 1}</td><td></td><td colspan="${lc ? 5 : 4}" class="muted">↳ ${_t('part of the crossover above')}</td></tr>`;
   if (isXO(b.type)) return `<tr class="${b.enabled ? '' : 'off'} xo" data-row="${i}"><td>${i + 1}${i === 0 ? `<sup title="${_t('Carries the channel gain internally')}">G</sup>` : ''}</td>
   <td><input type="checkbox" data-b="${i}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td>
-  <td><select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></td>
-  <td><span class="fl"><input class="n" data-b="${i}" data-k="f" value="${fShow(b.f)}" inputmode="decimal"><button class="lk ${b.link ? 'on' : ''}" data-act="link" data-b="${i}" title="${b.link ? _t('Linked with {a} – click to unlink', { a: esc(linkInfo(b)) }) : _t('Not linked – click to link with the matching crossover in the neighbouring way')}">${b.link ? '🔗' : '⛓'}</button></span></td>
+  <td><span class="tyw">${typeIcon(b)}<select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></span></td>
+  <td><span class="fl"><input class="n${fwc(i)}" data-b="${i}" data-k="f" value="${fShow(b.f)}" inputmode="decimal"><button class="lk ${b.link ? 'on' : ''}" data-act="link" data-b="${i}" title="${b.link ? _t('Linked with {a} – click to unlink', { a: esc(linkInfo(b)) }) : _t('Not linked – click to link with the matching crossover in the neighbouring way')}">${b.link ? '🔗' : '⛓'}</button></span>${fwh(i)}</td>
   <td colspan="2"><select data-b="${i}" data-k="align" title="Charakteristik">${Object.keys(XO).map(a => `<option value="${a}" ${a === b.align ? 'selected' : ''}>${a.replace(/(\d+)/, ' $1 dB')} · ${XO[a].length} BQ</option>`).join('')}</select></td>
   ${lc ? `<td>${ifBtn(b, i, false)}</td>` : ''}</tr>`;
   if (!b.known) return `<tr class="${b.enabled ? '' : 'off'}"><td>${i + 1}</td><td><input type="checkbox" data-b="${i}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td><td colspan="${lc ? 5 : 4}" class="muted">${esc(b.type)} (${_t('unchanged')})</td></tr>`;
   const u = b.type === 'ftUnity', hg = HAS_GAIN[b.type];
   if (b.type === 'ftLT') return `<tr class="${b.enabled ? '' : 'off'} ltrow" data-row="${i}"><td>${i + 1}${i === 0 ? `<sup title="${_t('Carries the channel gain internally')}">G</sup>` : ''}</td>
   <td><input type="checkbox" data-b="${i}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td>
-  <td><select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></td>
-  <td><input class="n" data-b="${i}" data-k="f" value="${fShow(b.f)}" title="${_t('f₀: measured resonance in the box')}" inputmode="decimal"></td>
+  <td><span class="tyw">${typeIcon(b)}<select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></span></td>
+  <td><input class="n${fwc(i)}" data-b="${i}" data-k="f" value="${fShow(b.f)}" title="${_t('f₀: measured resonance in the box')}" inputmode="decimal">${fwh(i)}</td>
   <td><input class="n" data-b="${i}" data-k="fp" value="${fShow(b.fp)}" title="${_t('target frequency fp')}" inputmode="decimal"></td>
   <td><span class="fl"><input class="n s" data-b="${i}" data-k="q" value="${show(b.q, 2)}" title="${_t('Q₀: measured Q')}" inputmode="decimal"><input class="n s" data-b="${i}" data-k="qp" value="${show(b.qp, 2)}" title="${_t('target Q Qp')}" inputmode="decimal"></span></td>${lc ? `<td>${ifBtn(b, i, false)}</td>` : ''}</tr>`;
   return `<tr class="${b.enabled && !u ? '' : 'off'}" data-row="${i}"><td>${i + 1}${i === 0 ? `<sup title="${_t('Carries the channel gain internally')}">G</sup>` : ''}</td>
   <td><input type="checkbox" data-b="${i}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td>
-  <td><select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></td>
-  <td><input class="n" data-b="${i}" data-k="f" value="${u ? '' : fShow(b.f)}" ${u ? 'disabled' : ''} inputmode="decimal"></td>
+  <td><span class="tyw">${typeIcon(b)}<select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></span></td>
+  <td><input class="n${fwc(i)}" data-b="${i}" data-k="f" value="${u ? '' : fShow(b.f)}" ${u ? 'disabled' : ''} inputmode="decimal">${fwh(i)}</td>
   <td><input class="n" data-b="${i}" data-k="gain" value="${hg ? show(b.gain, 1) : ''}" ${hg ? '' : 'disabled'} inputmode="decimal"></td>
   <td><input class="n" data-b="${i}" data-k="q" value="${u || FIR_ONLY(b.type) ? '' : show(b.q, 3)}" ${u || FIR_ONLY(b.type) ? 'disabled' : ''} inputmode="decimal"></td>${lc ? `<td>${ifBtn(b, i, u || FIR_ONLY(b.type))}</td>` : ''}</tr>`;
 }

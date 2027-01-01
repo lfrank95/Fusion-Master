@@ -415,10 +415,10 @@ document.addEventListener('DOMContentLoaded', rewBind);
 function rewDrawDist(x, W, H, p) {
   G = { handles: [] };
   const padL = 52, padR = 44, padT = 10, padB = 22, mH = H - padT - padB, P0 = 0.01, P1 = 100;
-  const fx = f => padL + (W - padL - padR) * Math.log(f / FMIN) / Math.log(FMAX / FMIN), yp = v => padT + mH * Math.log(P1 / v) / Math.log(P1 / P0);
-  G.xf = px => FMIN * Math.pow(FMAX / FMIN, (px - padL) / (W - padL - padR));
+  const fx = f => padL + (W - padL - padR) * Math.log(f / GMIN) / Math.log(GMAX / GMIN), yp = v => padT + mH * Math.log(P1 / v) / Math.log(P1 / P0);
+  G.xf = px => GMIN * Math.pow(GMAX / GMIN, (px - padL) / (W - padL - padR));
   x.font = '11px ui-monospace, Consolas, monospace'; x.textBaseline = 'middle';
-  for (let d = 1; d <= 10000; d *= 10) for (let k = 1; k < 10; k++) { const f = d * k; if (f < FMIN || f > FMAX) continue;
+  for (let d = 1; d <= 10000; d *= 10) for (let k = 1; k < 10; k++) { const f = d * k; if (f < GMIN || f > GMAX) continue;
     x.strokeStyle = k === 1 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(fx(f) + .5, padT); x.lineTo(fx(f) + .5, padT + mH); x.stroke(); }
   for (let e = -2; e <= 2; e++) for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v < P0 || v > P1) continue; const y = Math.round(yp(v)) + .5;
     x.strokeStyle = m === 1 ? '#2c3540' : '#1a2027'; x.beginPath(); x.moveTo(padL, y); x.lineTo(W - padR, y); x.stroke();
@@ -426,7 +426,7 @@ function rewDrawDist(x, W, H, p) {
   x.fillStyle = '#7d8896'; x.textAlign = 'center';
   for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) x.fillText(f >= 1000 ? f / 1000 + 'k' : f, fx(f), H - 10);
   const curve = (D, arr, col, w, dash) => { if (!arr) return; x.save(); x.beginPath(); x.rect(padL, padT, W - padL - padR, mH); x.clip(); x.strokeStyle = col; x.lineWidth = w; x.setLineDash(dash || []); x.beginPath(); let on = false;
-    D.f.forEach((f, i) => { const v = arr[i]; if (!(f >= FMIN && f <= FMAX) || !(v > 0)) { on = false; return; } const X = fx(f), Y = yp(Math.max(P0 / 2, Math.min(P1 * 2, v))); on ? x.lineTo(X, Y) : x.moveTo(X, Y); on = true; }); x.stroke(); x.restore(); };
+    D.f.forEach((f, i) => { const v = arr[i]; if (!(f >= GMIN && f <= GMAX) || !(v > 0)) { on = false; return; } const X = fx(f), Y = yp(Math.max(P0 / 2, Math.min(P1 * 2, v))); on ? x.lineTo(X, Y) : x.moveTo(X, Y); on = true; }); x.stroke(); x.restore(); };
   const ser = [];
   p.channels.forEach((ch, k) => { if (S.view.hide[k]) return; const key = p.index + '/' + ch.group, m = S.meas[key], g = S.measPrev && S.measPrev[key];
     if (REW.ghost && g && g.dist) curve(g.dist, g.dist.thd, CH_COL[k % 6] + '55', 1.1, [2, 3]);
@@ -440,7 +440,7 @@ function rewDrawDist(x, W, H, p) {
     [['THD', []], ['H2', [5, 3]], ['H3', [1.5, 3]]].forEach(([t, d]) => { x.strokeStyle = '#aab4bf'; x.lineWidth = 1.3; x.setLineDash(d); x.beginPath(); x.moveTo(lx, ly); x.lineTo(lx + 22, ly); x.stroke(); x.setLineDash([]); x.fillText(t, lx + 28, ly); ly += 14; }); }
   const fmt = v => !(v > 0) ? '–' : v >= 10 ? show(v, 0) : v >= 1 ? show(v, 1) : v >= 0.1 ? show(v, 2) : show(v, 3);
   if (S.cursor && ser.length) { const f = G.xf(S.cursor.px);
-    if (f >= FMIN && f <= FMAX) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, padT + mH); x.stroke(); x.setLineDash([]);
+    if (f >= GMIN && f <= GMAX) { x.strokeStyle = '#56616e'; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(S.cursor.px + .5, padT); x.lineTo(S.cursor.px + .5, padT + mH); x.stroke(); x.setLineDash([]);
       const parts = [fShow(f) + ' Hz'];
       ser.forEach(s => { const D = s.D; let i = 0, bd = 1e9; D.f.forEach((v, j) => { const d = Math.abs(Math.log(v / f)); if (d < bd) { bd = d; i = j; } }); if (bd > 0.2) return;
         parts.push(`<b style="color:${s.col}">${esc(s.name)}</b> THD ${fmt(D.thd && D.thd[i])} % (H2 ${fmt(D.h[2] && D.h[2][i])}, H3 ${fmt(D.h[3] && D.h[3][i])})${D.fund ? ` ${_t('at')} ${show(D.fund[i], 0)} dB` : ''}`); });

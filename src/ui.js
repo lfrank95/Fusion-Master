@@ -15,8 +15,13 @@ function uiBuild() {
   const views = $('#views');
   [rew, empty, app, drv, amp].forEach(e => e && views.appendChild(e));
   $('#vAmps').appendChild(strip);
-  // limiter box of the editor gets its own view
-  const limBox = $('#lim') && $('#lim').closest('.box'); if (limBox) { limBox.classList.add('limview'); $('#vLim').appendChild(limBox); }
+  // boxes of the editor: each belongs to one part of the crossover view, geometry goes to planning, the check report to diagnostics
+  const boxOf = id => $('#' + id) && $('#' + id).closest('.box');
+  [['assist', 'time'], ['timing', 'time'], ['lim', 'lim'], ['ltOut', 'flt']].forEach(([id, sv]) => { const b = boxOf(id); if (b) b.dataset.sv = sv; });
+  const meq = boxOf('meq'); if (meq) { meq.id = 'fqEq'; $('#chans').after(meq); }
+  const geoB = $('#geobox'), dMain = $('#sysBox') && $('#sysBox').parentElement; if (geoB && drv) (dMain || drv).appendChild(geoB);
+  const rep = boxOf('report'); if (rep && amp) amp.appendChild(rep);
+  const nav = document.createElement('div'); nav.id = 'xoNav'; app.prepend(nav);
   // toolbar: file | import/measure | status + upload | language
   const brand = $('.top .brand'); if (brand) brand.remove();
   const keep = document.createElement('div'); keep.hidden = true; keep.id = 'uiKeep'; [$('#fname'), $('#mainTabs')].forEach(e => e && keep.appendChild(e)); document.body.appendChild(keep); // other modules still write to these
@@ -37,7 +42,7 @@ function uiBuild() {
   // keep the frame in step with the modules
   const wrap = (name, after) => { const f = window[name]; if (typeof f !== 'function') return; window[name] = function (...a) { const r = f.apply(this, a); try { after(); } catch (e) {} return r; }; };
   wrap('wsStripRender', () => { uiSide(); uiHead(); uiPill(); uiStatus(); });
-  wrap('renderAll', () => { uiHead(); uiPill(); });
+  wrap('renderAll', () => { uiHead(); uiPill(); uiSubApply(); });
   wrap('metDraw', uiSideMeters);
   const st = showTab; showTab = function (t) { uiShow(t, st); };
   uiShow(S.model ? 'w' : (AMPS.length ? 'p' : 'w'), st);
@@ -45,12 +50,29 @@ function uiBuild() {
   if (typeof i18nApply === 'function') i18nApply();
 }
 
-const UI_VIEWS = [['w', 'Crossover'], ['d', 'Drivers & directivity'], ['p', 'Amps & levels'], ['l', 'Limiter'], ['a', 'Diagnostics']];
+const UI_VIEWS = [['w', 'Crossover'], ['d', 'Planning'], ['p', 'Amps & levels'], ['a', 'Diagnostics']];
+const UI_SUBS = [['flt', 'Frequency', 'Amplitude & phase, corrections'], ['xo', 'Crossover', 'Transitions, slope, Q'], ['time', 'Time', 'Delays, phase & impulse'], ['lim', 'Limiter', 'Level & headroom']];
+function uiSubNav() {
+  const n = $('#xoNav'); if (!n || !S.model) return; const sub = S.view.sub || 'flt', p = S.model.presets[S.pi];
+  n.innerHTML = `<div class="subsw" role="tablist" aria-label="${_t('Crossover view')}">${UI_SUBS.map(([k, l, d]) => `<button role="tab" class="${sub === k ? 'on' : ''}" aria-selected="${sub === k}" data-sub="${k}"><b>${_t(l)}</b><small>${_t(d)}</small></button>`).join('')}</div>
+    <span class="sp"></span><span class="muted">Preset ${esc(p.index)} · ${p.apptype === '1' ? _t('FIR mode') : _t('IIR mode')}</span>`;
+  n.onclick = e => { const b = e.target.closest('[data-sub]'); if (b) uiSub(b.dataset.sub); };
+}
+function uiSub(s) { if (!S.model) return; S.view.sub = s; if (s === 'time') { S.view.time = true; S.view.dist = false; } else if (s === 'flt' || s === 'xo') { S.view.time = false; S.view.dist = false; }
+  if (UI.view !== 'w') { showTab('w'); return; } renderAll(); }
+function uiSubApply() { // which parts of the editor show in the chosen crossover view
+  const sub = S.view.sub || 'flt', app = $('#app'); if (!app) return; app.dataset.sub = sub; uiSubNav();
+  $$('.tools > .box', app).forEach(b => { b.hidden = !!b.dataset.sv && b.dataset.sv !== sub; if (!b.dataset.sv) b.hidden = true; });
+  const eq = $('#fqEq'); if (eq) eq.hidden = !(sub === 'flt' && S.view.fq === 'eq');
+  const gb = $('.graphbox', app); if (gb) gb.hidden = sub === 'lim';
+  const h = $('.hint', app); if (h) h.hidden = sub !== 'flt';
+}
 function uiViewTabs() {
   const n = $('#viewTabs'); n.innerHTML = UI_VIEWS.map(([k, l]) => `<button class="vt ${UI.view === k ? 'on' : ''}" data-view="${k}" ${UI.view === k ? 'aria-current="page"' : ''}>${_t(l)}</button>`).join('');
   n.onclick = e => { const b = e.target.closest('[data-view]'); if (b) showTab(b.dataset.view); };
 }
 function uiShow(t, orig) {
+  if (t === 'l') { S.view.sub = 'lim'; t = 'w'; }
   UI.view = t; uiViewTabs();
   $('#vAmps').hidden = t !== 'p'; $('#vLim').hidden = t !== 'l';
   if (t === 'p' || t === 'l') { $('#app').hidden = true; $('#empty').hidden = true; $('#drv').hidden = true; $('#amp').hidden = true;

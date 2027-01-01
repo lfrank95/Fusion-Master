@@ -81,13 +81,12 @@ function limTabHTML(p, k, ch) { // limiter tab for one way
     const sc = C.st ? C.st.raw[9] >> 4 & 1 : 0;
     return `<tr><td>${all ? `<b>${esc(ampTag(C))}</b>` : ''}</td>${f('pw', 'W', 0)}${f('imp', 'Ω', 1)}${f('at', 'ms', 1)}${f('rel', 'ms', 1)}
       <td class="mono">${show(limU(d), 1)} V</td><td>${state}${warn.length ? `<br><span class="warn">⚠ ${warn.join(' · ')}</span>` : ''}</td>
-      <td><label class="cb" title="${_t('Status byte 9, bit 4 – device-wide, not tied to presets. Seen in one capture; switching it off is not verified yet')}"><input type="checkbox" data-lsc="${ser}" ${sc ? 'checked' : ''} ${C.allowWrite && !C.wbusy ? '' : 'disabled'}>Soft Clip</label></td></tr>`; }).join('');
+</tr>`; }).join('');
   const send = amps.filter(C => C.st && C.st.preset === n && limDirty(C)), canSend = send.length && send.every(C => C.allowWrite && !C.wbusy), coupled = amps.some(C => limStored(WS.cur, S.pi, C));
-  return `<table class="gt limt"><tr><th></th><th>${_t('Power')}</th><th>${_t('Impedance')}</th><th>${_t('Attack')}</th><th>${_t('Release')}</th><th title="${_t('Limit voltage U = √(P·Z)')}">${_t('Limit')}</th><th>Preset ${n}</th><th></th></tr>${rows}</table>
+  return `<table class="gt limt"><tr><th></th><th>${_t('Power')}</th><th>${_t('Impedance')}</th><th>${_t('Attack')}</th><th>${_t('Release')}</th><th title="${_t('Limit voltage U = √(P·Z)')}">${_t('Limit')}</th><th>Preset ${n}</th></tr>${rows}</table>
   <div class="adds">${all ? `<label class="cb"><input type="checkbox" data-limsame ${same ? 'checked' : ''}>${_t('same for all amps')}</label>` : ''}
     <button class="sm" data-act="limAR" title="${_t('Copy attack and release of this way to all three ways')}">${_t('Attack/release to all ways')}</button>
     <button class="sm" data-act="limAll" title="${_t('Store these limiter values for every preset of this speaker')}">${_t('to all presets')}</button>
-    <button class="sm pri" data-act="limSend" ${canSend ? '' : 'disabled'}>${_t('Send limiter')}${send.length > 1 ? ` (${send.length} amps)` : ''}</button>
     <button class="sm ghost" data-act="limReset" ${coupled ? '' : 'disabled'} title="${_t('Delete the stored values of preset {n} – switching presets then leaves the limiter as it is', { n })}">${_t('Untie')}</button>
 </div>
   <p class="muted">${_t('LIM_NOTE')}</p>`;
