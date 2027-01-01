@@ -536,11 +536,12 @@ const TESTED_MODELS = ['FA253'], UNTESTED = {};
 const AMP_MODELS = ['FA251', 'FA252', 'FA253', 'FA501', 'FA502', 'FA503', 'FA122', 'FA123', 'DSP3-213'];
 const ampIsOem = C => !!(C && C.info && /OEM/i.test(C.info.model || '') && !/FA\d/i.test(C.info.model || ''));
 const ampFusionModel = C => { if (!C || !C.info) return ''; const m = (C.info.model || '').match(/FA\d+/i); return m ? m[0].toUpperCase() : (ampIsOem(C) && ampMeta(C).ampModel) || ''; };
+const ASKED_MODEL = {};
 function ampModelCheck(C) { // after the presets are read: take the model from the FPE block, or ask
   if (!ampIsOem(C) || !ampDsp213(C)) return; const m = ampMeta(C);
   const f = [1, 2, 3].map(n => { const P = C.presets && C.presets[n]; return P && P.fpe && P.fpe.amp && P.fpe.amp.m; }).find(x => AMP_MODELS.includes(x));
   if (f) { if (m.ampModel !== f) { m.ampModel = f; ampSetMeta(C, m); wsStripRender(); } return; }
-  if (!m.ampModel) ampModelAsk(C);
+  if (!m.ampModel && !ASKED_MODEL[serOf(C)]) { ASKED_MODEL[serOf(C)] = 1; ampModelAsk(C); } // ask once per session; ✎ in the strip asks again
 }
 function ampModelAsk(C) {
   const el = $('#amDlg'); if (!el) return; const cur = ampMeta(C).ampModel || '';
