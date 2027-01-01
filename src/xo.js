@@ -50,22 +50,35 @@ function firWarnRows(p, ch) { // per FIR filter row: { lvl: 'y' | 'r', msg }
     let err = 0; FREQS.forEach((f, j) => { if (f >= lo && f <= hi && Number.isFinite(e[j])) err = Math.max(err, Math.abs(e[j])); });
     let rr = 0, rt = 0; (pr.curve || []).forEach(([f, t]) => { if (t == null || f < lo || f > hi) return; const r = t / prThresh(f); if (r > rr) { rr = r; rt = t; } });
     const low = Math.min(b.f, b.fp || b.f) < 3 * S.fs / N; let w = null;
-    if (err > 1) w = { lvl: 'r', msg: (low ? _t('too low for {n} taps', { n: N }) + ' · ' : '') + _t('up to {d} dB off', { d: show(err, 1) }) };
-    else if (rr >= 1) w = { lvl: 'r', msg: _t('pre-ringing ~{t} ms, audible', { t: show(rt, 1) }) };
-    else if (err > 0.3) w = { lvl: 'y', msg: _t('±{d} dB off', { d: show(err, 1) }) };
-    else if (rr >= 0.5) w = { lvl: 'y', msg: _t('pre-ringing ~{t} ms, may be audible', { t: show(rt, 1) }) };
+    if (err > 1) w = low ? { lvl: 'r', msg: _t('Too low for {n} taps', { n: N }), tip: _t('The FIR misses this filter by up to {d} dB – {n} taps are too short down here. IIR is the better choice for it, or more gain in a gentler filter.', { d: show(err, 1), n: N }) }
+      : { lvl: 'r', msg: _t('Up to {d} dB off', { d: show(err, 1) }), tip: _t("The FIR can't follow this filter exactly. Use IIR for it, or make it gentler (lower Q or gain).") };
+    else if (rr >= 1) w = { lvl: 'r', msg: _t('Pre-ringing ~{t} ms', { t: show(rt, 1) }), tip: _t('Reaches the audibility threshold here: a pre-echo before transients. Use IIR for this filter, a gentler slope or a softer window under “FIR”.') };
+    else if (err > 0.3) w = { lvl: 'y', msg: _t('±{d} dB off', { d: show(err, 1) }), tip: _t('Small deviation of the FIR from the target – usually harmless.') };
+    else if (rr >= 0.5) w = { lvl: 'y', msg: _t('Pre-ringing ~{t} ms', { t: show(rt, 1) }), tip: _t('Can become audible on impulses. IIR for this filter or a softer window under “FIR” helps.') };
     if (w) out[i] = w; });
   return FIRW[key] = out;
 }
 const fwCur = i => { if (!S.model) return null; const p = S.model.presets[S.pi]; return firWarnRows(p, p.channels[S.ci])[i]; };
 const fwc = i => { const w = fwCur(i); return w ? (w.lvl === 'r' ? ' wr' : ' wy') : ''; };
-const fwh = i => { const w = fwCur(i); return w ? `<div class="fwarn ${w.lvl === 'r' ? 'wr' : 'wy'}">⚠ ${esc(w.msg)}</div>` : ''; };
+const fwh = i => { const w = fwCur(i); return w ? wbadge(w.lvl, w.msg, w.tip) : ''; };
 
 // ---------- crossover model: transitions between neighbouring ways (low to high) ----------
 const isLPt = t => t === 'xoLP' || t === 'ftLowPass2', isHPt = t => t === 'xoHP' || t === 'ftHighPass2';
 const xoKind = b => isXO(b.type) ? ((b.align || 'LR24').replace(/\d+/, '')) : 'VQ';
 const xoSlope = b => isXO(b.type) ? +((b.align || 'LR24').match(/\d+/) || [24])[0] : 12;
 const XO_KINDS = { LR: 'Linkwitz-Riley', BW: 'Butterworth', VQ: 'Variable Q' };
+const XO_KIND_DESC = { LR: 'sums flat, −6 dB at f', BW: 'sharper knee, +3 dB in the sum', VQ: '12 dB/oct, Q free' };
+// filter type and slope selects for the list and the inspector (dropdowns with icons)
+const TYPE_GROUPS = [['Correction', ['ftBoostCut', 'ftLowShelf', 'ftHighShelf', 'ftLowShelf1', 'ftHighShelf1']], ['High-/low-pass', ['ftHighPass2', 'ftLowPass2', 'ftLT']], ['Crossover', ['xoHP', 'xoLP']], ['', ['ftUnity']]];
+const TYPE_DESC = { ftBoostCut: 'raises or cuts around f', ftLowShelf: 'everything below f', ftHighShelf: 'everything above f', ftLowShelf1: 'gentle transition · FIR only', ftHighShelf1: 'gentle transition · FIR only',
+  ftHighPass2: 'cuts below f · 12 dB, Q free', ftLowPass2: 'cuts above f · 12 dB, Q free', ftLT: 'tunes a sealed box lower', xoHP: 'from the crossover · 1–4 biquads', xoLP: 'from the crossover · 1–4 biquads' };
+const TYPE_MENU = { ftUnity: '— (empty)', xoHP: 'Crossover HP', xoLP: 'Crossover LP', ftLT: 'Linkwitz transform' };
+function typeSel(i, b) {
+  const o = t => `<option value="${t}" data-ico="t:${t}" ${TYPE_DESC[t] ? `data-desc="${esc(_t(TYPE_DESC[t]))}"` : ''} ${t === b.type ? 'selected' : ''}>${esc(TYPE_MENU[t] ? _t(TYPE_MENU[t]) : TYPE_LABEL[t])}</option>`;
+  return `<select class="dd" aria-label="${_t('Type')}" data-b="${i}" data-k="type">${TYPE_GROUPS.map(([g, ts]) => `<optgroup label="${g ? esc(_t(g)) : ''}">${ts.filter(t => UI_TYPES.includes(t)).map(o).join('')}</optgroup>`).join('')}</select>`; }
+function alignSel(i, b) {
+  return `<select class="dd" aria-label="${_t('Slope')}" data-b="${i}" data-k="align">${Object.keys(XO).map(a => { const n = +a.match(/\d+/)[0], kind = a.replace(/\d+/, '');
+    return `<option value="${a}" data-ico="s:${n}" data-desc="${esc(_t('{n} biquads', { n: XO[a].length }))}" ${a === b.align ? 'selected' : ''}>${_t(XO_KINDS[kind])} ${n} dB</option>`; }).join('')}</select>`; }
 function xoFind(ch, pred, near) { let best = -1, bd = Infinity;
   ch.bq.forEach((b, i) => { if (!b.known || !pred(b.type)) return; const d = near ? Math.abs(Math.log(b.f / near)) : b.f; if (d < bd) { bd = d; best = i; } }); return best; }
 function xoModel(p) {
@@ -105,9 +118,8 @@ function xoStripHTML(p) {
 // ---------- way cards: gain, delay, polarity per way ----------
 function wayCardsHTML(p) {
   return `<div class="wcards">${p.channels.map((c, k) => { if (!wayOn(p, k)) return ''; const corr = c.bq.filter(b => b.known && b.enabled && b.type !== 'ftUnity' && b.type !== 'xoChild' && !isXO(b.type) && !isLPt(b.type) && !isHPt(b.type)).length, dr = chassisOf(c), au = chAudible(p, k);
-    const fi = c.fir && p.apptype === '1' ? (c.fir.src === 'gen' ? 'FIR ' + (FIR_METHODS[c.fir.meth || 'tukey'] || '').replace(/^.*· /, '') : 'FIR ' + _t('file')) : '';
     return `<div class="ch wcard ${k === S.ci ? 'on' : ''} ${au ? '' : 'quiet'}" data-c="${k}" data-wc="${k}" style="--c:${CH_COL[k % 6]}">
-      <div class="wch"><i></i><input class="name" data-k="name" value="${esc(c.name)}" size="${Math.max(2, c.name.length)}" spellcheck="false" title="${_t('Channel name')}"><small>${esc(dr || _t('Output {n}', { n: c.group }))}</small><span class="sp"></span><small class="muted">${corr === 1 ? _t('1 correction') : _t('{n} corrections', { n: corr })}${fi ? ' · ' + esc(fi) : ''}</small>${(() => { const ms = wayMSState(p, k); return `<button class="ms m ${ms.m ? 'on' : ''}" data-xa="ms" data-key="um" data-xk="${k}" aria-pressed="${ms.m}" title="${_t('Mute')}">M</button><button class="ms s ${ms.s ? 'on' : ''}" data-xa="ms" data-key="solo" data-xk="${k}" aria-pressed="${ms.s}" title="Solo">S</button>`; })()}</div>
+      <div class="wch"><i></i><input class="name" data-k="name" value="${esc(c.name)}" size="${Math.max(2, c.name.length)}" spellcheck="false" title="${_t('Channel name')}"><small>${esc(dr || _t('Output {n}', { n: c.group }))}</small><span class="sp"></span><small class="muted">${corr === 1 ? _t('1 correction') : _t('{n} corrections', { n: corr })}</small>${(() => { const ms = wayMSState(p, k); return `<button class="ms m ${ms.m ? 'on' : ''}" data-xa="ms" data-key="um" data-xk="${k}" aria-pressed="${ms.m}" title="${_t('Mute')}">M</button><button class="ms s ${ms.s ? 'on' : ''}" data-xa="ms" data-key="solo" data-xk="${k}" aria-pressed="${ms.s}" title="Solo">S</button>`; })()}</div>
       <div class="wcf"><label>Gain <input class="n" data-k="gain" value="${show(c.gain, 1)}" inputmode="decimal"> dB</label>
         <label>Delay <input class="n" data-k="delay" value="${show(c.delay / 1000, 3)}" inputmode="decimal"> ms</label>
         <label class="pol" title="${_t('Polarity')}"><input type="checkbox" data-k="invert" ${c.invert ? 'checked' : ''}><span>⇄</span></label></div></div>`; }).join('')}</div>`;
@@ -117,12 +129,12 @@ function wayCardsHTML(p) {
 function xoCells(p, k, i, opt = {}) { // type · slope · f · Q · implementation for one filter
   const b = p.channels[k].bq[i], kind = xoKind(b), sl = xoSlope(b), hp = isHPt(b.type), lin = p.apptype === '1' && b.lin, fir = !!p.channels[k].fir;
   const ds = opt.off ? 'disabled' : '', at = `data-xk="${k}" data-xi="${i}"${opt.pk != null ? ` data-xpk="${opt.pk}" data-xpi="${opt.pi}"` : ''}`;
-  const kinds = Object.entries(XO_KINDS).filter(([key]) => !opt.cpl || key !== 'VQ').map(([key, l]) => `<option value="${key}" ${key === kind ? 'selected' : ''}>${_t(l)}</option>`).join('');
-  const slopes = (kind === 'VQ' ? [12] : [12, 24, 48]).map(d => `<option value="${d}" ${d === sl ? 'selected' : ''}>${d} dB/${_t('oct')}</option>`).join('');
+  const kinds = Object.entries(XO_KINDS).filter(([key]) => !opt.cpl || key !== 'VQ').map(([key, l]) => `<option value="${key}" data-ico="k:${key}:${hp ? 1 : 0}" data-desc="${esc(_t(XO_KIND_DESC[key]))}" ${key === kind ? 'selected' : ''}>${_t(l)}</option>`).join('');
+  const slopes = (kind === 'VQ' ? [12] : [12, 24, 48]).map(d => `<option value="${d}" data-ico="s:${d}" ${d === sl ? 'selected' : ''}>${d} dB/${_t('oct')}</option>`).join('');
   const w = firWarnRows(p, p.channels[k])[i];
-  return `<span class="xc tyw">${kneeIcon(kind, hp)}<select ${at} data-xf="kind" ${ds}>${kinds}</select></span>
-    <span class="xc tyw">${slopeIcon(sl)}<select ${at} data-xf="slope" ${kind === 'VQ' || opt.off ? 'disabled' : ''}>${slopes}</select></span>
-    <span class="xc xf"><input class="n${w ? (w.lvl === 'r' ? ' wr' : ' wy') : ''}" data-hz="1" ${at} data-xf="f" value="${fShow(b.f)}" inputmode="decimal" ${ds}><small>Hz</small>${w ? `<div class="fwarn ${w.lvl === 'r' ? 'wr' : 'wy'}">⚠ ${esc(w.msg)}</div>` : ''}</span>
+  return `<span class="xc"><select class="dd" aria-label="${_t('Type')}" ${at} data-xf="kind" ${ds}>${kinds}</select></span>
+    <span class="xc"><select class="dd" aria-label="${_t('Slope')}" ${at} data-xf="slope" ${kind === 'VQ' || opt.off ? 'disabled' : ''}>${slopes}</select></span>
+    <span class="xc xf"><input class="n${w ? (w.lvl === 'r' ? ' wr' : ' wy') : ''}" data-hz="1" ${at} data-xf="f" value="${fShow(b.f)}" inputmode="decimal" ${ds}><small>Hz</small>${w ? wbadge(w.lvl, w.msg, w.tip) : ''}</span>
     <span class="xc">${kind === 'VQ' ? `<input class="n" ${at} data-xf="q" value="${show(b.q, 2)}" inputmode="decimal" ${ds}>` : '<span class="muted">–</span>'}</span>
     <span class="xc">${fir ? `<span class="seg iseg"><button class="sm ${lin ? '' : 'on'}" ${at} ${lin && !opt.off ? 'data-xa="lin" data-xv="0"' : ''} ${ds}>IIR</button><button class="sm ${lin ? 'on fir' : ''}" ${at} ${!lin && !opt.off ? 'data-xa="lin" data-xv="1"' : ''} ${ds}>FIR</button></span>` : '<span class="mono muted">IIR</span>'}</span>`;
 }
@@ -141,8 +153,8 @@ function xoEditorHTML(p) {
     if (t.lp < 0 || t.hp < 0) { rows.push(row(`<span><b>${lab}</b><small class="warn">${t.lp < 0 ? _t('no low-pass in {w}', { w: esc(A.name) }) : _t('no high-pass in {w}', { w: esc(B.name) })}</small></span>`, t.lp >= 0 ? xoCells(p, t.a, t.lp) : t.hp >= 0 ? xoCells(p, t.b, t.hp) : none,
       `<button class="sm" data-xa="add" data-xk="${t.lp < 0 ? t.a : t.b}" data-xt="${t.lp < 0 ? 'xoLP' : 'xoHP'}" data-xfq="${t.lp >= 0 ? A.bq[t.lp].f : t.hp >= 0 ? B.bq[t.hp].f : 1000}">+ ${_t('add')}</button>`)); return; }
     const a = A.bq[t.lp], b = B.bq[t.hp], cpl = xoCoupled(p, t), st = xoAt(p, t), gap = Math.abs(st.oct) < 0.02 ? _t('symmetric') : st.oct > 0 ? _t('gap {o} oct', { o: show(st.oct, 2) }) : _t('overlap {o} oct', { o: show(-st.oct, 2) });
-    const info = `<small class="${Math.abs(st.oct) < 0.02 ? 'ok' : 'hint'}">${gap}</small>`, ti = M.T.indexOf(t), on = ti === xsel ? ' on' : '';
-    const lk = `<button class="chain ${cpl ? '' : 'split'}" data-xa="link" data-xk="${t.a}" data-xi="${t.lp}" data-xpk="${t.b}" data-xpi="${t.hp}" ${isXO(a.type) && isXO(b.type) ? '' : `disabled title="${_t('Only crossovers (Linkwitz-Riley/Butterworth) can be coupled')}"`}>⛓ ${cpl ? _t('coupled') : _t('separate')}</button>`;
+    const info = `<small class="${cpl ? 'ok' : Math.abs(st.oct) < 0.02 ? 'ok' : 'hint'}">${cpl ? _t('symmetric · coupled automatically') : gap}</small>`, ti = M.T.indexOf(t), on = ti === xsel ? ' on' : '';
+    const lk = `<button class="chain ${cpl ? '' : 'split'}" data-xa="link" data-xk="${t.a}" data-xi="${t.lp}" data-xpk="${t.b}" data-xpi="${t.hp}" ${isXO(a.type) && isXO(b.type) ? `title="${cpl ? _t('Both ends have the same values, so they are coupled automatically. Click to separate them.') : _t('Click to couple: the high-pass takes over frequency and alignment of the low-pass.')}"` : `disabled title="${_t('Only crossovers (Linkwitz-Riley/Butterworth) can be coupled')}"`}>⛓ ${cpl ? _t('auto-coupled') : _t('separate')}</button>`;
     const selb = `<button class="xsel" data-xa="xsel" data-xt="${ti}" aria-pressed="${!!on}" title="${_t('Show the values of this transition below')}"><b>${lab}</b>${info}</button>`;
     if (cpl) rows.push(row(selb, xoCells(p, t.a, t.lp, { pk: t.b, pi: t.hp, cpl: true }), lk, 'tr1' + on));
     else { rows.push(row(selb, none, lk, 'sep head' + on));
@@ -208,8 +220,8 @@ function xoBind() {
     if (a === 'en') { const q2 = p.channels[k].bq[i]; setField(k, i, 'enabled', !q2.enabled); commit(); renderAll(); return; }
     if (a === 'lin') { xoApply(b, (pp, kk, ii) => linSet(pp, kk, ii, b.dataset.xv === '1')); return; }
     if (a === 'link') { const A = p.channels[k].bq[i], B = p.channels[+b.dataset.xpk].bq[+b.dataset.xpi];
-      if (A.link && A.link === B.link) { A.link = undefined; B.link = undefined; cleanLinks(p); }
-      else { A.link = undefined; B.link = undefined; cleanLinks(p); const id = newLinkId(p); A.link = id; B.link = id; B.f = A.f; if (B.align !== A.align) setField(+b.dataset.xpk, +b.dataset.xpi, 'align', A.align); }
+      if (A.link && A.link === B.link) { A.link = undefined; B.link = undefined; cleanLinks(p); unlSet(p, k, +b.dataset.xpk, true); }
+      else { A.link = undefined; B.link = undefined; cleanLinks(p); const id = newLinkId(p); A.link = id; B.link = id; B.f = A.f; unlSet(p, k, +b.dataset.xpk, false); if (B.align !== A.align) setField(+b.dataset.xpk, +b.dataset.xpi, 'align', A.align); }
       commit(); renderAll(); return; }
     if (a === 'add') { const ch = p.channels[k], j = freeRow(ch); if (j < 0) { toast(_t('No free row left'), 1); return; }
       if (setField(k, j, 'type', b.dataset.xt) === false) return; ch.bq[j].f = +b.dataset.xfq || 1000; ch.bq[j].enabled = true; ch.bq[j].lin = false;
@@ -238,7 +250,7 @@ function timeHTML(p) {
     <div class="tfoot"><label>${_t('Global delay')} <input class="n" id="tGd" value="${show(p.gdelay / 1000, 3)}" inputmode="decimal"> ms</label><span class="sp"></span>
       <button class="sm" data-xa="talign" title="${_t('Adds delay to the earlier ways so that all arrive together at the listening position')}">${_t('Align Δ')}</button></div>
     ${timePairsHTML(p)}
-    <p class="muted">${_t('TIME_NOTE')}</p>`;
+    <p class="muted">${_t('TIME_NOTE')}</p>${peqGridHTML(p)}`;
 }
 function timePairsHTML(p) { // at the crossover points: arrival incl. the minimum-phase filters
   const a = wayArrUs(p), out = [];
@@ -290,7 +302,7 @@ function inspHTML(p) {
   const fld = (key, lab, val, unit, dis) => `<label>${lab}<span><input class="n" data-b="${i}" data-k="${key}" value="${val}" inputmode="decimal" ${dis ? 'disabled' : ''}>${unit ? `<small>${unit}</small>` : ''}</span></label>`;
   let fields;
   if (b.type === 'ftLT') fields = fld('f', 'f₀', fShow(b.f), 'Hz') + fld('q', 'Q₀', show(b.q, 2)) + fld('fp', _t('Target f'), fShow(b.fp), 'Hz') + fld('qp', _t('Target Q'), show(b.qp, 2));
-  else if (isXO(b.type)) fields = fld('f', _t('Frequency'), fShow(b.f), 'Hz') + `<label>${_t('Slope')}<span><select data-b="${i}" data-k="align">${Object.keys(XO).map(a => `<option value="${a}" ${a === b.align ? 'selected' : ''}>${a.replace(/(\d+)/, ' $1 dB')}</option>`).join('')}</select></span></label>`;
+  else if (isXO(b.type)) fields = fld('f', _t('Frequency'), fShow(b.f), 'Hz') + `<label>${_t('Slope')}<span>${alignSel(i, b)}</span></label>`;
   else fields = fld('f', _t('Frequency'), fShow(b.f), 'Hz') + fld('gain', 'Gain', hg ? show(b.gain, 1) : '', 'dB', !hg) + fld('q', 'Q', FIR_ONLY(b.type) ? '' : show(b.q, b.type === 'ftBoostCut' ? 2 : 3), '', FIR_ONLY(b.type));
   const d = b.known && b.type !== 'ftUnity' ? DSP.design(effBq(ch)[i], S.fs) : null;
   const gd = !d || lin ? null : (() => { const ph = fr => { const h = DSP.biquadH(d.b, d.a, fr, S.fs); return Math.atan2(h[1], h[0]); }; const f1 = b.f * 0.99, f2 = b.f * 1.01; let dp = ph(f2) - ph(f1); while (dp > Math.PI) dp -= 2 * Math.PI; while (dp < -Math.PI) dp += 2 * Math.PI; return -dp / (2 * Math.PI * (f2 - f1)) * 1000; })();
@@ -298,7 +310,7 @@ function inspHTML(p) {
   const others = p.channels.map((c, k2) => k2 === k || !wayOn(p, k2) ? '' : `<button class="sm" data-xa="mv" data-xk="${k}" data-xi="${i}" data-to="${k2}"><i class="xdot" style="background:${CH_COL[k2 % 6]}"></i>${esc(c.name)}</button>`).join('');
   return `<div class="ih"><span class="ino" style="background:${w ? (w.lvl === 'r' ? '#ff7b72' : '#e3b341') : col}">${i + 1}</span>${typeIcon(b)}<b>${esc(TYPE_LABEL[b.type] || b.type)}</b><small class="muted">${esc(ch.name)} · Filter ${i + 1}</small></div>
     <div class="ig">${fields}</div>
-    ${w ? `<div class="fwarn ${w.lvl === 'r' ? 'wr' : 'wy'}">⚠ ${esc(w.msg)}</div>` : ''}
+    ${w ? `<div class="iw ${w.lvl === 'r' ? 'wr' : 'wy'}">${wbadge(w.lvl, w.msg, w.tip)}<span>${esc(w.msg)}</span></div>` : ''}
     <div class="il">${_t('Implementation')}</div>
     <div class="icards"><button class="icard ${lin ? '' : 'on'}" ${lin ? `data-act="lin" data-b="${i}"` : ''} ${FIR_ONLY(b.type) ? 'disabled' : ''}><b>IIR</b><small>${_t('minimum phase · no latency')}</small></button>
       <button class="icard ${lin ? 'on fir' : ''}" ${!lin && lc && b.type !== 'ftLT' ? `data-act="lin" data-b="${i}"` : ''} ${lc && b.type !== 'ftLT' ? '' : 'disabled'} title="${lc ? '' : _t('This channel has no FIR block.')}"><b>FIR</b><small>${_t('linear phase · check pre-ringing')}</small></button></div>
@@ -414,6 +426,7 @@ function xoAfterRender() { if (!S.model) return; const sub = S.view.sub || 'flt'
   $$('#legend [data-hide]').forEach(cb => { const l = cb.closest('label'); if (l) l.hidden = !wayOn(p0, +cb.dataset.hide); });
   if (sub === 'flt') { fltDecorate(); inspRender(); }
   if (sub === 'lim') requestAnimationFrame(limDraw);
+  if (sub === 'fir') requestAnimationFrame(firDraw);
   const lb = $('#lim') && $('#lim').closest('.box'); if (lb && sub === 'lim') lb.hidden = !!(typeof limAmps === 'function' && limAmps().length);
 }
 document.addEventListener('DOMContentLoaded', () => { try { fltBind(); } catch (e) { console.error('FLT', e); } });

@@ -2,9 +2,10 @@
 // The phase EQ only rotates the phase of the generated FIR; magnitude is left alone. Each band is a phase curve:
 //   peak            : a bump of "phase" degrees around f, width set by Q
 //   low/high shelf  : phase heads towards "phase" degrees below/above f, transition width set by Q
-const PEQ_T = { pk: 'Peak', ls: 'Low shelf', hs: 'High shelf' }, PEQ_MAX = 6; // labels go through _t()
+const PEQ_T = { pk: 'Peak', ls: 'Low shelf', hs: 'High shelf', ap: 'Allpass' }, PEQ_MAX = 6; // labels go through _t()
 function peqShape(b, f) { const x = f / b.f;
   if (b.t === 'pk') return 1 / (1 + Math.pow(b.q * (x - 1 / x), 2));
+  if (b.t === 'ap') return Math.atan2(x / Math.max(0.05, b.q), 1 - x * x) / Math.PI; // 2nd-order allpass: 0 → 1 through f (phase = deg × this)
   const l = 1 / (1 + Math.pow(x, 2.8284 * b.q)); return b.t === 'ls' ? l : 1 - l; }
 function peqPhase(bands, f, fs) { // radians; forced to 0 at DC and Nyquist so the FIR stays real
   let s = 0; for (const b of bands) if (b.on && b.deg) s += b.deg * Math.PI / 180 * peqShape(b, f);
@@ -194,7 +195,7 @@ function decAct(b, p, ch, k) {
 }
 function peqField(k, i, key, v) {
   const ch = S.model.presets[S.pi].channels[k], b = (ch.fir.peq || [])[i]; if (!b) return;
-  if (key === 'on') b.on = !!v; else if (key === 't') b.t = PEQ_T[v] ? v : 'pk';
+  if (key === 'on') b.on = !!v; else if (key === 't') { b.t = PEQ_T[v] ? v : 'pk'; if (b.t === 'ap' && Math.abs(b.deg) < 180) b.deg = -360; }
   else { const x = num(v); if (!isFinite(x)) { renderAll(); return; }
     if (key === 'f') b.f = Math.max(10, Math.min(20000, x)); if (key === 'q') b.q = Math.max(0.1, Math.min(20, x)); if (key === 'deg') b.deg = Math.max(-720, Math.min(720, x)); }
   commit(); renderAll();
@@ -237,7 +238,7 @@ function firLibSave() { clearTimeout(firLibT); firLibT = setTimeout(() => { try 
 function firSpec(p, ch) { const E = effBq(ch), lin = [];
   ch.bq.forEach((b, i) => { if (b.type === 'xoChild' || !linActive(p, ch, E[i])) return;
     lin.push(Object.fromEntries(Object.entries({ type: b.type, f: b.f, q: b.q, gain: b.gain, align: b.align, qs: b.qs, fp: b.fp, qp: b.qp }).filter(([k, v]) => v !== undefined))); });
-  return { lin, peq: (ch.fir.peq || []).filter(b => b.on && b.deg), meth: ch.fir.meth || 'tukey', taper: ch.fir.taper, N: ch.fir.maxtaps || 1500 }; }
+  return { lin, peq: (ch.fir.peq || []).filter(b => b.on && b.deg), meth: ch.fir.meth || 'tukey', taper: ch.fir.taper, beta: ch.fir.meth === 'kaiser' ? ch.fir.beta || 8 : undefined, N: ch.fir.maxtaps || 1500 }; }
 function firSig(sp) { const s = JSON.stringify(sp); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, '0'); }
 function firGenName(p, ch) { const sp = firSpec(p, ch), sig = firSig(sp); if (!firLib['h' + sig]) { firLib['h' + sig] = sp; firLibSave(); }
   return 'FPE_' + String(ch.name || 'way').replace(/[^\w.-]+/g, '_').slice(0, 12) + '_' + sig + '.txt'; }
@@ -248,7 +249,7 @@ function specBuild(p, ch, sp) { const cl = JSON.parse(JSON.stringify(ch));
   sp.lin.forEach(L => { const isX = isXOt(L.type), k = isX ? (L.qs || XO[L.align] || [0]).length : 1;
     cl.bq.push({ ...newRow(), enabled: true, lin: true, dec: true, known: true, ...L });
     for (let j = 1; j < k; j++) cl.bq.push({ ...newRow(), type: 'xoChild', dec: true }); });
-  cl.fir = Object.assign({}, cl.fir, { src: 'gen', meth: sp.meth, taper: sp.taper, peq: (sp.peq || []).map(b => Object.assign({}, b)),
+  cl.fir = Object.assign({}, cl.fir, { src: 'gen', meth: sp.meth, taper: sp.taper, beta: sp.beta, peq: (sp.peq || []).map(b => Object.assign({}, b)),
     orig: { key: 'orig:' + p.index + '/' + ch.group, file: ch.fir.file, n: ch.fir.n, gain: ch.gain, delay: ch.delay, invert: !!ch.invert } });
   return cl; }
 function tapsClose(a, b) { if (!a || !b || a.length !== b.length) return false; let m = 0, d = 0; for (let i = 0; i < a.length; i++) { m = Math.max(m, Math.abs(b[i])); d = Math.max(d, Math.abs(a[i] - b[i])); } return d <= m * 1e-5 + 3e-7; }

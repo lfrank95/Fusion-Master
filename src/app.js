@@ -16,10 +16,12 @@ const opp = t => t === 'xoHP' ? 'xoLP' : 'xoHP';
 function masters(p) { const out = []; p.channels.forEach((ch, k) => ch.bq.forEach((b, i) => { if (isXO(b.type)) out.push({ k, i, b }); })); return out; }
 function partners(p, b) { return b.link ? masters(p).filter(m => m.b !== b && m.b.link === b.link) : []; }
 function newLinkId(p) { const used = new Set(masters(p).map(m => m.b.link).filter(Boolean)); let n = 1; while (used.has('L' + n)) n++; return 'L' + n; }
-function autoLink(p) { // link complementary crossovers at the same frequency in different ways
-  const ms = masters(p);
-  ms.forEach(m => { if (m.b.link) return;
-    const c = ms.find(o => o.k !== m.k && !o.b.link && o.b.type === opp(m.b.type) && Math.abs(o.b.f - m.b.f) < 1e-6);
+const unlKey = (k1, k2) => Math.min(k1, k2) + '-' + Math.max(k1, k2); // a transition between two ways the user separated on purpose
+function unlSet(p, k1, k2, on) { const key = unlKey(k1, k2), L = (p.unl || []).filter(x => x !== key); if (on) L.push(key); if (L.length) p.unl = L; else delete p.unl; }
+function autoLink(p) { // couple complementary crossovers whose two ends have exactly the same values (frequency and alignment) – unless separated by hand
+  const ms = masters(p), un = p.unl || [];
+  ms.forEach(m => { if (m.b.link || !m.b.enabled) return;
+    const c = ms.find(o => o.k !== m.k && !o.b.link && o.b.enabled && o.b.type === opp(m.b.type) && Math.abs(o.b.f - m.b.f) < 1e-6 && (o.b.align || '') === (m.b.align || '') && !un.includes(unlKey(o.k, m.k)));
     if (c) { const id = newLinkId(p); m.b.link = id; c.b.link = id; } });
 }
 function linkSig(p) { const g = {}; masters(p).forEach(m => { if (m.b.link) (g[m.b.link] = g[m.b.link] || []).push(m.k + ':' + m.i); }); return JSON.stringify(Object.values(g).map(a => a.sort().join(',')).sort()); }
@@ -28,11 +30,11 @@ function cleanLinks(p) { const ms = masters(p), cnt = {}; ms.forEach(m => { if (
 function propagateF(p, b) { const out = []; partners(p, b).forEach(m => { m.b.f = b.f; out.push([m.k, m.i]); }); return out; }
 function toggleLink(p, k, i) {
   const b = p.channels[k].bq[i];
-  if (b.link) { const ps = partners(p, b); b.link = undefined; cleanLinks(p); toast(`${_t('Unlinked from')} ${ps.map(m => p.channels[m.k].name).join(', ')}`); return; }
+  if (b.link) { const ps = partners(p, b); ps.forEach(m => unlSet(p, k, m.k, true)); b.link = undefined; cleanLinks(p); toast(`${_t('Unlinked from')} ${ps.map(m => p.channels[m.k].name).join(', ')}`); return; }
   const c = masters(p).filter(o => o.k !== k && !o.b.link && o.b.type === opp(b.type))
     .sort((a, d) => Math.abs(Math.log(a.b.f / b.f)) - Math.abs(Math.log(d.b.f / b.f)) || Math.abs(a.k - k) - Math.abs(d.k - k))[0];
   if (!c) { toast(_t('No partner: no other way has a free “{t}”', { t: TYPE_LABEL[opp(b.type)] }), 1); return; }
-  const id = newLinkId(p); b.link = id; c.b.link = id; c.b.f = b.f;
+  const id = newLinkId(p); b.link = id; c.b.link = id; c.b.f = b.f; unlSet(p, k, c.k, false);
   toast(_t('Linked with {a} #{i} – both at {f} Hz', { a: p.channels[c.k].name, i: c.i + 1, f: fShow(b.f) }));
 }
 // effective biquads per slot (crossovers expanded)
@@ -161,7 +163,7 @@ function loadXML(text, name, silent) {
         S.firData[key] = coefs;
         const loaded = gv(fir, 'loaded') === 'true';
         ch.fir = { key, enabled: fir.getAttribute('enabled') === 'true' && loaded, loaded, file: gv(fir, 'filename') || '', maxtaps: num(gv(fir, 'maxtaps')) || 1500, n: coefs.length,
-          src: meta.src === 'gen' ? 'gen' : 'file', taper: meta.taper || 0.3, meth: meta.meth || 'tukey', peq: meta.peq || [], orig: meta.orig };
+          src: meta.src === 'gen' ? 'gen' : 'file', taper: meta.taper || 0.3, meth: meta.meth || 'tukey', beta: meta.beta || undefined, peq: meta.peq || [], orig: meta.orig };
       }
       S.refs[idx].ch[g] = { imp, gain, dl, gd, fir, bqs };
       detectXO(ch);
@@ -169,6 +171,7 @@ function loadXML(text, name, silent) {
       (meta.linF || []).forEach(L => { const isX = L.type === 'xoHP' || L.type === 'xoLP', n = isX ? (L.qs || XO[L.align] || [0]).length : 1;
         ch.bq.push({ ...newRow(), enabled: true, lin: true, type: L.type, f: L.f, q: L.q ?? 0.707, gain: L.gain || 0, align: L.align, qs: L.qs, link: L.link, fp: L.fp, qp: L.qp });
         for (let j = 1; j < n; j++) ch.bq.push({ ...newRow(), type: 'xoChild' }); });
+      if (meta.pn) pm.name = String(meta.pn).slice(0, 20); if (Array.isArray(meta.unl)) pm.unl = meta.unl.filter(x => typeof x === 'string');
       if (meta.xl) { pm._xl = true; Object.entries(meta.xl).forEach(([i, id]) => { if (ch.bq[+i] && isXO(ch.bq[+i].type)) ch.bq[+i].link = id; }); }
       pm.channels.push(ch);
     }
@@ -235,9 +238,9 @@ const linMag = (ds, f) => ds.reduce((m, d) => { if (d.mag) return m * d.mag(f); 
 // 'tukey' / 'kaiser' / 'blackman' : frequency sampling (long impulse response) truncated with a window (the original method).
 const FIR_METHODS = new Proxy({ opt: 'optimised (WLS)', tukey: 'sampling · Tukey', kaiser: 'sampling · Kaiser', blackman: 'sampling · Blackman' }, { get: (o, k) => o[k] == null ? undefined : _t(o[k]) });
 function besselI0(x) { let s = 1, t = 1; for (let k = 1; k < 40; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; if (t < 1e-12 * s) break; } return s; }
-function firWin(u, kind, taper) { // u = |distance from centre| / half length, 0…1
+function firWin(u, kind, taper, beta) { // u = |distance from centre| / half length, 0…1
   if (u > 1) return 0;
-  if (kind === 'kaiser') { const b = 8; return besselI0(b * Math.sqrt(1 - u * u)) / besselI0(b); }
+  if (kind === 'kaiser') { const b = beta > 0 ? beta : 8; return besselI0(b * Math.sqrt(1 - u * u)) / besselI0(b); }
   if (kind === 'blackman') { const x = Math.PI * (1 - u); return 0.42 - 0.5 * Math.cos(x) + 0.08 * Math.cos(2 * x); } // x: 0 at the edge … π at the centre
   return u <= 1 - taper ? 1 : 0.5 * (1 + Math.cos(Math.PI * (u - (1 - taper)) / taper));
 }
@@ -266,9 +269,9 @@ function firWLS(ds, N, C, fs) {
   return taps;
 }
 function genFir(p, ch) {
-  const lin = effBq(ch).filter(b => linActive(p, ch, b)), N = ch.fir.maxtaps || 1500, C = N >> 1, taper = ch.fir.taper, meth = ch.fir.meth || 'tukey';
+  const lin = effBq(ch).filter(b => linActive(p, ch, b)), N = ch.fir.maxtaps || 1500, C = N >> 1, taper = ch.fir.taper, meth = ch.fir.meth || 'tukey', beta = ch.fir.beta || 8;
   const peq = (ch.fir.peq || []).filter(b => b.on && b.deg);
-  const hash = JSON.stringify([lin.map(b => [b.type, b.f, b.gain, b.q, b.fp, b.qp]), N, taper, S.fs, meth, peq.map(b => [b.t, b.f, b.q, b.deg])]);
+  const hash = JSON.stringify([lin.map(b => [b.type, b.f, b.gain, b.q, b.fp, b.qp]), N, taper, S.fs, meth, meth === 'kaiser' ? beta : 0, peq.map(b => [b.t, b.f, b.q, b.deg])]);
   if (S.genCache[hash]) return S.genCache[hash];
   let taps = new Array(N).fill(0);
   if (!lin.length) taps[C] = 1;
@@ -277,7 +280,7 @@ function genFir(p, ch) {
     const ds = lin.map(b => DSP.design(b, S.fs)), NF = 16384, re = new Float64Array(NF), im = new Float64Array(NF);
     for (let k = 0; k <= NF / 2; k++) { const m = linMag(ds, k * S.fs / NF); re[k] = m; if (k > 0 && k < NF / 2) re[NF - k] = m; }
     fft(re, im, true);
-    for (let m = 1; m < N; m++) taps[m] = re[((m - C) % NF + NF) % NF] * firWin(Math.abs(m - C) / C, meth, taper);
+    for (let m = 1; m < N; m++) taps[m] = re[((m - C) % NF + NF) % NF] * firWin(Math.abs(m - C) / C, meth, taper, beta);
   }
   let pinfo = null; if (peq.length) { const r2 = peqApply(taps, peq, S.fs); taps = r2.taps; pinfo = { leak: r2.leak, dMag: r2.dMag, dPh: r2.dPh }; }
   const r = { key: 'gen:' + hash, c: taps, lin: lin.length, meth, peq: pinfo };
@@ -870,6 +873,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 // ---------- Undo ----------
 function commit() {
+  if (S.model && S.model.presets[S.pi]) autoLink(S.model.presets[S.pi]);
   const j = JSON.stringify(S.model); if (j === S.committed) return;
   S.undo.push(S.committed); if (S.undo.length > 200) S.undo.shift(); S.redo = []; S.committed = j; autosave(); updUndo(); updFirRows();
 }
@@ -892,12 +896,13 @@ function renderAll() {
   if (typeof updEdAmpBtn === 'function') setTimeout(updEdAmpBtn, 0);
   if (typeof wsStripRender === 'function') { clearTimeout(S._wsT); S._wsT = setTimeout(wsStripRender, 60); } // amp strip: refresh per-preset state
   const m = S.model;
-  $('#tabs').innerHTML = m.presets.map((p, i) => `<button class="tab ${i === S.pi ? 'on' : ''}" data-p="${i}">Preset ${p.index}<small>${p.apptype === '1' ? 'FIR' : inFirOn(p) ? 'IIR+' + _t('in-FIR') : 'IIR'}</small></button>`).join('');
+  $('#tabs').innerHTML = m.presets.map((p, i) => { const pend = pnPending(p);
+    return `<button class="tab ${i === S.pi ? 'on' : ''} ${pend ? 'pnp' : ''}" data-p="${i}" title="${_t('Double-click to rename')}">${p.name ? `${p.index} <b class="pnm">${esc(p.name)}</b>` : 'Preset ' + p.index}<small>${p.apptype === '1' ? 'FIR' : inFirOn(p) ? 'IIR+' + _t('in-FIR') : 'IIR'}</small>${pend ? `<i class="pnd" data-tipt="${_t('Name not in the amp yet')}" data-tip="${_t('It goes into the FPE data with the next upload of this preset.')}"></i>` : ''}</button>`; }).join('');
   renderInFir(m.presets[S.pi]);
   const p = m.presets[S.pi];
   $('#gdelay').value = show(p.gdelay / 1000, 3);
   $('#bMode').textContent = p.apptype === '1' ? _t('FIR mode · switch to IIR') : _t('IIR mode · switch to FIR');
-  $('#copyTo').innerHTML = `<option value="">${_t('Copy preset to …')}</option>` + m.presets.map((q, i) => i === S.pi ? '' : `<option value="${i}">→ Preset ${q.index}</option>`).join('');
+  $('#copyTo').innerHTML = `<option value="">${_t('Copy preset to …')}</option>` + m.presets.map((q, i) => i === S.pi ? '' : `<option value="${i}">→ ${esc(presetLabel(q))}</option>`).join('');
   $('#legend').innerHTML = p.channels.map((ch, k) => `<label class="lg"><input type="checkbox" data-hide="${k}" ${S.view.hide[k] ? '' : 'checked'}><i style="background:${CH_COL[k % 6]}"></i>${esc(ch.name)}</label>`).join('') +
     `<label class="lg"><input type="checkbox" id="vSum" ${S.view.sum ? 'checked' : ''}><i class="dash"></i>${_t('Sum')}</label>`;
   if (S.ci >= p.channels.length) S.ci = 0;
@@ -915,7 +920,8 @@ function chTabsHTML(p) {
 }
 function linRows(p, ch) { return ch.bq.filter(b => b.type !== 'xoChild' && linActive(p, ch, b)).length; }
 function chHTML(p, ch, k) {
-  let sub = S.view.sub || 'flt'; if (sub === 'iir' || sub === 'fir') sub = S.view.sub = 'flt';
+  let sub = S.view.sub || 'flt'; if (sub === 'iir') sub = S.view.sub = 'flt';
+  if (sub === 'fir') return firViewHTML(p);
   if (sub === 'xo') return xoEditorHTML(p);
   if (sub === 'time') return timeHTML(p);
   const col = `style="--c:${CH_COL[k % 6]}"`;
@@ -934,10 +940,10 @@ function chHTML(p, ch, k) {
   ${rows.join('')}</tbody></table>`;
   const g = lc && p.apptype === '1' && fir.src === 'gen' ? genFir(p, ch) : null;
   const gen = lc && p.apptype === '1' && fir.src === 'gen';
-  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-act="addXO" data-lin="0">+ ${_t('Crossover')}</button><button class="sm" data-act="peqAdd" ${gen ? '' : `disabled title="${_t('Phase EQ runs in a generated FIR only (FIR mode)')}"`}>+ ${_t('Phase EQ')}</button><button class="sm" data-xa="autoeq" title="${_t('Suggest correction filters from the loaded measurement')}">${_t('From measurement …')}</button><span class="sp"></span>
+  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-act="addXO" data-lin="0">+ ${_t('Crossover')}</button><button class="sm" data-xa="autoeq" title="${_t('Suggest correction filters from the loaded measurement')}">${_t('From measurement …')}</button><span class="sp"></span>
     <span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">IIR ${u} / ${mx}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>
-    ${lc ? `<span class="mono muted">FIR ${p.apptype === '1' ? `${linRows(p, ch)} · ${fir.maxtaps || 1500} Taps${g && g.lin ? ' · ' + esc(FIR_METHODS[fir.meth || 'tukey']) : ''}` : _t('off (IIR mode)')}</span>` : ''}</div>`;
-  const body = fq === 'eq' ? '' : `<div class="fltw"><div class="fltl">${(rows.length ? table : `<p class="muted">${_t('No filters.')}</p>`) + adds}</div><aside class="insp" id="insp" aria-label="${_t('Selected filter')}"></aside></div>` + (lc && p.apptype === '1' ? `<div class="fir firrow">${firRowHTML(p, ch)}</div>${decHTML(p, ch, k)}${peqHTML(p, ch)}` : '');
+    ${lc ? `<span class="mono muted">FIR ${p.apptype === '1' ? `${linRows(p, ch)} · ${fir.maxtaps || 1500} Taps` : _t('off (IIR mode)')}</span>` : ''}</div>`;
+  const body = fq === 'eq' ? '' : `<div class="fltw"><div class="fltl">${(rows.length ? table : `<p class="muted">${_t('No filters.')}</p>`) + adds}</div><aside class="insp" id="insp" aria-label="${_t('Selected filter')}"></aside></div>`;
   const meas = fq === 'eq' ? '' : `<div class="fir"><b>${_t('Measurement')}</b> ${mk ? `<span class="file" title="${esc(mk.name)}">${esc(mk.name)}</span><span class="mono muted">${mk.kind}${mk.phase ? '' : ' ' + _t('without phase')}</span><span class="seg" title="${_t('Was the driver measured through the Fusion with the preset active at the time (with filters) or without filters (raw)?')}"><button class="sm ${mk.withFilt ? 'on' : ''}" data-act="measFilt">${_t('with filters')}</button><button class="sm ${mk.withFilt ? '' : 'on'}" data-act="measRaw">${_t('raw')}</button></span><button class="sm ghost" data-act="measClear">×</button>` : `<span class="muted">${_t('REW: frequency response (.frd/.txt) or impulse response (.txt)')}</span><button class="sm" data-act="measLoad">${_t('load')}</button>`}</div>
   ${mk ? measMetaHTML(p, mk) : ''}`;
   return xoStripHTML(p) + wayCardsHTML(p) + `<section class="ch sel flt" data-c="${k}" ${col}>${tabs}${body}${meas}</section>`;
@@ -983,22 +989,22 @@ function bqRow(b, i, lc) {
   if (b.type === 'xoChild') return `<tr class="child" data-row="${i}"><td>${i + 1}</td><td></td><td colspan="${lc ? 5 : 4}" class="muted">↳ ${_t('part of the crossover above')}</td></tr>`;
   if (isXO(b.type)) return `<tr class="${b.enabled ? '' : 'off'} xo" data-row="${i}"><td>${i + 1}${i === 0 ? `<sup title="${_t('Carries the channel gain internally')}">G</sup>` : ''}</td>
   <td><input type="checkbox" data-b="${i}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td>
-  <td><span class="tyw">${typeIcon(b)}<select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></span></td>
-  <td><span class="fl"><input class="n${fwc(i)}" data-b="${i}" data-k="f" value="${fShow(b.f)}" inputmode="decimal"><button class="lk ${b.link ? 'on' : ''}" data-act="link" data-b="${i}" title="${b.link ? _t('Linked with {a} – click to unlink', { a: esc(linkInfo(b)) }) : _t('Not linked – click to link with the matching crossover in the neighbouring way')}">${b.link ? '🔗' : '⛓'}</button></span>${fwh(i)}</td>
-  <td colspan="2"><select data-b="${i}" data-k="align" title="Charakteristik">${Object.keys(XO).map(a => `<option value="${a}" ${a === b.align ? 'selected' : ''}>${a.replace(/(\d+)/, ' $1 dB')} · ${XO[a].length} BQ</option>`).join('')}</select></td>
+  <td>${typeSel(i, b)}</td>
+  <td><span class="fl"><input class="n${fwc(i)}" data-b="${i}" data-k="f" value="${fShow(b.f)}" inputmode="decimal"><button class="lk ${b.link ? 'on' : ''}" data-act="link" data-b="${i}" title="${b.link ? _t('Linked with {a} – click to unlink', { a: esc(linkInfo(b)) }) : _t('Not linked – click to link with the matching crossover in the neighbouring way')}">${b.link ? '🔗' : '⛓'}</button>${fwh(i)}</span></td>
+  <td colspan="2">${alignSel(i, b)}</td>
   ${lc ? `<td>${ifBtn(b, i, false)}</td>` : ''}</tr>`;
   if (!b.known) return `<tr class="${b.enabled ? '' : 'off'}"><td>${i + 1}</td><td><input type="checkbox" data-b="${i}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td><td colspan="${lc ? 5 : 4}" class="muted">${esc(b.type)} (${_t('unchanged')})</td></tr>`;
   const u = b.type === 'ftUnity', hg = HAS_GAIN[b.type];
   if (b.type === 'ftLT') return `<tr class="${b.enabled ? '' : 'off'} ltrow" data-row="${i}"><td>${i + 1}${i === 0 ? `<sup title="${_t('Carries the channel gain internally')}">G</sup>` : ''}</td>
   <td><input type="checkbox" data-b="${i}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td>
-  <td><span class="tyw">${typeIcon(b)}<select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></span></td>
-  <td><input class="n${fwc(i)}" data-b="${i}" data-k="f" value="${fShow(b.f)}" title="${_t('f₀: measured resonance in the box')}" inputmode="decimal">${fwh(i)}</td>
+  <td>${typeSel(i, b)}</td>
+  <td><span class="fw"><input class="n${fwc(i)}" data-b="${i}" data-k="f" value="${fShow(b.f)}" title="${_t('f₀: measured resonance in the box')}" inputmode="decimal">${fwh(i)}</span></td>
   <td><input class="n" data-b="${i}" data-k="fp" value="${fShow(b.fp)}" title="${_t('target frequency fp')}" inputmode="decimal"></td>
   <td><span class="fl"><input class="n s" data-b="${i}" data-k="q" value="${show(b.q, 2)}" title="${_t('Q₀: measured Q')}" inputmode="decimal"><input class="n s" data-b="${i}" data-k="qp" value="${show(b.qp, 2)}" title="${_t('target Q Qp')}" inputmode="decimal"></span></td>${lc ? `<td>${ifBtn(b, i, false)}</td>` : ''}</tr>`;
   return `<tr class="${b.enabled && !u ? '' : 'off'}" data-row="${i}"><td>${i + 1}${i === 0 ? `<sup title="${_t('Carries the channel gain internally')}">G</sup>` : ''}</td>
   <td><input type="checkbox" data-b="${i}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td>
-  <td><span class="tyw">${typeIcon(b)}<select data-b="${i}" data-k="type">${UI_TYPES.map(t => `<option value="${t}" ${t === b.type ? 'selected' : ''}>${TYPE_LABEL[t]}</option>`).join('')}</select></span></td>
-  <td><input class="n${fwc(i)}" data-b="${i}" data-k="f" value="${u ? '' : fShow(b.f)}" ${u ? 'disabled' : ''} inputmode="decimal">${fwh(i)}</td>
+  <td>${typeSel(i, b)}</td>
+  <td><span class="fw"><input class="n${fwc(i)}" data-b="${i}" data-k="f" value="${u ? '' : fShow(b.f)}" ${u ? 'disabled' : ''} inputmode="decimal">${fwh(i)}</span></td>
   <td><input class="n" data-b="${i}" data-k="gain" value="${hg ? show(b.gain, 1) : ''}" ${hg ? '' : 'disabled'} inputmode="decimal"></td>
   <td><input class="n" data-b="${i}" data-k="q" value="${u || FIR_ONLY(b.type) ? '' : show(b.q, 3)}" ${u || FIR_ONLY(b.type) ? 'disabled' : ''} inputmode="decimal"></td>${lc ? `<td>${ifBtn(b, i, u || FIR_ONLY(b.type))}</td>` : ''}</tr>`;
 }
@@ -1041,6 +1047,7 @@ function setField(k, i, key, raw, fromStep) {
     else if (key === 'invert' || key === 'mute') ch[key] = raw;
     else if (key === 'firOn') ch.fir.enabled = raw;
     else if (key === 'firMeth') { ch.fir.meth = FIR_METHODS[raw] ? raw : 'tukey'; renderAll(); }
+    else if (key === 'firTaper' || key === 'firBeta') { const v = num(raw); if (!isFinite(v)) return false; if (key === 'firTaper') ch.fir.taper = Math.max(0.05, Math.min(1, v)); else ch.fir.beta = Math.max(2, Math.min(14, v)); }
     else { let v = num(raw); if (!isFinite(v)) return false;
       if (key === 'gain') ch.gain = Math.max(LIM.chgain[0], Math.min(LIM.chgain[1], v));
       if (key === 'delay') { const smp = Math.round(Math.max(0, Math.min(32, v)) * S.fs / 1000); ch.delay = Math.round(smp * 1e6 / S.fs); if (ch.maxdelay && ch.delay > ch.maxdelay) toast(_t('Note: the file gives a maximum of {d} µs for this channel', { d: ch.maxdelay }), 1); const em = $(`.ch[data-c="${k}"] em`); if (em) em.textContent = `${show(ch.delay * 0.0343, 1)} cm · ${Math.round(ch.delay * S.fs / 1e6)} smp`; } }
@@ -1133,8 +1140,8 @@ function writeDoc() {
       if (r.fir && ch.fir) writeFir(r.fir, p, ch, R.info);
       // our metadata (which filters are lin in the FIR) goes into the channel description
       if (r.imp) { const id = r.imp.getAttribute('id'), lin = effBq(ch).map((b, i) => linActive(p, ch, b) ? i : -1).filter(i => i >= 0);
-        const mo = {};
-        if (p.apptype === '1' && ch.fir && ch.fir.src === 'gen') { Object.assign(mo, { src: 'gen', lin, taper: ch.fir.taper, meth: ch.fir.meth }); if ((ch.fir.peq || []).length) mo.peq = ch.fir.peq; if (ch.fir.orig) mo.orig = ch.fir.orig; }
+        const mo = {}; if (k === 0) { if (p.name) mo.pn = p.name; if (p.unl && p.unl.length) mo.unl = p.unl; } // preset name and separated transitions ride on the first way
+        if (p.apptype === '1' && ch.fir && ch.fir.src === 'gen') { Object.assign(mo, { src: 'gen', lin, taper: ch.fir.taper, meth: ch.fir.meth, beta: ch.fir.beta }); if ((ch.fir.peq || []).length) mo.peq = ch.fir.peq; if (ch.fir.orig) mo.orig = ch.fir.orig; }
         if (Object.keys(ltMeta).length) mo.lt = ltMeta;
         if (linOn && !unk) { // store FIR filters separately, remap crossover links to the new slots
           delete mo.lin; mo.linF = []; mo.xl = {}; let slot = 0;
@@ -1350,7 +1357,8 @@ function bindEvents() {
       else if (DRV.tab === 'd' || (/\.csv$/i.test(f.name) && /deg/i.test(txt.split(/\r?\n/)[0]))) { drvAdd(txt, f.name); if (DRV.tab !== 'd') showTab('d'); }
       else if (S.model) { const k = chanOf(e.target) ?? S.ci; firOrMeasDrop(k, txt, f.name); }
     } catch (er) { toast(er.message, 1); } }); } }));
-  $('#tabs').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; commit(); S.pi = +b.dataset.p; S.ci = 0; renderAll(); };
+  $('#tabs').onclick = e => { const b = e.target.closest('[data-p]'); if (!b || b.querySelector('input') || +b.dataset.p === S.pi) return; commit(); S.pi = +b.dataset.p; S.ci = 0; renderAll(); };
+  $('#tabs').ondblclick = e => { const b = e.target.closest('[data-p]'); if (b) pnEdit(b); };
   $('#gdelay').onchange = e => { const v = num(e.target.value); if (isFinite(v)) { S.model.presets[S.pi].gdelay = Math.round(Math.round(Math.max(0, Math.min(74, v)) * S.fs / 1000) * 1e6 / S.fs); commit(); draw(); } e.target.value = show(S.model.presets[S.pi].gdelay / 1000, 3); };
   $('#bMode').onclick = () => { const p = S.model.presets[S.pi]; setMode(p, p.apptype !== '1'); commit(); renderAll();
     toast(p.apptype === '1' ? _t('FIR mode: move individual filters to the FIR with “→ FIR” (+8 ms latency)') : _t('IIR mode: all filters run as biquads again; FIRs are removed when saving')); };
@@ -1412,7 +1420,7 @@ function bindEvents() {
     const k = k0; if (k != null && t.dataset.pk) { peqField(k, +t.dataset.pq, t.dataset.pk, t.type === 'checkbox' ? t.checked : t.value); return; } if (k == null || !t.dataset.k) return;
     const i = t.dataset.b != null ? +t.dataset.b : null;
     setField(k, i, t.dataset.k, t.type === 'checkbox' ? t.checked : t.value); commit();
-    if (t.classList.contains('n')) { if (i != null) refreshRow(k, i); else { const ch = S.model.presets[S.pi].channels[k]; t.value = t.dataset.k === 'gain' ? show(ch.gain, 1) : show(ch.delay / 1000, 3); } } });
+    if (t.classList.contains('n')) { if (i != null) refreshRow(k, i); else { const ch = S.model.presets[S.pi].channels[k]; t.value = t.dataset.k === 'gain' ? show(ch.gain, 1) : t.dataset.k === 'firTaper' ? show(ch.fir.taper, 2) : t.dataset.k === 'firBeta' ? show(ch.fir.beta || 8, 1) : show(ch.delay / 1000, 3); } } });
   chans.addEventListener('keydown', e => { const t = e.target; if (t.dataset.lk && e.key === 'Enter') { t.blur(); return; } if (!t.classList.contains('n')) return;
     if (e.key === 'Enter') { t.blur(); return; }
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); stepInput(t, e.key === 'ArrowUp' ? 1 : -1, e); });

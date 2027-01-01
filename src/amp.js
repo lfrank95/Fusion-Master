@@ -169,7 +169,8 @@ async function ampReadOne(C, n, prog) { // read one preset: biquads, delays, che
         P.ch[k].fir = { c, crc, stored, ok: crc === stored, name: fname };
       }
       try { const h = await upRead(C, META_ADDR(n), true, 32); if (h[0] === 0x46 && h[1] === 0x50 && h[2] === 0x45 && h[3] === 0x31) { const L = h[4] | h[5] << 8; P.fpe = await fpeReadExt(C, n, fpeMetaParse(L + 8 <= 32 ? h : await upRead(C, META_ADDR(n), true, L + 8)));
-        if (P.fpe && P.fpe.spk && !ampMeta(C).spk) { const m = ampMeta(C); m.spk = P.fpe.spk; ampSetMeta(C, m); } } } catch (e) {} // adopt the speaker model from the amp if none is set here yet
+        if (P.fpe && P.fpe.spk && !ampMeta(C).spk) { const m = ampMeta(C); m.spk = P.fpe.spk; ampSetMeta(C, m); }
+        if (P.fpe) fpeOutAdopt(C, P.fpe); } } catch (e) {} // adopt the speaker model from the amp if none is set here yet
       try { const r = await ampReadC(C, INFIR_REC(n), 0, 4), f = C.st ? C.st.raw[27 + n] : 0;
         if (!firMode && r[3] === 0x63 && (f & 0x80)) { const nb = await ampReadC(C, INFIR_NAME(n), 0, 32); let nm = ''; for (const x of nb) { if (!x || x === 0xff) break; nm += String.fromCharCode(x); }
           const raw = await upRead(C, FIR_ADDR(n, 0), true, 18000), crc = ampCrc(raw), c = []; for (let i = 4499; i >= 0; i--) c.push(q824(raw, i * 4));
@@ -558,10 +559,10 @@ function ampUntestedOk(list) {
 }
 const META_ADDR = n => 0x010000 + 0x6000 * (n - 1) + 0x5800, META_MAX = 2048;
 const EXT_ADDR = (n, k) => FIR_ADDR(n, k) + 0x1800; // FIR mode: free 2 KB behind the 24 tap pages of way 1/2 (own FPE block per way)
-const FPE_VER = '0.2.5'; // app version written into the FPE block
+const FPE_VER = '0.3'; // app version written into the FPE block
 function fpeMetaObj(p, plan) { // what goes into the free 2 KB (JSON with a checksum)
   const ways = p.channels.map((ch, k) => { const F = plan.fir[k]; if (!F || !ch.fir || ch.fir.src !== 'gen') return null;
-    const m = ch.fir.meth || 'tukey', win = { meth: m, name: (FIR_METHODS[m] || m) }; if (m === 'tukey') win.taper = ch.fir.taper; if (m === 'kaiser') win.beta = 8;
+    const m = ch.fir.meth || 'tukey', win = { meth: m, name: (FIR_METHODS[m] || m) }; if (m === 'tukey') win.taper = ch.fir.taper; if (m === 'kaiser') win.beta = ch.fir.beta || 8;
     return { n: ch.name, d: (typeof chassisOf === 'function' && chassisOf(ch)) || '', crc: F.crc, win, sp: firSpec(p, ch) }; });
   if (!ways.some(Boolean)) return null;
   return { v: 3, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, fs: S.fs, cfg: S.fileName || '', cn: p.channels.map(c => c.name), ways }; }
@@ -600,7 +601,7 @@ function inFirPlan(p) { if (p.apptype === '1' || !p.infir || !p.infir.loaded) re
 const modeAmp = (C, n) => !C || !C.st ? '?' : (C.st.raw[31] >> (n - 1) & 1) ? 'FIR 3×1500' : (C.st.raw[27 + n] & 0x80) ? `IIR + ${_t('input FIR')}${C.st.raw[27 + n] & 0x08 ? '' : ' (' + _t('off') + ')'}` : 'IIR';
 const modeEd = p => p.apptype === '1' ? 'FIR 3×1500' : p.infir && p.infir.loaded ? `IIR + ${_t('input FIR')}${p.infir.enabled ? '' : ' (' + _t('off') + ')'}` : 'IIR';
 const inFirWarn = (C, n, p) => C && C.st && !(C.st.raw[31] >> (n - 1) & 1) && (C.st.raw[27 + n] & 0x80) && !(p.apptype !== '1' && p.infir && p.infir.loaded) && p.infir ? '\n' + _t("Note: slot {n} in the amp has an input FIR (4500 taps). The editor preset doesn't – it will be switched off.", { n }) : '';
-function ampEncode(p, C) { const plan = ampFitPlan(ampEncode0(p), C); plan.pIdx = S.model ? S.model.presets.indexOf(p) : -1; plan.inFir = inFirPlan(p); plan.keepInFir = !p.infir && p.apptype !== '1'; if (metaOn() && (!plan.isFir || plan.fir[2] || plan.nWays < 3)) { // FIR: needs way 3 (the FPE block sits behind its taps); IIR: the whole FIR area is free
+function ampEncode(p, C) { const plan = ampFitPlan(ampEncode0(p), C); plan.pIdx = S.model ? S.model.presets.indexOf(p) : -1; plan.pName = p.name || ''; plan.unl = p.unl && p.unl.length ? p.unl.slice() : null; plan.inFir = inFirPlan(p); plan.keepInFir = !p.infir && p.apptype !== '1'; if (metaOn() && (!plan.isFir || plan.fir[2] || plan.nWays < 3)) { // FIR: needs way 3 (the FPE block sits behind its taps); IIR: the whole FIR area is free
     plan.metaObj = (plan.isFir && fpeMetaObj(p, plan)) || { v: 3, app: 'FPE', ver: FPE_VER, by: 'Fusion Master', p: +p.index, fs: S.fs, cfg: S.fileName || '', cn: p.channels.map(c => c.name), ways: [] }; fpePack(plan); } return plan; }
 function ampFitPlan(plan, C) { // an amp with fewer channels gets only its ways, like HFD writes them (FA252: ways 1–2)
   const nw = C ? ampChans(C) : 0; plan.nWays = nw && nw < 3 ? nw : 3; plan.dropped = [];
@@ -697,7 +698,7 @@ async function upState(C, n) { // what's in slot n? (checksum records, names, de
   return r; }
 const upStr = b => { let s = ''; for (const c of b) { if (!c || c === 0xff) break; s += String.fromCharCode(c); } return s; };
 const upRecOk = (r, crc) => !!r && r[3] === 0x63 && (r[0] | r[1] << 8) === crc;
-const upMetaKey = o => o ? JSON.stringify({ am: (o.amp && o.amp.m) || null, x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
+const upMetaKey = o => o ? JSON.stringify({ pn: o.pn || '', xu: o.xu || null, out: o.out || null, am: (o.amp && o.amp.m) || null, x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
 // Upload one preset. Only writes what differs from the amp (the amp's checksums vs. the new state).
 // U: progress object (the global UP for the Amp tab, or one per amp when uploading in parallel)
 async function ampUpload(C, plan, n, U = UP) {
@@ -711,6 +712,8 @@ async function ampUpload(C, plan, n, U = UP) {
     { const o = 4 + 12 * (n - 1); plan.dly[10] = C.dly[o + 10]; plan.dly[11] = C.dly[o + 11]; } // leave the unknown field as it is (it's amp-specific)
     if (plan.metaObj) { const o = plan.metaObj, w = wsOf(C.info.serial); o.t = new Date().toISOString(); o.amp = { s: C.info.serial, r: (ampMeta(C).role || ''), n: ampNameOf(C) || '' };
       if (ampMeta(C).spk) o.spk = ampMeta(C).spk;
+      if (plan.pName) o.pn = plan.pName; if (plan.unl) o.xu = plan.unl; // preset name, transitions separated by hand
+      { const out = fpeOut(C); if (out) o.out = out; } // what the setup assistant recorded per output (driver name, role)
       if (ampIsOem(C) && ampMeta(C).ampModel) o.amp.m = ampMeta(C).ampModel; // retrofitted amp: remember which Fusion it is
       if (w) { o.g = wsGroupMeta(w); o.pid = wsPid(w); o.rev = ((w.rev = w.rev || {})[n] || 0) + 1; if (plan.h) o.h = plan.h; else if (w === WS.cur && plan.pIdx >= 0) o.h = wsPHash(wsVariant(w, C, plan.pIdx)); }
       if (plan.lim) o.lim = plan.lim;
@@ -897,7 +900,7 @@ async function ampImport(C, n, fresh, quiet) {
     else if (ch.fir && !isFir) ch.fir.enabled = false;
   });
   if (C.dly) { const o = 4 + 12 * (n - 1); p.gdelay = Math.round((C.dly[o] | C.dly[o + 1] << 8) * 1e6 / fs); }
-  p.apptype = isFir ? '1' : '0'; autoLink(p);
+  p.apptype = isFir ? '1' : '0'; if (P.fpe) { if (P.fpe.pn) p.name = String(P.fpe.pn).slice(0, 20); if (Array.isArray(P.fpe.xu)) p.unl = P.fpe.xu.filter(x => typeof x === 'string'); } autoLink(p);
   if (P.fpe && Array.isArray(P.fpe.cn)) p.channels.forEach(ch => { const k = +ch.group - 1, nm = P.fpe.cn[k]; if (nm && /^Out \d$/.test(ch.name)) ch.name = String(nm).slice(0, 31); }); // neutral layout: take the way names stored in the amp
   if (p.infir) { if (!isFir && P.inFir && P.inFir.ok) { const key = p.index + '/in#' + (++S.firSeq); S.firData[key] = P.inFir.c.slice(); Object.assign(p.infir, { key, loaded: true, enabled: P.inFir.on, n: 4500, file: P.inFir.name || 'Amp_Input.txt' }); }
     else Object.assign(p.infir, { loaded: false, enabled: false, file: '', n: 0 }); }
@@ -948,3 +951,11 @@ async function ampActiveToEditor(C) {
 function updEdAmpBtn() { const b = document.getElementById('bFromAmp'); if (!b) return; const c = !!AMP.dev; b.hidden = !c;
   if (c && S.model) { const p = S.model.presets[S.pi]; b.textContent = `↓ ${_t('Preset {n} from {a}', { n: p.index, a: ampNameOf(AMP) || 'Amp' })}`; b.title = _t('Read slot {n} from “{a}” into this preset (Ctrl+Z undoes it)', { n: p.index, a: ampNameOf(AMP) || AMP.info.serial }); } }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#tabs')) setTimeout(updEdAmpBtn, 0); });
+
+// outputs as the setup assistant recorded them: [{ d: driver name, w: role }] – compact, empty entries as null
+function fpeOut(C) { const o = (ampMeta(C).out || []).slice(0, ampChans(C) || 3).map(x => x && (x.drv || x.way) ? Object.fromEntries(Object.entries({ d: x.drv ? String(x.drv).slice(0, 40) : undefined, w: x.way || undefined }).filter(([, v]) => v !== undefined)) : null);
+  return o.some(Boolean) ? o : null; }
+function fpeOutAdopt(C, f) { // another browser wrote it: take it over where nothing is set here yet
+  if (!Array.isArray(f.out)) return; const m = ampMeta(C); let ch = false;
+  f.out.forEach((x, k) => { if (!x || !m.out[k]) return; if (x.d && !m.out[k].drv) { m.out[k].drv = String(x.d).slice(0, 40); ch = true; } if (x.w && !m.out[k].way) { m.out[k].way = x.w; ch = true; } });
+  if (ch && !m.setup) m.setup = Date.now(); if (ch) ampSetMeta(C, m); }

@@ -108,7 +108,7 @@ function wsSame(w, C, idx) { // does the editor preset (with this amp's values) 
 function wsCompareAll(w, C) { if (!S.model) return; const sent = w.sent[serOf(C)] = w.sent[serOf(C)] || {};
   S.model.presets.forEach((p, idx) => { let r = null; const P = C.presets && C.presets[+p.index], hv = wsPHash(wsVariant(w, C, idx));
     if (P && P.fpe && P.fpe.h && P.fpe.h === hv && C.valid && C.valid[+p.index]) { sent[p.index] = hv; return; } // FPE block in the amp says it's the same editor state – no need to re-encode
-    try { r = wsSame(w, C, idx); } catch (e) { r = null; } if (r === true) sent[p.index] = wsPHash(wsVariant(w, C, idx)); else if (r === false) sent[p.index] = 'differs'; else if (r === 'empty') sent[p.index] = 'empty:' + wsPHash(wsVariant(w, C, idx)); }); }
+    try { r = wsSame(w, C, idx); } catch (e) { r = null; } if (r === true && pnDiff(C, p)) r = false; if (r === true) sent[p.index] = wsPHash(wsVariant(w, C, idx)); else if (r === false) sent[p.index] = 'differs'; else if (r === 'empty') sent[p.index] = 'empty:' + wsPHash(wsVariant(w, C, idx)); }); }
 // ---------- Group membership in the amp (FPE data) ----------
 // Every amp carries its speaker's members (serial, role, name). Another browser can rebuild the group from any one of them.
 function wsGroupMeta(w) {

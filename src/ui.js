@@ -52,11 +52,11 @@ function uiBuild() {
 }
 
 const UI_VIEWS = [['w', 'Crossover'], ['d', 'Planning'], ['p', 'Amps & levels'], ['a', 'Diagnostics']];
-const UI_SUBS = [['flt', 'Frequency', 'Amplitude & phase, corrections'], ['xo', 'Crossover', 'Transitions, slope, Q'], ['time', 'Time', 'Delays, phase & impulse'], ['lim', 'Limiter', 'Level & headroom']];
+const UI_SUBS = [['flt', 'Frequency', 'Amplitude & phase, corrections'], ['xo', 'Crossover', 'Transitions, slope, Q'], ['time', 'Time', 'Delays, phase EQ & impulse'], ['fir', 'FIR', 'Windowing & pre-ringing'], ['lim', 'Limiter', 'Level & headroom']];
 function uiSubNav() {
   const n = $('#xoNav'); if (!n || !S.model) return; const sub = S.view.sub || 'flt', p = S.model.presets[S.pi];
   n.innerHTML = `<div class="subsw" role="tablist" aria-label="${_t('Crossover view')}">${UI_SUBS.map(([k, l, d]) => `<button role="tab" class="${sub === k ? 'on' : ''}" aria-selected="${sub === k}" data-sub="${k}"><b>${_t(l)}</b><small>${_t(d)}</small></button>`).join('')}</div>
-    <span class="sp"></span><span class="muted">Preset ${esc(p.index)} · ${p.apptype === '1' ? _t('FIR mode') : _t('IIR mode')}</span>`;
+    <span class="sp"></span><span class="muted">Preset ${esc(p.index)} · ${p.apptype === '1' ? _t('FIR mode') + ' · ' + _t('latency {t} ms', { t: show(firLatMs(p), 1) }) : _t('IIR mode')}</span>`;
   n.onclick = e => { const b = e.target.closest('[data-sub]'); if (b) uiSub(b.dataset.sub); };
 }
 function uiSub(s) { if (!S.model) return; S.view.sub = s; const vm = v => { const b = $(`#vMode [data-v="${v}"]`); if (b) b.click(); };
@@ -66,7 +66,7 @@ function uiSubApply() { // which parts of the editor show in the chosen crossove
   const sub = S.view.sub || 'flt', app = $('#app'); if (!app) return; app.dataset.sub = sub; uiSubNav();
   $$('.tools > .box', app).forEach(b => { b.hidden = !!b.dataset.sv && b.dataset.sv !== sub; if (!b.dataset.sv) b.hidden = true; });
   const eq = $('#fqEq'); if (eq) eq.hidden = !(sub === 'flt' && S.view.fq === 'eq');
-  const gb = $('.graphbox', app); if (gb) gb.hidden = sub === 'lim';
+  const gb = $('.graphbox', app); if (gb) gb.hidden = sub === 'lim' || sub === 'fir';
   const h = $('.hint', app); if (h) h.hidden = sub !== 'flt' || !S.view.hint;
   uiGraphBarSync(); if (typeof xoAfterRender === 'function') xoAfterRender();
 }
