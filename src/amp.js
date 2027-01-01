@@ -698,7 +698,7 @@ async function upState(C, n) { // what's in slot n? (checksum records, names, de
   return r; }
 const upStr = b => { let s = ''; for (const c of b) { if (!c || c === 0xff) break; s += String.fromCharCode(c); } return s; };
 const upRecOk = (r, crc) => !!r && r[3] === 0x63 && (r[0] | r[1] << 8) === crc;
-const upMetaKey = o => o ? JSON.stringify({ inst: o.inst || null, pn: o.pn || '', xu: o.xu || null, out: o.out || null, am: (o.amp && o.amp.m) || null, x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
+const upMetaKey = o => o ? JSON.stringify({ a: o.amp ? [o.amp.r || '', o.amp.n || ''] : null, inst: o.inst || null, pn: o.pn || '', xu: o.xu || null, out: o.out || null, am: (o.amp && o.amp.m) || null, x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
 // Upload one preset. Only writes what differs from the amp (the amp's checksums vs. the new state).
 // U: progress object (the global UP for the Amp tab, or one per amp when uploading in parallel)
 async function ampUpload(C, plan, n, U = UP) {
@@ -714,7 +714,7 @@ async function ampUpload(C, plan, n, U = UP) {
       if (ampMeta(C).spk) o.spk = ampMeta(C).spk;
       if (plan.pName) o.pn = plan.pName; if (plan.unl) o.xu = plan.unl; // preset name, transitions separated by hand
       { const out = fpeOut(C); if (out) o.out = out; } // what the setup assistant recorded per output (driver name, role)
-      { const am = ampMeta(C), ins = {}; if (typeof am.trim === 'number') ins.t = am.trim; if (typeof am.dly === 'number') ins.d = Math.round(am.dly); if (am.inv) ins.i = 1; if (am.meq && am.meq.bands && am.meq.bands.length) ins.e = am.meq.bands.map(b => [b.enabled ? 1 : 0, b.f, b.gain, b.q]); if (Object.keys(ins).length) o.inst = ins; } // this speaker's trim, delay, polarity, master EQ
+      { const ins = fpeInst(C); if (ins) o.inst = ins; } // this speaker's trim, delay, polarity, master EQ
       if (ampIsOem(C) && ampMeta(C).ampModel) o.amp.m = ampMeta(C).ampModel; // retrofitted amp: remember which Fusion it is
       if (w) { o.g = wsGroupMeta(w); o.pid = wsPid(w); o.rev = ((w.rev = w.rev || {})[n] || 0) + 1; if (plan.h) o.h = plan.h; else if (w === WS.cur && plan.pIdx >= 0) o.h = wsPHash(wsVariant(w, C, plan.pIdx)); }
       if (plan.lim) o.lim = plan.lim;
@@ -965,3 +965,10 @@ function fpeInstAdopt(C, f) { // trim, delay, polarity and master EQ of this spe
   if (typeof x.t === 'number' && typeof m.trim !== 'number') { m.trim = x.t; ch = true; } if (typeof x.d === 'number' && typeof m.dly !== 'number') { m.dly = x.d; ch = true; }
   if (x.i && m.inv == null) { m.inv = true; ch = true; } if (Array.isArray(x.e) && !m.meq) { m.meq = { on: true, bands: x.e.slice(0, 6).map(a => ({ type: 0, enabled: !!a[0], f: +a[1] || 1000, gain: +a[2] || 0, q: +a[3] || 1 })) }; ch = true; }
   if (ch) ampSetMeta(C, m); }
+function fpeInst(C) { const am = ampMeta(C), ins = {}; if (typeof am.trim === 'number') ins.t = am.trim; if (typeof am.dly === 'number') ins.d = Math.round(am.dly); if (am.inv) ins.i = 1;
+  if (am.meq && am.meq.bands && am.meq.bands.length) ins.e = am.meq.bands.map(b => [b.enabled ? 1 : 0, b.f, b.gain, b.q]); return Object.keys(ins).length ? ins : null; }
+// what the FPE block of a slot should say about this speaker vs. what the amp's block says (for “not everything in the amp”)
+const fpeKeyWant = (C, p) => JSON.stringify({ i: fpeInst(C), o: fpeOut(C) || null, s: ampMeta(C).spk || '', r: ampMeta(C).role || '', n: ampNameOf(C) || '', pn: (p && p.name) || '' });
+const fpeKeyHave = f => f ? JSON.stringify({ i: f.inst || null, o: f.out || null, s: f.spk || '', r: (f.amp && f.amp.r) || '', n: (f.amp && f.amp.n) || '', pn: f.pn || '' }) : null;
+{ const _u = ampUpload; ampUpload = async function (C, plan, n) { const r = await _u.apply(this, arguments); // keep our picture of the amp's FPE block current
+    try { if (r && !r.err && !r.verr && r.verify.every(v => v.ok) && plan.metaObj && C.presets && C.presets[n]) C.presets[n].fpe = JSON.parse(JSON.stringify(plan.metaObj)); } catch (e) {} return r; }; }

@@ -141,7 +141,18 @@ function uiHead() {
 function uiPill() {
   { const r = $('#bRun'); if (r && typeof sysRunJobs === 'function') { const J = sysLive().length ? sysRunJobs() : [], pend = J.some(j => j.st !== 'ok');
       r.disabled = !J.length || !!WS.busy; r.classList.toggle('pri', pend && !r.disabled); } }
-  const el = $('#upPill'); if (!el) return; const row = $('#ampStrip .aup'), btn = $('#ampStrip #wsUp');
+  const el = $('#upPill'); if (!el) return;
+  { const L = typeof sysStale === 'function' && !WS.busy ? sysStale() : []; // presets or FPE data not in the amps: one button for all of it, flashes once when it appears or grows
+    { const r = $('#bRun'); if (r) r.parentElement.style.display = L.length ? 'none' : ''; } // “update everything” covers the running preset too – room in the bar
+    if (L.length) { const sig = L.map(x => serOf(x.C) + x.n + x.why).sort().join('|'), txt = _t('Not everything in the amps:') + ' ' + sysStaleText(L);
+      el.hidden = false; el.className = 'pend' + (Date.now() < (UI.flashUntil || 0) ? ' flash' : ''); const pre = [...new Set(L.filter(x => x.why === 'pre').map(x => 'P' + x.n))], fp = [...new Set(L.filter(x => x.why === 'fpe').map(x => sysLabel(x.C)))];
+      const short = _t('Not in the amp:') + ' ' + [pre.join(', '), fp.length ? 'FPE ' + (fp.length > 2 ? _t('{n} speakers', { n: fp.length }) : fp.join(', ')) : ''].filter(Boolean).join(' · ');
+      el.innerHTML = `<i></i><span title="${esc(txt)}">${esc(short)}</span><button class="pri" id="pillAll" title="${esc(txt)}">${_t('Update everything')}</button>`;
+      $('#pillAll').onclick = () => sysUpdateAll();
+      const old = UI.staleSig || ''; if (sig !== old && sig.split('|').some(k => !old.split('|').includes(k))) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); UI.flashUntil = Date.now() + 2500; clearTimeout(UI.flashT); UI.flashT = setTimeout(() => { const p = $('#upPill'); if (p) p.classList.remove('flash'); }, 2600); }
+      UI.staleSig = sig; return; }
+    UI.staleSig = ''; }
+  const row = $('#ampStrip .aup'), btn = $('#ampStrip #wsUp');
   if (!row) { el.hidden = true; return; } el.hidden = false;
   const txt = (row.querySelector('span') || row).textContent.trim();
   el.className = row.classList.contains('ok') ? 'ok' : row.classList.contains('run') ? 'run' : 'pend';

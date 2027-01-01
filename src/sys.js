@@ -158,6 +158,22 @@ async function sysUpdateRunning() {
   await syncRun(J); sysRender(); uiPill();
 }
 
+// ---------- “not everything in the amp”: presets changed in the editor, or FPE data behind (trim, delay, names …) ----------
+function sysStale() { const out = []; if (typeof metaOn === 'function' && !metaOn()) return out;
+  sysLive().forEach(C => { const w = wsOf(serOf(C)), M = w && wsModel(w); if (!M) return;
+    M.presets.forEach((p, idx) => { const n = +p.index, st = wsStateAt(w, C, idx), P = C.presets && C.presets[n];
+      if (st === 'pending') { out.push({ C, w, idx, n, why: 'pre' }); return; }
+      if (!P || !(C.valid && C.valid[n])) return; // not read yet, or an empty slot: nothing to compare
+      if (fpeKeyHave(P.fpe) !== fpeKeyWant(C, p)) out.push({ C, w, idx, n, why: 'fpe' }); }); });
+  return out; }
+function sysStaleText(L) { const pre = [...new Set(L.filter(x => x.why === 'pre').map(x => x.n))], fpe = [...new Set(L.filter(x => x.why === 'fpe').map(x => sysLabel(x.C)))];
+  return [pre.length ? _t(pre.length === 1 ? 'preset {n} changed' : 'presets {n} changed', { n: pre.join(', ') }) : '', fpe.length ? _t('FPE data behind on {a}', { a: fpe.join(', ') }) : ''].filter(Boolean).join(' · '); }
+async function sysUpdateAll() {
+  const L = sysStale(); if (!L.length) { toast(_t('Everything is in the amps')); return; }
+  const J = L.map(x => ({ kind: 'preset', w: x.w, C: x.C, idx: x.idx, n: x.n, on: true, allowRun: true })), run = J.filter(j => j.C.st && j.C.st.preset === j.n).length;
+  if (!confirm(_t('UPDATE_ALL', { t: sysStaleText(L), j: J.length, a: new Set(J.map(j => j.C)).size, r: run }))) return;
+  await syncRun(J); sysRender(); uiPill(); }
+
 // ---------- the system page (view “System”) ----------
 function sysModels() { // groups with at least one speaker, in channel order of their first speaker
   const L = sysAmps(); return WS.list.map(w => ({ w, a: L.filter(C => w.members.includes(serOf(C))) })).filter(g => g.a.length).sort((x, y) => sysOrd(x.a[0]) - sysOrd(y.a[0])); }
@@ -210,6 +226,7 @@ function sysRender() {
     <div class="sylh"><b>${_t('Speakers')}</b><small>${_t('same models share the tuning · per speaker only trim, delay, polarity and master EQ')}</small><span class="sp"></span>${seg('view', [['model', _t('By model')], ['ch', _t('By channel')]], SYS.ui.view)}<small class="muted">${_t('Delay in')}</small>${seg('du', [['ms', 'ms'], ['m', 'm'], ['ft', 'ft']], SYS.ui.du)}</div>
     <div class="syms">${cards}</div>
     <p class="muted syfoot">${_t('SYS_NOTE')}</p>`;
+  if (typeof uiPill === 'function') uiPill();
 }
 function sysBind() {
   const root = $('#sysView'); if (!root || root._b) return; root._b = 1;
@@ -278,13 +295,20 @@ Object.assign(I18N_DE, {
   'No amp ready to write': 'Kein Amp bereit zum Schreiben', 'Update running preset': 'Laufendes Preset aktualisieren',
   'Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment': 'Schreibt das gerade laufende Preset in alle Amps – nur was sich geändert hat; jeder Amp ist dabei kurz stumm',
   'UPDATE_RUN': 'Das laufende Preset ({n}) wird jetzt in {a} Amp(s) geschrieben, {c} davon mit Änderungen.\n\nWie beim normalen Hochladen wird nur geschrieben, was sich unterscheidet, und jeder Amp ist dafür kurz stumm (bei FIR-Änderungen einige Sekunden).\n\nJetzt aktualisieren?',
+  'preset {n} changed': 'Preset {n} geändert', 'presets {n} changed': 'Presets {n} geändert', 'FPE data behind on {a}': 'FPE-Daten veraltet auf {a}', 'Everything is in the amps': 'Alles ist in den Amps',
+  'Not everything in the amps:': 'Nicht alles im Amp:', 'Not in the amp:': 'Nicht im Amp:', 'Update everything': 'Alles aktualisieren',
+  'UPDATE_ALL': 'Nicht alles ist im Amp: {t}.\n\nZu schreiben: {j} Preset-Platz/-Plätze auf {a} Amp(s), davon {r} gerade laufend – diese Amps sind dafür kurz stumm. Geschrieben wird nur, was sich unterscheidet.\n\nAlles aktualisieren?',
   'SYS_NOTE': 'Trim, Systemlautstärke und Delay gehen sofort an die Amps. Die Polarität wird pro Amp ins Preset geschrieben. Die Abstimmung eines Modells (Weiche, Korrekturen, FIR, Limiter) bearbeitet man einmal; sie geht an alle Amps dieses Modells. Shift + −/+ macht größere Schritte.',
 });
 Object.assign(I18N_EN, {
+  'UPDATE_ALL': 'Not everything is in the amps: {t}.\n\n{j} preset slots on {a} amp(s) will now be written – only what differs. {r} of them are running right now; those amps are muted for that moment.\n\nUpdate everything?',
   'UPDATE_RUN': 'The running preset ({n}) will now be written into {a} amp(s), {c} of them with changes.\n\nAs with any upload only what differs is written, and each amp is muted for that moment (a few seconds if FIR blocks change).\n\nUpdate now?',
   'SYS_EQ_NOTE': 'Belongs to this speaker, not to the model. Fusion Master can\'t write the master EQ into the amp yet – the values stay here and in the project file for now.',
   'No amp ready to write': 'Kein Amp bereit zum Schreiben', 'Update running preset': 'Laufendes Preset aktualisieren',
   'Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment': 'Schreibt das gerade laufende Preset in alle Amps – nur was sich geändert hat; jeder Amp ist dabei kurz stumm',
   'UPDATE_RUN': 'Das laufende Preset ({n}) wird jetzt in {a} Amp(s) geschrieben, {c} davon mit Änderungen.\n\nWie beim normalen Hochladen wird nur geschrieben, was sich unterscheidet, und jeder Amp ist dafür kurz stumm (bei FIR-Änderungen einige Sekunden).\n\nJetzt aktualisieren?',
+  'preset {n} changed': 'Preset {n} geändert', 'presets {n} changed': 'Presets {n} geändert', 'FPE data behind on {a}': 'FPE-Daten veraltet auf {a}', 'Everything is in the amps': 'Alles ist in den Amps',
+  'Not everything in the amps:': 'Nicht alles im Amp:', 'Not in the amp:': 'Nicht im Amp:', 'Update everything': 'Alles aktualisieren',
+  'UPDATE_ALL': 'Nicht alles ist im Amp: {t}.\n\nJetzt werden {j} Preset-Plätze auf {a} Amp(s) geschrieben – nur was sich unterscheidet. {r} davon laufen gerade; diese Amps sind dafür kurz stumm.\n\nAlles aktualisieren?',
   'SYS_NOTE': 'Trim, system volume and delay go to the amps right away. Polarity is written into the preset per amp. A model\'s tuning (crossover, corrections, FIR, limiter) is edited once and goes to every amp of that model. Shift + −/+ takes bigger steps.',
 });
