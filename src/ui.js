@@ -1,0 +1,129 @@
+// ---------- app shell: sidebar with speakers, grouped toolbar, speaker head, view tabs, status bar ----------
+// The modules (editor, drivers, amp strip, amp tab) keep their own rendering; this file only places them in one frame.
+const UI = { view: 'w' };
+
+function uiBuild() {
+  const top = $('.top'), strip = $('#ampStrip'), app = $('#app'), drv = $('#drv'), amp = $('#amp'), empty = $('#empty'), rew = $('#rewBar');
+  const shell = document.createElement('div'); shell.id = 'shell';
+  shell.innerHTML = `<aside id="side" aria-label="${_t('Speakers and amps')}"></aside>
+    <div id="col"><div id="topSlot"></div><div id="spkHead"></div>
+      <nav id="viewTabs" aria-label="${_t('View')}"></nav>
+      <div id="views"><div id="vAmps" hidden></div><div id="vLim" hidden></div></div>
+      <footer id="stbar"></footer></div>`;
+  document.body.insertBefore(shell, top);
+  $('#topSlot').replaceWith(top);
+  const views = $('#views');
+  [rew, empty, app, drv, amp].forEach(e => e && views.appendChild(e));
+  $('#vAmps').appendChild(strip);
+  // limiter box of the editor gets its own view
+  const limBox = $('#lim') && $('#lim').closest('.box'); if (limBox) { limBox.classList.add('limview'); $('#vLim').appendChild(limBox); }
+  // toolbar: file | import/measure | status + upload | language
+  const brand = $('.top .brand'); if (brand) brand.remove();
+  const keep = document.createElement('div'); keep.hidden = true; keep.id = 'uiKeep'; [$('#fname'), $('#mainTabs')].forEach(e => e && keep.appendChild(e)); document.body.appendChild(keep); // other modules still write to these
+  const bSave = $('#bSave'), bProj = $('#bProj'), bVx = $('#bVx'), bRew = $('#bRew'), bOpen = $('#bOpen'), lang = $('#bLang'), undo = $('#bUndo'), redo = $('#bRedo');
+  top.innerHTML = '';
+  const grp = (...els) => { const g = document.createElement('span'); g.className = 'tgrp'; els.forEach(e => e && g.appendChild(e)); return g; };
+  bProj.classList.remove('pri'); bSave.classList.remove('pri');
+  const imp = document.createElement('details'); imp.className = 'tmenu'; imp.innerHTML = `<summary><span data-i18n="Import">${_t('Import')}</span> ▾</summary><div class="tmenu-b"></div>`;
+  bVx.dataset.i18n = 'VituixCAD project (.vxp) …'; bProj.dataset.i18n = 'Save'; imp.querySelector('.tmenu-b').appendChild(bVx);
+  imp.addEventListener('click', e => { if (e.target.closest('.tmenu-b button')) imp.open = false; });
+  document.addEventListener('click', e => { if (!imp.contains(e.target)) imp.open = false; });
+  bRew.dataset.i18n = 'Measure (REW)';
+  const pill = document.createElement('div'); pill.id = 'upPill'; pill.hidden = true;
+  top.append(grp(undo, redo), grp(bOpen, bProj, bSave), grp(imp, bRew), Object.assign(document.createElement('span'), { className: 'sp' }), pill, lang);
+  // editor bar: the preset tabs move into the speaker head, the copy select goes (“Copy …” is in the head)
+  const cp = $('#copyTo'); if (cp) cp.hidden = true;
+  uiViewTabs(); uiHead(); uiSide(); uiStatus();
+  // keep the frame in step with the modules
+  const wrap = (name, after) => { const f = window[name]; if (typeof f !== 'function') return; window[name] = function (...a) { const r = f.apply(this, a); try { after(); } catch (e) {} return r; }; };
+  wrap('wsStripRender', () => { uiSide(); uiHead(); uiPill(); uiStatus(); });
+  wrap('renderAll', () => { uiHead(); uiPill(); });
+  wrap('metDraw', uiSideMeters);
+  const st = showTab; showTab = function (t) { uiShow(t, st); };
+  uiShow(S.model ? 'w' : (AMPS.length ? 'p' : 'w'), st);
+  wrap('setLang', () => { uiViewTabs(); uiSide(); uiHead(); uiPill(); uiStatus(); });
+  if (typeof i18nApply === 'function') i18nApply();
+}
+
+const UI_VIEWS = [['w', 'Crossover'], ['d', 'Drivers & directivity'], ['p', 'Amps & levels'], ['l', 'Limiter'], ['a', 'Diagnostics']];
+function uiViewTabs() {
+  const n = $('#viewTabs'); n.innerHTML = UI_VIEWS.map(([k, l]) => `<button class="vt ${UI.view === k ? 'on' : ''}" data-view="${k}" ${UI.view === k ? 'aria-current="page"' : ''}>${_t(l)}</button>`).join('');
+  n.onclick = e => { const b = e.target.closest('[data-view]'); if (b) showTab(b.dataset.view); };
+}
+function uiShow(t, orig) {
+  UI.view = t; uiViewTabs();
+  $('#vAmps').hidden = t !== 'p'; $('#vLim').hidden = t !== 'l';
+  if (t === 'p' || t === 'l') { $('#app').hidden = true; $('#empty').hidden = true; $('#drv').hidden = true; $('#amp').hidden = true;
+    if (t === 'l') { $('#vLim').classList.toggle('nomodel', !S.model); if (S.model && typeof renderLim === 'function') renderLim(); }
+    if (t === 'p') wsStripRender();
+  } else orig(t === 'a' ? 'a' : t);
+  document.body.dataset.view = t; uiHead();
+}
+
+// ---------- sidebar ----------
+function uiSpeakers() {
+  const live = AMPS.filter(C => C.dev);
+  return WS.list.map(w => ({ w, a: live.filter(C => w.members.includes(serOf(C))), off: w.members.filter(s => !live.some(C => serOf(C) === s)) })).filter(g => g.a.length || g.off.length);
+}
+function uiSide() {
+  const el = $('#side'); if (!el) return; const gs = uiSpeakers();
+  const cur = WS.cur, proj = (typeof S !== 'undefined' && S.fileName) || '';
+  el.innerHTML = `<div class="sbrand"><span class="brand">FM</span><b>Fusion Master</b><small class="mono">${esc(typeof FPE_VER !== 'undefined' ? FPE_VER : '')}</small></div>
+    <div class="shd">${_t('Speakers')}</div>
+    <div class="slist">${gs.map(({ w, a, off }) => {
+      const sel = w === cur, pend = a.some(M => { const s = typeof wsState === 'function' ? wsState(M) : 'ok'; return s === 'pending' || s === 'empty'; });
+      const roles = (typeof wsRoles === 'function' ? wsRoles(w) : []).join(' + '), name = wsSpkName(w) || (a[0] ? ampShort(a[0]) : _t('Speaker'));
+      const rows = a.sort((x, y) => ROLES.indexOf(ampRole(x)) - ROLES.indexOf(ampRole(y))).map(M => { const i = AMPS.indexOf(M);
+        return `<span class="srl">${esc(ampRole(M) || '–')}</span><span class="snm">${esc(ampNameOf(M) || ampShort(M))} <small class="mono">${esc(ampModule(M))}</small></span><span class="mono spr">${M.st ? 'P' + M.st.preset : ''}</span><span></span><span class="smm" data-smm="${i}"><i></i></span><span></span>`; }).join('')
+        + off.map(s => `<span class="srl">${esc((metaOf(s).role) || '–')}</span><span class="snm muted">${esc(metaOf(s).name || '…' + s.slice(-4))} <small>${_t('not connected')}</small></span><span></span>`).join('');
+      return `<button class="sitem ${sel ? 'on' : ''}" data-side="${w.id}" ${sel ? 'aria-current="true"' : ''}><span class="stop"><b>${esc(name)}</b><small>${esc(roles || (a.length > 1 ? _t('{n} amps', { n: a.length }) : ''))}</small><span class="sp"></span>${a.length ? `<i class="sdot ${pend ? 'pd' : 'okd'}" title="${pend ? _t('Changed in the editor, not in the amp yet:') : _t('In the amp')}"></i>` : ''}</span><span class="sgrid">${rows}</span></button>`; }).join('')
+      || `<div class="sempty">${_t('No amp connected yet.')}</div>`}</div>
+    ${typeof CONN_ERR !== 'undefined' && CONN_ERR.length ? `<div class="serr"><b>${_t('Connecting failed')}</b><span>${esc(CONN_ERR[0].hint)}</span><button id="sideCopy">${_t('Copy details')}</button></div>` : ''}
+    <div class="sadd">${'hid' in navigator ? `<button id="sideAdd">+ ${_t('Connect amp')}</button>` : `<small class="muted">${_t('WebHID is missing – please use Chrome or Edge')}</small>`}</div>
+    <span class="sp"></span>
+    <div class="sproj"><div class="shd">${_t('Project')}</div><div class="spn" title="${esc(proj)}">${esc(proj || _t('nothing loaded'))}</div><small class="muted">${S.model ? _t('{n} presets', { n: S.model.presets.length }) : ''}</small></div>`;
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'sideAdd') { ampConnect(true).then(wsSync); return; }
+    if (b.id === 'sideCopy') { const t = connDetails(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(_t('Copied – paste it into your message')), () => prompt(_t('Copy details'), t)); return; }
+    if (b.dataset.side) { const w = WS.list.find(x => x.id === b.dataset.side), a = w ? wsAmps(w) : []; if (a.length) wsSelectAmp(a.includes(AMP) ? AMP : a.sort((x, y) => ROLES.indexOf(ampRole(x)) - ROLES.indexOf(ampRole(y)))[0]); } };
+  uiSideMeters();
+}
+function uiSideMeters() { AMPS.forEach((A, i) => { const e = document.querySelector(`[data-smm="${i}"] i`); if (e && A.mt) e.style.width = `${metPos(A.mt[1].v)}%`; }); }
+
+// ---------- speaker head: name, presets, activate, copy ----------
+function uiHead() {
+  const el = $('#spkHead'); if (!el) return; const w = WS.cur, a = w ? wsAmps(w).filter(M => M.st) : [];
+  const name = (w && wsSpkName(w)) || (S.model ? (S.fileName || '').replace(/\.(xml|json)$/i, '') : '') || _t('Fusion Master');
+  const roles = w && typeof wsRoles === 'function' ? wsRoles(w).join(' + ') : '';
+  let tabs = $('#tabs');
+  el.innerHTML = `<h1>${esc(name)}</h1>${a.length > 1 ? `<span class="chip">${esc(roles)} ${_t('linked')}</span>` : a.length ? `<span class="chip">${esc(ampModule(a[0]))}</span>` : ''}<span class="sp"></span><span class="hpre" id="hpre"></span>`;
+  if (S.model && tabs && UI.view !== 'd') { $('#hpre').append(Object.assign(document.createElement('span'), { className: 'muted', textContent: _t('Preset') }), tabs);
+    const p = S.model.presets[S.pi], run = a.length && a.every(M => M.st.preset === +p.index);
+    const act = document.createElement('button'); act.textContent = _t('Activate'); act.title = _t('Switch the active preset on every amp of this speaker at once'); act.disabled = !a.length || run || WS.busy;
+    act.onclick = () => wsSwitchPreset(+p.index); const cpy = document.createElement('button'); cpy.textContent = _t('Copy …'); cpy.onclick = () => wsCopyOpen();
+    $('#hpre').append(act, cpy);
+    // mark the preset that runs in the amps
+    $$('#tabs [data-p]').forEach(t => { const idx = S.model.presets[+t.dataset.p] && +S.model.presets[+t.dataset.p].index; t.classList.toggle('running', !!a.length && a.every(M => M.st.preset === idx)); });
+  } else if (tabs && !$('#app .bar #tabs')) $('#app .bar').prepend(tabs);
+}
+
+// ---------- upload status in the toolbar ----------
+function uiPill() {
+  const el = $('#upPill'); if (!el) return; const row = $('#ampStrip .aup'), btn = $('#ampStrip #wsUp');
+  if (!row) { el.hidden = true; return; } el.hidden = false;
+  const txt = (row.querySelector('span') || row).textContent.trim();
+  el.className = row.classList.contains('ok') ? 'ok' : row.classList.contains('run') ? 'run' : 'pend';
+  el.innerHTML = `<i></i><span title="${esc(txt)}">${esc(txt)}</span>${btn ? `<button class="pri" id="pillUp">${_t('Upload')}</button>` : ''}`;
+  const b = $('#pillUp'); if (b) b.onclick = () => wsUpload();
+}
+
+// ---------- status bar ----------
+function uiStatus() {
+  const el = $('#stbar'); if (!el) return; const live = AMPS.filter(C => C.dev), C = AMP && AMP.info ? AMP : live[0];
+  el.innerHTML = `<span><i class="${live.length ? 'okd' : 'offd'}"></i> ${live.length ? _t('{n} amps connected', { n: live.length }) : _t('No amp connected')}</span>
+    ${C && C.info && C.info.caps ? `<span>${esc(C.info.dsp || '')} · FW ${esc(C.info.caps.fw)}</span>` : ''}
+    ${live.length && typeof metaOn === 'function' ? `<span>${metaOn() ? _t('FPE data is written too') : _t('FPE data off')}</span>` : ''}
+    <span class="sp"></span><span class="muted">Ctrl+Z · Ctrl+S</span>`;
+}
+
+document.addEventListener('DOMContentLoaded', () => { try { uiBuild(); } catch (e) { console.error('UI', e); } });
