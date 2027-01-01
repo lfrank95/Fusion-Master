@@ -127,3 +127,43 @@ function uiStatus() {
 }
 
 document.addEventListener('DOMContentLoaded', () => { try { uiBuild(); } catch (e) { console.error('UI', e); } });
+
+// ---------- Mouse wheel on number fields (all views) ----------
+// Wheel changes a number field when the pointer is on it, unless the page was just being scrolled
+// (so scrolling past a field never changes it). Shift = fine steps. Shift+wheel arrives as deltaX in Chromium on Windows.
+let WHEEL_PAGE = 0; const WHEEL_CHG = new WeakMap();
+const wheelDir = e => ((e.deltaY || e.deltaX) < 0 ? 1 : -1);
+function wheelNum(t) {
+  if (!t || t.tagName !== 'INPUT' || t.disabled || t.readOnly) return null;
+  if (!/^(text|number|search|)$/.test(t.type || '')) return null;
+  const m = String(t.value).match(/^\s*([−-]?)(\d+)(?:([.,])(\d+))?\s*(.*)$/);
+  if (!m || !/^(k?hz|db|ms|µs|us|%|°|smp|samples?|s|cm|mm|m)?$/i.test(m[5].trim())) return null;
+  return m;
+}
+function wheelOk(t, e) { return t === document.activeElement || Date.now() - WHEEL_PAGE > 400; }
+function wheelGeneric(t, e) {
+  const m = wheelNum(t); if (!m) return false;
+  const neg = !!m[1], dec = m[4] ? m[4].length : 0, sep = m[3] || (LANG === 'de' ? ',' : '.');
+  const unit = m[5] || '', v = (neg ? -1 : 1) * parseFloat(m[2] + '.' + (m[4] || '0')), dir = wheelDir(e);
+  let step, d = dec;
+  if (/hz/i.test(unit) && v > 0) { let nv = v * Math.pow(2, dir / (e.shiftKey ? 96 : 24)); if (e.altKey) nv = v + dir; return wheelSet(t, nv, Math.max(d, nv < 100 ? 1 : 0), sep, unit, m[1]); }
+  if (dec === 0) step = 1; else { step = Math.pow(10, -dec) * (e.shiftKey ? 1 : 10); if (!e.shiftKey && dec === 1) step = 0.5; }
+  let nv = v + dir * step;
+  const mn = t.min !== '' && t.min != null ? parseFloat(t.min) : null, mx = t.max !== '' && t.max != null ? parseFloat(t.max) : null;
+  if (mn != null && isFinite(mn)) nv = Math.max(mn, nv); if (mx != null && isFinite(mx)) nv = Math.min(mx, nv);
+  return wheelSet(t, nv, d, sep, unit, m[1]);
+}
+function wheelSet(t, nv, d, sep, unit, minus) {
+  let s = Math.abs(nv).toFixed(d).replace('.', sep); if (nv < 0 && +Math.abs(nv).toFixed(d) !== 0) s = (minus === '−' ? '−' : '-') + s;
+  t.value = s + (unit ? ' ' + unit : '');
+  t.dispatchEvent(new Event('input', { bubbles: true }));
+  clearTimeout(WHEEL_CHG.get(t)); WHEEL_CHG.set(t, setTimeout(() => t.dispatchEvent(new Event('change', { bubbles: true })), 300));
+  return true;
+}
+document.addEventListener('wheel', e => {
+  const t = e.target;
+  if (e.defaultPrevented) return;
+  if (!wheelNum(t) || !wheelOk(t, e)) { if (!(t && t.tagName === 'INPUT')) WHEEL_PAGE = Date.now(); return; }
+  if (t.closest && t.closest('#chans') && t.classList.contains('n') && t.dataset.k) return; // handled in app.js
+  if (wheelGeneric(t, e)) e.preventDefault();
+}, { passive: false });

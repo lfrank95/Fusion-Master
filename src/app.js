@@ -1080,12 +1080,13 @@ function setField(k, i, key, raw, fromStep) {
 }
 function renderLegendOnly() { const p = S.model.presets[S.pi]; $$('#legend .lg').forEach((l, k) => { if (p.channels[k]) l.lastChild.textContent = p.channels[k].name; }); }
 function stepVal(key, v, dir, ev) {
-  if (key === 'f' || key === 'fp') return ev.altKey ? v + dir : v * Math.pow(2, dir / (ev.shiftKey ? 3 : 24));
-  if (key === 'qp') return ev.shiftKey ? v + 0.1 * dir : v * Math.pow(1.03, dir);
-  if (key === 'q') return ev.shiftKey ? v + 0.1 * dir : v * Math.pow(1.03, dir);
-  if (key === 'delay') return v + dir * (ev.shiftKey ? 0.1 : 1 / 93.75);
-  return v + dir * (ev.shiftKey ? 1 : 0.1);
+  const fine = ev.shiftKey;
+  if (key === 'f' || key === 'fp') return ev.altKey ? v + dir : v * Math.pow(2, dir / (fine ? 96 : 24));
+  if (key === 'q' || key === 'qp') return v * Math.pow(fine ? 1.01 : 1.05, dir);
+  if (key === 'delay') return v + dir * (fine ? 1 / 93.75 : 0.1);
+  return v + dir * (fine ? 0.1 : 0.5);
 }
+const roundF4 = f => { const d = Math.pow(10, Math.floor(Math.log10(f)) - 3); return Math.round(f / d) * d; };
 const roundF = f => { const d = Math.pow(10, Math.floor(Math.log10(f)) - 2); return Math.round(f / d) * d; };
 
 // ---------- Writing the config ----------
@@ -1414,7 +1415,7 @@ function bindEvents() {
   chans.addEventListener('keydown', e => { const t = e.target; if (t.dataset.lk && e.key === 'Enter') { t.blur(); return; } if (!t.classList.contains('n')) return;
     if (e.key === 'Enter') { t.blur(); return; }
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); stepInput(t, e.key === 'ArrowUp' ? 1 : -1, e); });
-  chans.addEventListener('wheel', e => { const t = e.target; if (!t.classList.contains('n') || t !== document.activeElement) return; e.preventDefault(); stepInput(t, e.deltaY < 0 ? 1 : -1, e); }, { passive: false });
+  chans.addEventListener('wheel', e => { const t = e.target; if (!t.classList || !t.classList.contains('n') || !t.dataset.k || !wheelOk(t, e)) return; e.preventDefault(); stepInput(t, wheelDir(e), e); }, { passive: false });
   chans.addEventListener('click', e => {
     const t = e.target.closest('[data-tact]');
     if (t) { const k = +t.closest('[data-tab]').dataset.tab, p = S.model.presets[S.pi];
@@ -1493,7 +1494,7 @@ function stepInput(t, dir, e) {
   const ch = S.model.presets[S.pi].channels[k];
   let v = i != null ? ch.bq[i][key] : key === 'delay' ? ch.delay / 1000 : ch.gain;
   v = stepVal(key, v, dir, e);
-  if (key === 'f' || key === 'fp') v = e.altKey ? Math.round(v) : roundF(v); else if (key === 'q' || key === 'qp') v = Math.round(v * 1000) / 1000; else if (key === 'delay') v = Math.round(v * 1000) / 1000; else v = Math.round(v * 10) / 10;
+  if (key === 'f' || key === 'fp') v = e.altKey ? Math.round(v) : e.shiftKey ? roundF4(v) : roundF(v); else if (key === 'q' || key === 'qp') v = Math.round(v * 1000) / 1000; else if (key === 'delay') v = Math.round(v * 1000) / 1000; else v = Math.round(v * 10) / 10;
   if (setField(k, i, key, v, true)) { if (i != null) { const b = ch.bq[i]; t.value = key === 'f' ? fShow(b.f) : key === 'fp' ? fShow(b.fp) : key === 'q' ? show(b.q, b.type === 'ftLT' ? 2 : 3) : key === 'qp' ? show(b.qp, 2) : show(b.gain, 1); } else t.value = key === 'delay' ? show(ch.delay / 1000, 3) : show(ch.gain, 1); commitSoon(); }
 }
 function setFir(k, text, name) {
