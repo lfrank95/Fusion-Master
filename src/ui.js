@@ -37,7 +37,9 @@ function uiBuild() {
   document.addEventListener('click', e => { if (!imp.contains(e.target)) imp.open = false; });
   bRew.dataset.i18n = 'Measure (REW)';
   const pill = document.createElement('div'); pill.id = 'upPill'; pill.hidden = true;
-  top.append(grp(undo, redo), grp(bOpen, bProj, bSave), grp(imp, bRew), Object.assign(document.createElement('span'), { className: 'sp' }), pill, lang);
+  const bRun = document.createElement('button'); bRun.id = 'bRun'; bRun.disabled = true; bRun.innerHTML = `↻ <span data-i18n="Update running preset">${_t('Update running preset')}</span>`;
+  bRun.title = _t('Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment'); bRun.onclick = () => sysUpdateRunning();
+  top.append(grp(undo, redo), grp(bOpen, bProj, bSave), grp(imp, bRew), grp(bRun), Object.assign(document.createElement('span'), { className: 'sp' }), pill, lang);
   // editor bar: the preset tabs move into the speaker head, the copy select goes (“Copy …” is in the head)
   const cp = $('#copyTo'); if (cp) cp.hidden = true;
   uiViewTabs(); uiHead(); uiSide(); uiStatus();
@@ -137,6 +139,8 @@ function uiHead() {
 
 // ---------- upload status in the toolbar ----------
 function uiPill() {
+  { const r = $('#bRun'); if (r && typeof sysRunJobs === 'function') { const J = sysLive().length ? sysRunJobs() : [], pend = J.some(j => j.st !== 'ok');
+      r.disabled = !J.length || !!WS.busy; r.classList.toggle('pri', pend && !r.disabled); } }
   const el = $('#upPill'); if (!el) return; const row = $('#ampStrip .aup'), btn = $('#ampStrip #wsUp');
   if (!row) { el.hidden = true; return; } el.hidden = false;
   const txt = (row.querySelector('span') || row).textContent.trim();

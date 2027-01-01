@@ -155,7 +155,7 @@ async function sysUpdateRunning() {
   const J = sysRunJobs(); if (!J.length) { toast(_t('No amp ready to write'), 1); return; }
   const pend = J.filter(j => j.st !== 'ok'), ns = [...new Set(J.map(j => j.n))];
   if (!confirm(_t('UPDATE_RUN', { n: ns.join(', '), a: J.length, c: pend.length }))) return;
-  await syncRun(J); sysRender();
+  await syncRun(J); sysRender(); uiPill();
 }
 
 // ---------- the system page (view “System”) ----------
@@ -188,8 +188,7 @@ function sysRender() {
   const top = L.filter(C => typeof ampMeta(C).trim === 'number' && ampMeta(C).trim === sysTopTrim()).map(sysLabel).join(', ');
   const hdr = `<div class="syh"><h2>${esc(SYS.ui.name || _t('System'))}</h2><span class="chip">${_t('{a} amps · {m} models', { a: L.length, m: gs.length })}</span><span class="sp"></span>
     ${pend.length ? `<span class="sypend"><i></i>${_t(pend.length === 1 ? '1 amp with changes' : '{n} amps with changes', { n: pend.length })}<button class="pri sm" data-sy="sync">${_t('Upload')}</button></span>` : `<span class="muted">✓ ${_t('everything in the amps')}</span>`}
-    <button class="sm" data-sy="copy">⧉ ${_t('Copy preset …')}</button><button class="sm" data-sy="add">+ ${_t('Connect amp')}</button>
-    <button class="sm ${sysRunJobs().some(j => j.st !== 'ok') ? 'pri' : ''}" data-sy="run" ${live.length && !WS.busy ? '' : 'disabled'} title="${_t('Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment')}">↻ ${_t('Update running preset')}</button></div>`;
+    <button class="sm" data-sy="copy">⧉ ${_t('Copy preset …')}</button><button class="sm" data-sy="add">+ ${_t('Connect amp')}</button></div>`;
   const pres = [1, 2, 3].map(n => { const p = P && P.find(x => +x.index === n), run = runOf(n);
     return `<button role="tab" aria-selected="${n === sel}" class="${n === sel ? 'on' : ''}" data-pre="${n}"><span class="mono">${n}</span><b>${esc(p && p.name || 'Preset ' + n)}</b>${run ? `<small class="run">${_t('running')}</small>` : ''}</button>`; }).join('');
   const sw = SYS.sw ? `<div class="sysw ${SYS.sw.ok ? 'ok' : 'bad'}"><span>${esc(SYS.sw.txt)}</span>${SYS.sw.ok ? '' : `<button class="sm" data-sy="retry">${_t('Try again')}</button><button class="sm" data-sy="back">${_t('All back to preset {n}', { n: SYS.sw.prev })}</button>`}</div>` : '';
