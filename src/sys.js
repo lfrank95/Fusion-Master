@@ -202,8 +202,8 @@ function sysRender() {
   const P = S.model ? S.model.presets : null, pend = [...new Set(L.filter(C => (wsPendingList(C) || []).length).map(serOf))];
   const runOf = n => live.length && live.every(C => C.st.preset === n), sel = SYS.sel || (live[0] ? live[0].st.preset : 1);
   const top = L.filter(C => typeof ampMeta(C).trim === 'number' && ampMeta(C).trim === sysTopTrim()).map(sysLabel).join(', ');
-  const hdr = `<div class="syh"><h2>${esc(SYS.ui.name || _t('System'))}</h2><span class="chip">${_t('{a} amps · {m} models', { a: L.length, m: gs.length })}</span><span class="sp"></span>
-    ${pend.length ? `<span class="sypend"><i></i>${_t(pend.length === 1 ? '1 amp with changes' : '{n} amps with changes', { n: pend.length })}<button class="pri sm" data-sy="sync">${_t('Upload')}</button></span>` : `<span class="muted">✓ ${_t('everything in the amps')}</span>`}
+  const hdr = `<div class="syh"><h2>${esc(SYS.ui.name || _t('System'))}</h2><span class="chip">${_t(gs.length === 1 ? '{a} amps · 1 model' : '{a} amps · {m} models', { a: L.length, m: gs.length })}</span><span class="sp"></span>
+    ${(() => { const st = sysStale(); return st.length ? `<span class="sypend"><i></i>${esc(_t('Not in the amp:') + ' ' + sysStaleText(st))}<button class="pri sm" data-sy="all">${_t('Update everything')}</button></span>` : `<span class="muted">✓ ${_t('everything in the amps')}</span>`; })()}
     <button class="sm" data-sy="copy">⧉ ${_t('Copy preset …')}</button><button class="sm" data-sy="add">+ ${_t('Connect amp')}</button></div>`;
   const pres = [1, 2, 3].map(n => { const p = P && P.find(x => +x.index === n), run = runOf(n);
     return `<button role="tab" aria-selected="${n === sel}" class="${n === sel ? 'on' : ''}" data-pre="${n}"><span class="mono">${n}</span><b>${esc(p && p.name || 'Preset ' + n)}</b>${run ? `<small class="run">${_t('running')}</small>` : ''}</button>`; }).join('');
@@ -240,6 +240,7 @@ function sysBind() {
     if (a === 'back') { SYS.sel = SYS.sw.prev; sysSwitch(SYS.sw.prev, true); return; }
     if (a === 'mute') { SYS.ui.allMute = !SYS.ui.allMute; sysSave(); sysMuteApply(); return; }
     if (a === 'run') { sysUpdateRunning(); return; }
+    if (a === 'all') { sysUpdateAll(); return; }
     if (a === 'sync') { if (typeof syncOpen === 'function') syncOpen(); return; }
     if (a === 'copy') { if (S.model) wsCopyOpen(); else toast(_t('No project loaded'), 1); return; }
     if (a === 'add') { ampConnect(true).then(wsSync); return; }
@@ -264,14 +265,14 @@ function sysBind() {
 // ---------- sidebar: the system and every speaker with its output meter ----------
 function sysSideHTML() {
   const L = sysAmps(), gs = sysModels(); if (!L.length) return '';
-  return `<button class="sitem sysitem ${UI.view === 'p' ? 'on' : ''}" data-sysgo="1"><span class="stop"><b>${esc(SYS.ui.name || _t('System'))}</b><small>${_t('{a} amps · {m} models', { a: L.length, m: gs.length })}</small></span></button>
+  return `<button class="sitem sysitem ${UI.view === 'p' ? 'on' : ''}" data-sysgo="1"><span class="stop"><b>${esc(SYS.ui.name || _t('System'))}</b><small>${_t(gs.length === 1 ? '{a} amps · 1 model' : '{a} amps · {m} models', { a: L.length, m: gs.length })}</small></span></button>
     <div class="sysls">${L.map(C => { const i = AMPS.indexOf(C), r = ampRole(C), pend = (wsPendingList(C) || []).length, sel = C === AMP;
       return `<button class="syli ${sel ? 'on' : ''}" data-sysamp="${i}" title="${esc(wsSpkName(wsOf(serOf(C)) || { members: [] }) || '')} · ${esc(ampModule(C))} · …${esc(serOf(C).slice(-4))}"><span class="rb" style="${sysBadge(r)}">${esc(sysRole(r))}</span><span class="sln"><span><i class="sdot ${!C.st ? 'offd' : pend ? 'pd' : 'okd'}"></i>${esc(sysLabel(C))}</span><span class="amet smet sysm" data-ssm="${i}"><div><i></i><b></b></div><em>−∞</em></span></span></button>`; }).join('')}</div>`;
 }
 
 Object.assign(I18N_DE, {
   'Front L': 'Front L', 'Front R': 'Front R', 'Center': 'Center', 'Subwoofer': 'Subwoofer', 'Surround L': 'Surround L', 'Surround R': 'Surround R', 'Back L': 'Hinten L', 'Back R': 'Hinten R',
-  'System': 'System', 'Single amps – details': 'Einzelne Amps – Details', 'Switch the active preset on every amp of the system at once': 'Schaltet das aktive Preset auf allen Amps des Systems gleichzeitig um', 'System volume': 'Systemlautstärke', '{a} amps · {m} models': '{a} Amps · {m} Modelle', '1 amp with changes': '1 Amp mit Änderungen', '{n} amps with changes': '{n} Amps mit Änderungen', 'everything in the amps': 'alles in den Amps',
+  'System': 'System', 'Single amps – details': 'Einzelne Amps – Details', 'Switch the active preset on every amp of the system at once': 'Schaltet das aktive Preset auf allen Amps des Systems gleichzeitig um', 'System volume': 'Systemlautstärke', '{a} amps · {m} models': '{a} Amps · {m} Modelle', '{a} amps · 1 model': '{a} Amps · 1 Modell', '1 amp with changes': '1 Amp mit Änderungen', '{n} amps with changes': '{n} Amps mit Änderungen', 'everything in the amps': 'alles in den Amps',
   'Presets': 'Presets', 'for the whole system · double-click a tab in the crossover view to rename': 'gelten fürs ganze System · umbenennen per Doppelklick auf den Reiter in der Weiche',
   'Activate preset {n}': 'Preset {n} aktivieren', 'Try again': 'Erneut versuchen', 'All back to preset {n}': 'Alle zurück auf Preset {n}',
   'All {c} amps run preset {n}.': 'Alle {c} Amps laufen auf Preset {n}.', '{a} of {b} switched – {c} did not answer. The system is running mixed presets.': '{a} von {b} umgeschaltet – {c} antwortet nicht. Das System läuft gerade gemischt.',

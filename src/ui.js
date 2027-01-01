@@ -79,7 +79,7 @@ function uiViewTabs() {
 }
 function uiShow(t, orig) {
   if (t === 'l') { S.view.sub = 'lim'; t = 'w'; }
-  UI.view = t; uiViewTabs();
+  UI.view = t; document.body.dataset.view = t; uiViewTabs(); // set first: the CSS hides the editor in the System view, and the graph must be visible before it draws
   $('#vAmps').hidden = t !== 'p'; $('#vLim').hidden = t !== 'l';
   if (t === 'p' || t === 'l') { $('#app').hidden = true; $('#empty').hidden = true; $('#drv').hidden = true; $('#amp').hidden = true;
     if (t === 'l') { $('#vLim').classList.toggle('nomodel', !S.model); if (S.model && typeof renderLim === 'function') renderLim(); }
