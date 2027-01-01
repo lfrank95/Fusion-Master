@@ -271,7 +271,7 @@ function wsStripRender() {
       <table class="amem"><thead><tr><th>${_t('Role')}</th><th>${_t('Name')}</th><th>Amp</th><th>${_t('running')}</th><th><i class="lv"></i>${_t('Volume')}</th><th><i class="lv"></i>${_t('Master delay')}</th><th class="smc"><div class="smh"><div>${METER_TICKS.filter(t => t !== -3).map(t => `<s style="left:${metPos(t)}%">${t}</s>`).join('')}</div><span><i class="lv"></i>${_t('Output')}</span></div></th></tr></thead><tbody>${rows}${allRow}</tbody></table>
       <div class="atiles">${tiles}</div>
       ${upRow}
-      ${metaOn() ? `<small class="muted anote" title="${_t('Can be switched in the Amp tab')}">${_t('FPE data is written too (test)')}</small>` : ''}
+      ${metaOn() ? `<small class="muted anote" title="${_t('Can be switched in the Amp tab')}">${_t('FPE data is written too')}</small>` : ''}
     </div></div>`;
 }
 // active preset of the whole speaker: one click switches every amp of the group

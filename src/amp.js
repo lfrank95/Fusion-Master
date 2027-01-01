@@ -547,7 +547,7 @@ function ampModelAsk(C) {
   el.innerHTML = `<div class="dlg" role="dialog" aria-label="${_t('Which Fusion amp is this?')}"><div class="dh"><b>${_t('Which Fusion amp is this?')}</b><span class="sp"></span><button class="ghost" id="amX" aria-label="${_t('Close')}">×</button></div>
     <p>${_t('AMP_MODEL_NOTE', { s: esc(C.info.serial || ''), m: esc(C.info.model || '') })}</p>
     <div class="amsel">${AMP_MODELS.map(x => `<label><input type="radio" name="amM" value="${x}" ${x === cur ? 'checked' : ''}> ${x === 'DSP3-213' ? _t('bare DSP3-213 module (3 outputs)') : x}</label>`).join('')}</div>
-    <p class="muted">${_t(metaOn() ? 'It is written into the amp with the next upload.' : 'It is stored in this browser; with “Write FPE data to the amp – filters and speaker group (test)” switched on (Amp tab, upload) it also goes into the amp with the next upload.')}</p>
+    <p class="muted">${_t(metaOn() ? 'It is written into the amp with the next upload.' : 'It is stored in this browser; with “Write FPE data to the amp – filters, speaker group and models” switched on (Amp tab, upload) it also goes into the amp with the next upload.')}</p>
     <div class="row"><span class="sp"></span><button id="amLater">${_t('Later')}</button><button class="pri" id="amOk">${_t('Save')}</button></div></div>`;
   el.hidden = false;
   el.onclick = e => { const b = e.target.closest('button'); if (!b) return;
@@ -603,7 +603,7 @@ async function fpeReadExt(C, n, m) { // merge the per-way blocks into the main b
 const fpeWKey = e => e && e.w ? JSON.stringify([e.w.crc, e.w.sp, e.w.win, e.w.n, e.w.d]) : '';
 function fpeMetaParse(b) { if (!b || b[0] !== 0x46 || b[1] !== 0x50 || b[2] !== 0x45 || b[3] !== 0x31) return null; const L = b[4] | b[5] << 8; if (L > META_MAX - 8) return null;
   const js = b.slice(8, 8 + L); if (ampCrc(js) !== (b[6] | b[7] << 8)) return null; try { return JSON.parse(new TextDecoder().decode(js)); } catch (e) { return null; } }
-const metaOn = () => !!store.get('metaWrite', false); // test option: write the exact filters into the free 2 KB (off by default)
+const metaOn = () => !!store.get('metaWrite', true); // write the FPE data (filters, group, models) into the free flash behind the FIR taps – on by default, can be switched off
 function inFirPlan(p) { if (p.apptype === '1' || !p.infir || !p.infir.loaded) return null; const c = S.firData[p.infir.key] || []; if (!c.length) return null;
   const d = new Uint8Array(71 * 256); for (let i = 0; i < 4500; i++) putI32(d, i * 4, i32(c[4499 - i] || 0));
   return { data: d, crc: ampCrc(d.slice(0, 18000)), on: !!p.infir.enabled, name: String(p.infir.file || '').split(/[\\/]/).pop().slice(0, 31) }; }
@@ -836,7 +836,7 @@ function renderUpload() {
     <label class="field">${_t('from config')} <select id="upSrc">${S.model.presets.map((p, i) => `<option value="${i}" ${i === src ? 'selected' : ''}>Preset ${p.index} (${p.apptype === '1' ? 'FIR' : 'IIR'})</option>`).join('')}</select></label>
     <label class="field">→ ${_t('into {a}, slot', { a: ampNameOf(C) || C.info.serial || 'Amp' })} <select id="upTgt">${[1, 2, 3].map(n => `<option ${n === tgt ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <button id="upCheck" class="sm">${_t('Check')}</button>
-    <label class="cb" title="${_t('FPE_META_TIP')}"><input type="checkbox" id="upMeta" ${metaOn() ? 'checked' : ''}> ${_t('Write FPE data to the amp – filters and speaker group (test)')}</label>
+    <label class="cb" title="${_t('FPE_META_TIP')}"><input type="checkbox" id="upMeta" ${metaOn() ? 'checked' : ''}> ${_t('Write FPE data to the amp – filters, speaker group and models')}</label>
     <button id="upGo" class="pri sm" ${allPass && !active && C.allowWrite && !UP.running ? '' : 'disabled'}>${_t('Upload')}</button></div>
     ${active ? `<p class="bad">${_t('Slot {n} is active right now. Switch to another preset first – nothing is ever written into a running preset.', { n: tgt })}</p>` : ''}
     ${R ? `<table class="gt">${R.map(t => `<tr><td>${t.pass ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td><td>${t.name}</td><td class="muted">${t.info}</td></tr>`).join('')}</table>
