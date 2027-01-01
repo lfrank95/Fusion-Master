@@ -148,6 +148,36 @@ function sysEqBind(el) {
 const sysEqShort = C => { const B = ((ampMeta(C).meq || {}).bands || []).filter(b => b.enabled); if (!B.length) return ''; const b = B[0];
   return `${_t('Peak')} ${b.f >= 1000 ? fx(b.f / 1000, 1) + ' kHz' : Math.round(b.f) + ' Hz'} ${b.gain > 0 ? '+' : ''}${fx(b.gain, 1)} dB${B.length > 1 ? ' +' + (B.length - 1) : ''}`; };
 
+// ---------- test: write the running preset again, in full and without mute, to see what the amp does ----------
+async function sysRewriteRunning(C) {
+  if (!C || !C.st || !C.allowWrite) { toast(_t('No amp ready to write'), 1); return; }
+  const n = C.st.preset, w = wsOf(serOf(C)), M = w && wsModel(w), idx = M ? M.presets.findIndex(p => +p.index === n) : -1;
+  if (idx < 0) { toast(_t('Preset {n} is not in the editor for this speaker', { n }), 1); return; }
+  if (!confirm(_t('REWRITE_WARN', { a: sysLabel(C), n }))) return;
+  const before = { preset: C.st.preset, vol: C.st.vol, muted: !!(C.st.raw[6] & 0x80), valid: C.valid ? C.valid[n] : null };
+  SYS.rw = { run: true, a: sysLabel(C), n, log: [] }; sysRender();
+  let plan = null, r = null, err = null; const t0 = performance.now();
+  try { plan = await syncEncode({ kind: 'preset', w, C, idx, n }); const rep = ampValidate(plan); if (!rep.every(t => t.pass)) throw new Error(_t('cannot be uploaded:') + ' ' + rep.filter(t => !t.pass).map(t => t.name).join(', '));
+    plan.force = true; plan.noMute = true; plan.trace = true; const U = { running: false, log: [], prog: 0, msg: '' }; C.SU = U; WS.busy = true;
+    r = await ampUpload(C, plan, n, U); SYS.rw.log = U.log.slice(); }
+  catch (e) { err = e; } finally { C.SU = null; WS.busy = false; }
+  try { ampStatusC(C, await ampSendC(C, [0x06, 0x02], [0x05])); } catch (e) {}
+  const after = { preset: C.st && C.st.preset, vol: C.st && C.st.vol, muted: !!(C.st && C.st.raw[6] & 0x80), valid: C.valid ? C.valid[n] : null };
+  const good = !err && r && !r.err && !r.verr && r.verify.every(v => v.ok);
+  SYS.rw = { run: false, ok: good, a: sysLabel(C), n, ms: Math.round(performance.now() - t0), what: r ? r.what : '', err: err ? err.message : r && r.err ? r.err.message : r && r.verr ? r.verr.message : '',
+    verify: r ? r.verify : [], before, after, log: SYS.rw.log };
+  if (good) wsMarkSentW(w, C, idx); wsStripRender(); sysRender();
+}
+function sysRwHTML() { const R = SYS.rw; if (!R) return '';
+  if (R.run) return `<div class="sysrw run"><b>${_t('Writing preset {n} into {a} while it runs …', { n: R.n, a: esc(R.a) })}</b><small>${_t('listen now')}</small></div>`;
+  const st = x => `P${x.preset} · ${fx(x.vol, 1)} dB · ${x.muted ? _t('muted') : _t('not muted')} · ${x.valid === false ? _t('slot invalid') : x.valid ? _t('slot valid') : '?'}`;
+  return `<div class="sysrw ${R.ok ? 'ok' : 'bad'}"><div class="sysrwh"><b>${R.ok ? '✓' : '✗'} ${_t('Running preset {n} rewritten on {a}', { n: R.n, a: esc(R.a) })} · ${R.ms} ms</b><span class="sp"></span><button class="ghost" data-sy="rwx" aria-label="${_t('Close')}">×</button></div>
+    <small>${esc(R.what || '')}${R.err ? ' · ' + esc(R.err) : ''}</small>
+    <div class="sysrwg"><span>${_t('before')}</span><span class="mono">${st(R.before)}</span><span>${_t('after')}</span><span class="mono">${st(R.after)}</span>
+      <span>${_t('read back')}</span><span>${R.verify.map(v => `${v.ok ? '✓' : '✗'} ${esc(v.what)}`).join(' · ') || '–'}</span></div>
+    ${R.log.length ? `<details><summary>${_t('Timeline ({n} steps)', { n: R.log.length })}</summary><pre class="mono">${esc(R.log.join('\n'))}</pre></details>` : ''}
+    <small class="muted">${_t('What did you hear? A dropout, a click, noise, nothing? That decides whether Fusion Master may write the running preset.')}</small></div>`; }
+
 // ---------- the system page (view “System”) ----------
 function sysModels() { // groups with at least one speaker, in channel order of their first speaker
   const L = sysAmps(); return WS.list.map(w => ({ w, a: L.filter(C => w.members.includes(serOf(C))) })).filter(g => g.a.length).sort((x, y) => sysOrd(x.a[0]) - sysOrd(y.a[0])); }
@@ -178,7 +208,8 @@ function sysRender() {
   const top = L.filter(C => typeof ampMeta(C).trim === 'number' && ampMeta(C).trim === sysTopTrim()).map(sysLabel).join(', ');
   const hdr = `<div class="syh"><h2>${esc(SYS.ui.name || _t('System'))}</h2><span class="chip">${_t('{a} amps · {m} models', { a: L.length, m: gs.length })}</span><span class="sp"></span>
     ${pend.length ? `<span class="sypend"><i></i>${_t(pend.length === 1 ? '1 amp with changes' : '{n} amps with changes', { n: pend.length })}<button class="pri sm" data-sy="sync">${_t('Upload')}</button></span>` : `<span class="muted">✓ ${_t('everything in the amps')}</span>`}
-    <button class="sm" data-sy="copy">⧉ ${_t('Copy preset …')}</button><button class="sm" data-sy="add">+ ${_t('Connect amp')}</button></div>`;
+    <button class="sm" data-sy="copy">⧉ ${_t('Copy preset …')}</button><button class="sm" data-sy="add">+ ${_t('Connect amp')}</button>
+    <button class="sm danger" data-sy="rw" ${AMP && AMP.st && !WS.busy ? '' : 'disabled'} title="${_t('Test: writes the preset running right now on the selected amp again – in full, even if nothing changed, and without mute')}">⚠ ${_t('Rewrite running preset')}${AMP && AMP.st ? ` · ${esc(sysLabel(AMP))} P${AMP.st.preset}` : ''}</button></div>${sysRwHTML()}`;
   const pres = [1, 2, 3].map(n => { const p = P && P.find(x => +x.index === n), run = runOf(n);
     return `<button role="tab" aria-selected="${n === sel}" class="${n === sel ? 'on' : ''}" data-pre="${n}"><span class="mono">${n}</span><b>${esc(p && p.name || 'Preset ' + n)}</b>${run ? `<small class="run">${_t('running')}</small>` : ''}</button>`; }).join('');
   const sw = SYS.sw ? `<div class="sysw ${SYS.sw.ok ? 'ok' : 'bad'}"><span>${esc(SYS.sw.txt)}</span>${SYS.sw.ok ? '' : `<button class="sm" data-sy="retry">${_t('Try again')}</button><button class="sm" data-sy="back">${_t('All back to preset {n}', { n: SYS.sw.prev })}</button>`}</div>` : '';
@@ -212,6 +243,8 @@ function sysBind() {
     if (a === 'retry') { sysSwitch(SYS.sw.n, true); return; }
     if (a === 'back') { SYS.sel = SYS.sw.prev; sysSwitch(SYS.sw.prev, true); return; }
     if (a === 'mute') { SYS.ui.allMute = !SYS.ui.allMute; sysSave(); sysMuteApply(); return; }
+    if (a === 'rw') { sysRewriteRunning(AMP); return; }
+    if (a === 'rwx') { SYS.rw = null; sysRender(); return; }
     if (a === 'sync') { if (typeof syncOpen === 'function') syncOpen(); return; }
     if (a === 'copy') { if (S.model) wsCopyOpen(); else toast(_t('No project loaded'), 1); return; }
     if (a === 'add') { ampConnect(true).then(wsSync); return; }
@@ -264,9 +297,24 @@ Object.assign(I18N_DE, {
   'acts before the crossover on every way of this speaker': 'wirkt vor der Weiche auf alle Wege dieses Lautsprechers', 'Frequency response of the master EQ': 'Frequenzgang des Master-EQ', 'Band on/off': 'Band an/aus',
   'No bands yet – e.g. a peak against a room mode.': 'Noch keine Bänder – z. B. eine Glocke gegen eine Raummode.', 'Done': 'Fertig', 'Close': 'Schließen',
   'SYS_EQ_NOTE': 'Gehört zu diesem Lautsprecher, nicht zum Modell. Fusion Master kann den Master-EQ noch nicht in den Amp schreiben – die Werte liegen vorerst hier und in der Projektdatei.',
+  'No amp ready to write': 'Kein Amp bereit zum Schreiben', 'Preset {n} is not in the editor for this speaker': 'Preset {n} ist für diesen Lautsprecher nicht im Editor',
+  'REWRITE_WARN': 'TEST: {a} spielt gerade Preset {n}. Fusion Master schreibt dieses Preset jetzt komplett neu in den Amp – auch wenn nichts geändert ist, und OHNE Stummschaltung.\n\nWas der Amp dabei macht, ist unbekannt: nichts, ein Aussetzer, ein Knacken, Rauschen oder ein lauter Schlag. Dreh die Lautstärke vorher herunter und lass keine Musik laut laufen – es geht um die Hochtöner.\n\nJetzt schreiben?',
+  'Writing preset {n} into {a} while it runs …': 'Schreibe Preset {n} in {a}, während es läuft …', 'listen now': 'jetzt hinhören',
+  'Running preset {n} rewritten on {a}': 'Laufendes Preset {n} auf {a} neu geschrieben', 'before': 'vorher', 'after': 'nachher', 'read back': 'zurückgelesen', 'not muted': 'nicht stumm', 'slot invalid': 'Platz ungültig', 'slot valid': 'Platz gültig',
+  'Timeline ({n} steps)': 'Ablauf ({n} Schritte)', 'What did you hear? A dropout, a click, noise, nothing? That decides whether Fusion Master may write the running preset.': 'Was war zu hören? Aussetzer, Knacken, Rauschen, nichts? Davon hängt ab, ob Fusion Master künftig ins laufende Preset schreiben darf.',
+  'Rewrite running preset': 'Laufendes Preset neu schreiben', 'Test: writes the preset running right now on the selected amp again – in full, even if nothing changed, and without mute': 'Test: schreibt das gerade laufende Preset auf dem ausgewählten Amp komplett neu – auch ohne Änderung und ohne Stummschaltung',
+  'not muted (test)': 'nicht stummgeschaltet (Test)', 'everything (test)': 'alles (Test)',
   'SYS_NOTE': 'Trim, Systemlautstärke und Delay gehen sofort an die Amps. Die Polarität wird pro Amp ins Preset geschrieben. Die Abstimmung eines Modells (Weiche, Korrekturen, FIR, Limiter) bearbeitet man einmal; sie geht an alle Amps dieses Modells. Shift + −/+ macht größere Schritte.',
 });
 Object.assign(I18N_EN, {
+  'REWRITE_WARN': 'TEST: {a} is playing preset {n} right now. Fusion Master will now write this preset into the amp again in full – even if nothing changed, and WITHOUT muting.\n\nWhat the amp does then is unknown: nothing, a dropout, a click, noise or a loud bang. Turn the volume down first and don\'t play loud music – the tweeters are at stake.\n\nWrite now?',
   'SYS_EQ_NOTE': 'Belongs to this speaker, not to the model. Fusion Master can\'t write the master EQ into the amp yet – the values stay here and in the project file for now.',
+  'No amp ready to write': 'Kein Amp bereit zum Schreiben', 'Preset {n} is not in the editor for this speaker': 'Preset {n} ist für diesen Lautsprecher nicht im Editor',
+  'REWRITE_WARN': 'TEST: {a} spielt gerade Preset {n}. Fusion Master schreibt dieses Preset jetzt komplett neu in den Amp – auch wenn nichts geändert ist, und OHNE Stummschaltung.\n\nWas der Amp dabei macht, ist unbekannt: nichts, ein Aussetzer, ein Knacken, Rauschen oder ein lauter Schlag. Dreh die Lautstärke vorher herunter und lass keine Musik laut laufen – es geht um die Hochtöner.\n\nJetzt schreiben?',
+  'Writing preset {n} into {a} while it runs …': 'Schreibe Preset {n} in {a}, während es läuft …', 'listen now': 'jetzt hinhören',
+  'Running preset {n} rewritten on {a}': 'Laufendes Preset {n} auf {a} neu geschrieben', 'before': 'vorher', 'after': 'nachher', 'read back': 'zurückgelesen', 'not muted': 'nicht stumm', 'slot invalid': 'Platz ungültig', 'slot valid': 'Platz gültig',
+  'Timeline ({n} steps)': 'Ablauf ({n} Schritte)', 'What did you hear? A dropout, a click, noise, nothing? That decides whether Fusion Master may write the running preset.': 'Was war zu hören? Aussetzer, Knacken, Rauschen, nichts? Davon hängt ab, ob Fusion Master künftig ins laufende Preset schreiben darf.',
+  'Rewrite running preset': 'Laufendes Preset neu schreiben', 'Test: writes the preset running right now on the selected amp again – in full, even if nothing changed, and without mute': 'Test: schreibt das gerade laufende Preset auf dem ausgewählten Amp komplett neu – auch ohne Änderung und ohne Stummschaltung',
+  'not muted (test)': 'nicht stummgeschaltet (Test)', 'everything (test)': 'alles (Test)',
   'SYS_NOTE': 'Trim, system volume and delay go to the amps right away. Polarity is written into the preset per amp. A model\'s tuning (crossover, corrections, FIR, limiter) is edited once and goes to every amp of that model. Shift + −/+ takes bigger steps.',
 });
