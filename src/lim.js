@@ -91,7 +91,7 @@ function limTabHTML(p, k, ch) { // limiter tab for one way
 </div>
   <p class="muted">${_t('LIM_NOTE')}</p>`;
 }
-function limField(t) { const C = AMPS.find(x => serOf(x) === t.dataset.ls); if (!C) return; const key = t.dataset.lk, way = S.model.presets[S.pi].channels[S.ci].group - 1;
+function limField(t) { const C = AMPS.find(x => serOf(x) === t.dataset.ls); if (!C) return; const key = t.dataset.lk, way = t.dataset.lw != null ? +t.dataset.lw : S.model.presets[S.pi].channels[S.ci].group - 1;
   let v = num(t.value); if (!isFinite(v)) { renderAll(); return; } const [lo, hi] = LIM_R[key];
   v = Math.max(lo, Math.min(hi, v)); v = key === 'pw' ? Math.round(v / 5) * 5 : Math.round(v * 10) / 10;
   const targets = WS.cur.limSame !== false ? limAmps() : [C];

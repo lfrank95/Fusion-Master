@@ -25,6 +25,7 @@ function uiBuild() {
   // toolbar: file | import/measure | status + upload | language
   const brand = $('.top .brand'); if (brand) brand.remove();
   const keep = document.createElement('div'); keep.hidden = true; keep.id = 'uiKeep'; [$('#fname'), $('#mainTabs')].forEach(e => e && keep.appendChild(e)); document.body.appendChild(keep); // other modules still write to these
+  uiGraphBar();
   const bSave = $('#bSave'), bProj = $('#bProj'), bVx = $('#bVx'), bRew = $('#bRew'), bOpen = $('#bOpen'), lang = $('#bLang'), undo = $('#bUndo'), redo = $('#bRedo');
   top.innerHTML = '';
   const grp = (...els) => { const g = document.createElement('span'); g.className = 'tgrp'; els.forEach(e => e && g.appendChild(e)); return g; };
@@ -58,14 +59,16 @@ function uiSubNav() {
     <span class="sp"></span><span class="muted">Preset ${esc(p.index)} · ${p.apptype === '1' ? _t('FIR mode') : _t('IIR mode')}</span>`;
   n.onclick = e => { const b = e.target.closest('[data-sub]'); if (b) uiSub(b.dataset.sub); };
 }
-function uiSub(s) { if (!S.model) return; S.view.sub = s; if (s === 'time') { S.view.time = true; S.view.dist = false; } else if (s === 'flt' || s === 'xo') { S.view.time = false; S.view.dist = false; }
+function uiSub(s) { if (!S.model) return; S.view.sub = s; const vm = v => { const b = $(`#vMode [data-v="${v}"]`); if (b) b.click(); };
+  if (s === 'time') vm('time'); else if ((s === 'flt' || s === 'xo') && S.view.time) vm('freq');
   if (UI.view !== 'w') { showTab('w'); return; } renderAll(); }
 function uiSubApply() { // which parts of the editor show in the chosen crossover view
   const sub = S.view.sub || 'flt', app = $('#app'); if (!app) return; app.dataset.sub = sub; uiSubNav();
   $$('.tools > .box', app).forEach(b => { b.hidden = !!b.dataset.sv && b.dataset.sv !== sub; if (!b.dataset.sv) b.hidden = true; });
   const eq = $('#fqEq'); if (eq) eq.hidden = !(sub === 'flt' && S.view.fq === 'eq');
   const gb = $('.graphbox', app); if (gb) gb.hidden = sub === 'lim';
-  const h = $('.hint', app); if (h) h.hidden = sub !== 'flt';
+  const h = $('.hint', app); if (h) h.hidden = sub !== 'flt' || !S.view.hint;
+  uiGraphBarSync(); if (typeof xoAfterRender === 'function') xoAfterRender();
 }
 function uiViewTabs() {
   const n = $('#viewTabs'); n.innerHTML = UI_VIEWS.map(([k, l]) => `<button class="vt ${UI.view === k ? 'on' : ''}" data-view="${k}" ${UI.view === k ? 'aria-current="page"' : ''}>${_t(l)}</button>`).join('');
@@ -189,3 +192,35 @@ document.addEventListener('wheel', e => {
   if (t.closest && t.closest('#chans') && t.classList.contains('n') && t.dataset.k) return; // handled in app.js
   if (wheelGeneric(t, e)) e.preventDefault();
 }, { passive: false });
+
+// ---------- graph toolbar as in the mockup: Amplitude | Phase | Distortion, way chips, FIR real, + Measurement, reference, “Display ▾”, help ----------
+function uiGraphBar() {
+  const gt = $('.graphbox .gtools'); if (!gt || gt._ui) return; gt._ui = 1;
+  const keep = $('#uiKeep'), vMode = $('#vMode'), ph = $('#vPhase') && $('#vPhase').closest('label'), fOnly = $('#fOnly'), meas = $('#vMeas') && $('#vMeas').closest('label'), rp = $('#vRp') && $('#vRp').closest('label');
+  const seg = document.createElement('span'); seg.className = 'seg gseg'; seg.id = 'gSeg';
+  seg.innerHTML = `<button class="sm" data-g="a" data-i18n="Amplitude">${_t('Amplitude')}</button><button class="sm" data-g="ph" data-i18n="Phase">${_t('Phase')}</button><button class="sm" data-g="dist" data-i18n="Distortion">${_t('Distortion')}</button>`;
+  seg.onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, cb = $('#vPhase');
+    if (g === 'dist') { $('#vMode [data-v="dist"]').click(); }
+    else { if (S.view.dist || S.view.time) $('#vMode [data-v="freq"]').click(); if (cb && cb.checked !== (g === 'ph')) { cb.checked = g === 'ph'; cb.dispatchEvent(new Event('change')); } }
+    uiGraphBarSync(); };
+  const fr = document.createElement('label'); fr.className = 'lg chip'; fr.title = _t('Where the FIR misses its target by more than 0.3 dB: target dashed, difference red');
+  fr.innerHTML = `<input type="checkbox" id="vFirDev" checked><i class="frd"></i><span data-i18n="FIR real">${_t('FIR real')}</span>`;
+  fr.querySelector('input').onchange = e => { S.view.firDev = e.target.checked; draw(); };
+  const mb = document.createElement('button'); mb.className = 'sm dashed'; mb.id = 'gMeas'; mb.dataset.i18n = '+ Measurement'; mb.textContent = _t('+ Measurement');
+  mb.onclick = () => { const p = S.model && S.model.presets[S.pi]; if (!p) return; pickFile('.frd,.txt,.csv', (t, n) => { try { loadMeas(p, S.ci, t, n); } catch (er) { toast(er.message, 1); } }); };
+  const menu = document.createElement('details'); menu.className = 'tmenu gmenu'; menu.innerHTML = `<summary><span data-i18n="Display">${_t('Display')}</span> ▾</summary><div class="tmenu-b"></div>`;
+  const mbody = menu.querySelector('.tmenu-b'); if (meas) mbody.appendChild(meas); if (fOnly) [...fOnly.children].forEach(c => { if (c !== ph) mbody.appendChild(c); });
+  document.addEventListener('click', e => { if (!menu.contains(e.target)) menu.open = false; });
+  const help = document.createElement('button'); help.className = 'sm ghost'; help.id = 'gHelp'; help.textContent = '?'; help.title = _t('Show operating hints');
+  help.onclick = () => { S.view.hint = !S.view.hint; const h = $('#app .hint'); if (h) h.hidden = !S.view.hint; help.classList.toggle('on', !!S.view.hint); };
+  if (vMode) keep.appendChild(vMode); if (ph) keep.appendChild(ph); if (fOnly) keep.appendChild(fOnly);
+  const sp = document.createElement('span'); sp.className = 'sp';
+  const legend = $('#legend'), ang = $('#vAng'), tOnly = $('#tOnly');
+  gt.innerHTML = ''; [seg, ang, legend, fr, mb, sp, rp, tOnly, menu, help].forEach(e => e && gt.appendChild(e));
+}
+function uiGraphBarSync() {
+  const seg = $('#gSeg'); if (!seg) return; const g = S.view.dist ? 'dist' : S.view.phase ? 'ph' : 'a';
+  $$('button', seg).forEach(b => b.classList.toggle('on', b.dataset.g === g)); seg.hidden = !!S.view.time;
+  const fr = $('#vFirDev'); if (fr) { fr.checked = S.view.firDev !== false; fr.closest('label').hidden = !!(S.view.time || S.view.dist); }
+  const m = $('#gMeas'); if (m) m.hidden = !!S.view.time;
+}

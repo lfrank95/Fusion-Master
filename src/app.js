@@ -919,7 +919,7 @@ function chHTML(p, ch, k) {
   if (sub === 'xo') return xoEditorHTML(p);
   if (sub === 'time') return timeHTML(p);
   const col = `style="--c:${CH_COL[k % 6]}"`;
-  if (sub === 'lim') return limHeadHTML(p) + chTabsHTML(p) + `<section class="ch sel" data-c="${k}" ${col}>${limChHTML(p, k)}</section>`;
+  if (sub === 'lim') return limHeadHTML(p) + limViewHTML(p);
   const fir = ch.fir, lc = !!fir, mk = S.meas[p.index + '/' + ch.group];
   const u = iirUse(p, ch), mx = (S.refs[p.index] && S.refs[p.index].ch[ch.group] ? S.refs[p.index].ch[ch.group].bqs.length : 15);
   // one list, IIR and FIR together in slot order; a crossover's child rows follow it; empty slots stay hidden
@@ -933,10 +933,11 @@ function chHTML(p, ch, k) {
   const table = `<table class="bq"><colgroup><col class="c0"><col class="c1"><col class="c2"><col><col><col>${lc ? '<col class="c7">' : ''}</colgroup><thead><tr><th>#</th><th></th><th>${_t('Type')}</th><th>f / Hz</th><th>Gain</th><th>Q</th>${lc ? `<th>${_t('Implementation')}</th>` : ''}</tr></thead><tbody>
   ${rows.join('')}</tbody></table>`;
   const g = lc && p.apptype === '1' && fir.src === 'gen' ? genFir(p, ch) : null;
-  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-act="addXO" data-lin="0">+ ${_t('Crossover')}</button><span class="sp"></span>
+  const gen = lc && p.apptype === '1' && fir.src === 'gen';
+  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-act="addXO" data-lin="0">+ ${_t('Crossover')}</button><button class="sm" data-act="peqAdd" ${gen ? '' : `disabled title="${_t('Phase EQ runs in a generated FIR only (FIR mode)')}"`}>+ ${_t('Phase EQ')}</button><button class="sm" data-xa="autoeq" title="${_t('Suggest correction filters from the loaded measurement')}">${_t('From measurement …')}</button><span class="sp"></span>
     <span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">IIR ${u} / ${mx}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>
     ${lc ? `<span class="mono muted">FIR ${p.apptype === '1' ? `${linRows(p, ch)} · ${fir.maxtaps || 1500} Taps${g && g.lin ? ' · ' + esc(FIR_METHODS[fir.meth || 'tukey']) : ''}` : _t('off (IIR mode)')}</span>` : ''}</div>`;
-  const body = fq === 'eq' ? '' : (rows.length ? table : `<p class="muted">${_t('No filters.')}</p>`) + adds + (lc && p.apptype === '1' ? `<div class="fir firrow">${firRowHTML(p, ch)}</div>${decHTML(p, ch, k)}${peqHTML(p, ch)}` : '');
+  const body = fq === 'eq' ? '' : `<div class="fltw"><div class="fltl">${(rows.length ? table : `<p class="muted">${_t('No filters.')}</p>`) + adds}</div><aside class="insp" id="insp" aria-label="${_t('Selected filter')}"></aside></div>` + (lc && p.apptype === '1' ? `<div class="fir firrow">${firRowHTML(p, ch)}</div>${decHTML(p, ch, k)}${peqHTML(p, ch)}` : '');
   const meas = fq === 'eq' ? '' : `<div class="fir"><b>${_t('Measurement')}</b> ${mk ? `<span class="file" title="${esc(mk.name)}">${esc(mk.name)}</span><span class="mono muted">${mk.kind}${mk.phase ? '' : ' ' + _t('without phase')}</span><span class="seg" title="${_t('Was the driver measured through the Fusion with the preset active at the time (with filters) or without filters (raw)?')}"><button class="sm ${mk.withFilt ? 'on' : ''}" data-act="measFilt">${_t('with filters')}</button><button class="sm ${mk.withFilt ? '' : 'on'}" data-act="measRaw">${_t('raw')}</button></span><button class="sm ghost" data-act="measClear">×</button>` : `<span class="muted">${_t('REW: frequency response (.frd/.txt) or impulse response (.txt)')}</span><button class="sm" data-act="measLoad">${_t('load')}</button>`}</div>
   ${mk ? measMetaHTML(p, mk) : ''}`;
   return xoStripHTML(p) + wayCardsHTML(p) + `<section class="ch sel flt" data-c="${k}" ${col}>${tabs}${body}${meas}</section>`;
