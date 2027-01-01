@@ -929,24 +929,26 @@ function chHTML(p, ch, k) {
   const fir = ch.fir, lc = !!fir, mk = S.meas[p.index + '/' + ch.group];
   const u = iirUse(p, ch), mx = (S.refs[p.index] && S.refs[p.index].ch[ch.group] ? S.refs[p.index].ch[ch.group].bqs.length : 15);
   // one list, IIR and FIR together in slot order; a crossover's child rows follow it; empty slots stay hidden
-  let showParent = false; const rows = [];
-  ch.bq.forEach((b, i) => {
+  let showParent = false; const rows = [], own = xoOwned(p, k).all; // crossover filters live in the crossover view
+  ch.bq.forEach((b, i) => { if (own.has(i)) { showParent = false; return; }
     if (b.type === 'xoChild') { if (showParent) rows.push(bqRow(b, i, lc)); return; }
     showParent = b.type !== 'ftUnity'; if (showParent) rows.push(bqRow(b, i, lc));
   });
   const fq = S.view.fq === 'eq' ? 'eq' : 'flt';
-  const tabs = `<div class="fqtabs" role="tablist" aria-label="${_t('Area')}"><button role="tab" class="${fq === 'flt' ? 'on' : ''}" aria-selected="${fq === 'flt'}" data-fq="flt">${_t('Corrections')}</button><button role="tab" class="${fq === 'eq' ? 'on' : ''}" aria-selected="${fq === 'eq'}" data-fq="eq">${_t('Master EQ')}</button><span class="sp"></span><span class="muted">${fq === 'eq' ? _t('acts on all ways before the crossover') : esc(ch.name) + ' · ' + _t('applies to preset {n}', { n: esc(p.index) })}</span></div>`;
+  const tabs = `<div class="fqtabs" role="tablist" aria-label="${_t('Area')}"><button role="tab" class="${fq === 'flt' ? 'on' : ''}" aria-selected="${fq === 'flt'}" data-fq="flt">${_t('Corrections')}</button><button role="tab" class="${fq === 'eq' ? 'on' : ''}" aria-selected="${fq === 'eq'}" data-fq="eq">${_t('Master EQ')}</button><span class="sp"></span><span class="muted">${fq === 'eq' ? _t('acts on all ways before the crossover') : _t('applies to preset {n}', { n: esc(p.index) })}</span></div>`;
   const table = `<table class="bq"><colgroup><col class="c0"><col class="c1"><col class="c2"><col><col><col>${lc ? '<col class="c7">' : ''}</colgroup><thead><tr><th>#</th><th></th><th>${_t('Type')}</th><th>f / Hz</th><th>Gain</th><th>Q</th>${lc ? `<th>${_t('Implementation')}</th>` : ''}</tr></thead><tbody>
   ${rows.join('')}</tbody></table>`;
   const g = lc && p.apptype === '1' && fir.src === 'gen' ? genFir(p, ch) : null;
   const gen = lc && p.apptype === '1' && fir.src === 'gen';
-  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-act="addXO" data-lin="0">+ ${_t('Crossover')}</button><button class="sm" data-xa="autoeq" title="${_t('Suggest correction filters from the loaded measurement')}">${_t('From measurement …')}</button><span class="sp"></span>
-    <span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">IIR ${u} / ${mx}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>
+  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-xa="autoeq" title="${_t('Suggest correction filters from the loaded measurement')}">${_t('From measurement …')}</button><span class="sp"></span>
+    <span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">IIR ${u} / ${mx}${own.size ? ' · ' + _t('{n} of them crossover', { n: [...own].filter(i => !(p.apptype === '1' && ch.fir && ch.bq[i].lin) && ch.bq[i].enabled).length }) : ''}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>
     ${lc ? `<span class="mono muted">FIR ${p.apptype === '1' ? `${linRows(p, ch)} · ${fir.maxtaps || 1500} Taps` : _t('off (IIR mode)')}</span>` : ''}</div>`;
-  const body = fq === 'eq' ? '' : `<div class="fltw"><div class="fltl">${(rows.length ? table : `<p class="muted">${_t('No filters.')}</p>`) + adds}</div><aside class="insp" id="insp" aria-label="${_t('Selected filter')}"></aside></div>`;
+  const body = fq === 'eq' ? '' : `<div class="fltw"><div class="fltl">${(rows.length ? table : `<p class="muted">${_t('No corrections.')}</p>`) + xoOwnedNote(p, k) + adds}</div><aside class="insp" id="insp" aria-label="${_t('Selected filter')}"></aside></div>`;
   const meas = fq === 'eq' ? '' : `<div class="fir"><b>${_t('Measurement')}</b> ${mk ? `<span class="file" title="${esc(mk.name)}">${esc(mk.name)}</span><span class="mono muted">${mk.kind}${mk.phase ? '' : ' ' + _t('without phase')}</span><span class="seg" title="${_t('Was the driver measured through the Fusion with the preset active at the time (with filters) or without filters (raw)?')}"><button class="sm ${mk.withFilt ? 'on' : ''}" data-act="measFilt">${_t('with filters')}</button><button class="sm ${mk.withFilt ? '' : 'on'}" data-act="measRaw">${_t('raw')}</button></span><button class="sm ghost" data-act="measClear">×</button>` : `<span class="muted">${_t('REW: frequency response (.frd/.txt) or impulse response (.txt)')}</span><button class="sm" data-act="measLoad">${_t('load')}</button>`}</div>
   ${mk ? measMetaHTML(p, mk) : ''}`;
-  return xoStripHTML(p) + wayCardsHTML(p) + `<section class="ch sel flt" data-c="${k}" ${col}>${tabs}${body}${meas}</section>`;
+  const I = wayIdx(p), tabCls = I[0] === k ? 'tl' : I[I.length - 1] === k ? 'tr' : '';
+  const head = `<span class="flth"><b style="color:var(--c)">${esc(ch.name)}</b>${chassisOf(ch) ? ' · ' + esc(chassisOf(ch)) : ''}</span>`;
+  return xoStripHTML(p) + wayCardsHTML(p) + `<section class="ch sel flt ${tabCls}" data-c="${k}" ${col}>${fq === 'eq' ? tabs : tabs.replace('<span class="sp"></span>', head + '<span class="sp"></span>')}${body}${meas}</section>`;
 }
 function limChHTML(p, k) {
   const ch = p.channels[k], atMs = a => a > 0 && a < 1 ? 1 / ((1 - a) * 40000) * 1000 : NaN, relMs = a => a > 0 && a < 1 ? limRelMs(1 / (1 - a)) : NaN;

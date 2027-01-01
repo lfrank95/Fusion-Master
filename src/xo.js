@@ -116,13 +116,35 @@ function xoStripHTML(p) {
 }
 
 // ---------- way cards: gain, delay, polarity per way ----------
+// filters that belong to the crossover (transition high-/low-passes, subsonic, top low-pass): edited in the crossover view, not in the list
+function xoOwned(p, k) { const M = xoModel(p), own = new Set(), C = p.channels;
+  M.T.forEach(t => { if (t.a === k && t.lp >= 0) own.add(t.lp); if (t.b === k && t.hp >= 0) own.add(t.hp); });
+  if (M.lo === k && M.sub >= 0) own.add(M.sub); if (M.hi === k && M.top >= 0) own.add(M.top);
+  const all = new Set(own); own.forEach(i => { let j = i + 1; while (C[k].bq[j] && C[k].bq[j].type === 'xoChild') all.add(j++); }); return { own, all }; }
+function xoOwnedNote(p, k) { const M = xoModel(p), C = p.channels, parts = [];
+  if (M.lo === k && M.sub >= 0) parts.push(`${_t('Subsonic')} ${fShow(C[k].bq[M.sub].f)} Hz`);
+  M.T.forEach(t => { const cp = xoCoupled(p, t);
+    if (t.a === k && t.lp >= 0) { const b = C[k].bq[t.lp]; parts.push(`${_t('Low-pass')} ${esc(xoAlign(b))} ${fShow(b.f)} Hz${cp ? ' (' + _t('coupled with {w}', { w: esc(C[t.b].name) }) + ')' : ''}`); }
+    if (t.b === k && t.hp >= 0) { const b = C[k].bq[t.hp]; parts.push(`${_t('High-pass')} ${esc(xoAlign(b))} ${fShow(b.f)} Hz${cp ? ' (' + _t('coupled with {w}', { w: esc(C[t.a].name) }) + ')' : ''}`); } });
+  if (M.hi === k && M.top >= 0 && M.T.length) parts.push(`${_t('Low-pass')} ${fShow(C[k].bq[M.top].f)} Hz`);
+  return parts.length ? `<div class="xonote">${kneeIcon('LR', false)}<span>${_t('From the crossover:')} ${parts.map(s => `<b>${s}</b>`).join(' · ')}</span><span class="sp"></span><button class="ghost" data-xsub="1">${_t('edit in the crossover view')} →</button></div>` : ''; }
+const WAY_ROLE = { Woofer: 'Woofer', Mid: 'Midrange', Tweeter: 'Tweeter', Sub: 'Subwoofer', Full: 'Full range' };
+function wayRoleName(p, k) { const I = wayIdx(p), j = I.indexOf(k), o = AMP && AMP.info && ampMeta(AMP).out && ampMeta(AMP).out[p.channels[k].group - 1];
+  if (o && o.way && WAY_ROLE[o.way]) return _t(WAY_ROLE[o.way]);
+  const n = I.length; return n === 1 ? '' : j === 0 ? _t('Woofer') : j === n - 1 ? _t('Tweeter') : _t('Midrange'); }
 function wayCardsHTML(p) {
-  return `<div class="wcards">${p.channels.map((c, k) => { if (!wayOn(p, k)) return ''; const corr = c.bq.filter(b => b.known && b.enabled && b.type !== 'ftUnity' && b.type !== 'xoChild' && !isXO(b.type) && !isLPt(b.type) && !isHPt(b.type)).length, dr = chassisOf(c), au = chAudible(p, k);
-    return `<div class="ch wcard ${k === S.ci ? 'on' : ''} ${au ? '' : 'quiet'}" data-c="${k}" data-wc="${k}" style="--c:${CH_COL[k % 6]}">
-      <div class="wch"><i></i><input class="name" data-k="name" value="${esc(c.name)}" size="${Math.max(2, c.name.length)}" spellcheck="false" title="${_t('Channel name')}"><small>${esc(dr || _t('Output {n}', { n: c.group }))}</small><span class="sp"></span><small class="muted">${corr === 1 ? _t('1 correction') : _t('{n} corrections', { n: corr })}</small>${(() => { const ms = wayMSState(p, k); return `<button class="ms m ${ms.m ? 'on' : ''}" data-xa="ms" data-key="um" data-xk="${k}" aria-pressed="${ms.m}" title="${_t('Mute')}">M</button><button class="ms s ${ms.s ? 'on' : ''}" data-xa="ms" data-key="solo" data-xk="${k}" aria-pressed="${ms.s}" title="Solo">S</button>`; })()}</div>
+  const I = wayIdx(p);
+  return `<div class="wcards" role="tablist" aria-label="${_t('Ways')}">${p.channels.map((c, k) => { if (!wayOn(p, k)) return ''; const own = xoOwned(p, k).all;
+    const L = c.bq.filter((b, i) => !own.has(i) && b.known && b.enabled && b.type !== 'ftUnity' && b.type !== 'xoChild'), nf = L.filter(b => p.apptype === '1' && c.fir && b.lin).length, ni = L.length - nf;
+    const dr = chassisOf(c), au = chAudible(p, k), on = k === S.ci, rn = wayRoleName(p, k), ms = wayMSState(p, k);
+    const split = L.length ? [ni ? `${ni} IIR` : '', nf ? `${nf} FIR` : ''].filter(Boolean).join(', ') : '';
+    return `<div class="ch wcard ${on ? 'on' : ''} ${au ? '' : 'quiet'} ${I[0] === k ? 'first' : ''} ${I[I.length - 1] === k ? 'last' : ''}" data-c="${k}" data-wc="${k}" role="tab" aria-selected="${on}" style="--c:${CH_COL[k % 6]}" title="${on ? '' : esc(_t('Click: open the filter list of {w}', { w: c.name }))}">
+      <div class="wch"><i></i><input class="name" data-k="name" value="${esc(c.name)}" size="${Math.max(2, c.name.length)}" spellcheck="false" title="${_t('Channel name')}"><small>${esc([rn, _t('Output {n}', { n: c.group })].filter(Boolean).join(' · '))}</small><span class="sp"></span><button class="ms m ${ms.m ? 'on' : ''}" data-xa="ms" data-key="um" data-xk="${k}" aria-pressed="${ms.m}" title="${_t('Mute')}">M</button><button class="ms s ${ms.s ? 'on' : ''}" data-xa="ms" data-key="solo" data-xk="${k}" aria-pressed="${ms.s}" title="Solo">S</button></div>
+      <div class="wdr" title="${esc(dr || '')}">${esc(dr || _t('no driver named'))}</div>
       <div class="wcf"><label>Gain <input class="n" data-k="gain" value="${show(c.gain, 1)}" inputmode="decimal"> dB</label>
         <label>Delay <input class="n" data-k="delay" value="${show(c.delay / 1000, 3)}" inputmode="decimal"> ms</label>
-        <label class="pol" title="${_t('Polarity')}"><input type="checkbox" data-k="invert" ${c.invert ? 'checked' : ''}><span>⇄</span></label></div></div>`; }).join('')}</div>`;
+        <label class="pol ${c.invert ? 'on' : ''}" title="${_t('Polarity')}"><input type="checkbox" data-k="invert" ${c.invert ? 'checked' : ''}><span>${c.invert ? '⇄ ' + _t('inverted') : _t('normal')}</span></label></div>
+      <div class="wcb"><b>${L.length === 1 ? _t('1 correction') : L.length ? _t('{n} corrections', { n: L.length }) : _t('no corrections')}</b>${split ? `<small>· ${split}</small>` : ''}<span class="sp"></span><span class="wgo">${on ? _t('edited below') + ' ▾' : _t('Edit filters') + ' ›'}</span></div></div>`; }).join('')}</div>`;
 }
 
 // ---------- crossover view: transitions low → high ----------

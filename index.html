@@ -46,7 +46,7 @@ input[type=checkbox]{accent-color:var(--ac);margin:0;width:14px;height:14px;vert
 select{background:var(--bg);border:1px solid var(--ln);border-radius:4px;padding:3px 4px}
 .graphbox{background:var(--p1);border:1px solid var(--ln);border-radius:8px;padding:8px 10px 6px}
 #graph{width:100%;height:380px;display:block;cursor:crosshair}
-.gtools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:2px 2px 6px}
+.gtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:2px 2px 6px}
 .lg{display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin-right:12px}
 .lg i{width:16px;height:3px;border-radius:2px;display:inline-block}
 .lg i.dash{background:repeating-linear-gradient(90deg,#e9edf1 0 5px,transparent 5px 8px)}
@@ -232,7 +232,7 @@ i.lv,i.up{display:inline-block;width:7px;height:7px;border-radius:50%;background
 #upPill[hidden]{display:none}#upPill{display:flex;align-items:center;gap:8px;max-width:520px;min-width:0;padding:3px 4px 3px 10px;border:1px solid var(--ln);border-radius:8px;font-size:12px}
 #upPill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #upPill i{width:7px;height:7px;border-radius:50%;flex:none;background:var(--mu)}
-#upPill.pend{border-color:#4a3a1f;background:#1d1912;color:#f2d3a4}#upPill.pend i{background:var(--ac)}
+#upPill.pend{border-color:#4a3a1f;background:#1d1912;color:#f2d3a4}#upPill.pend i{background:var(--ac)}#upPill.pend span{min-width:120px}
 #upPill.ok{color:var(--mu)}#upPill.ok i{background:var(--ok)}
 #upPill.run i{background:#4b9be8}
 #upPill button{padding:3px 12px}
@@ -517,6 +517,8 @@ select.dd.ddh{display:none}
 .sext{display:flex;align-items:center;gap:10px;margin:9px 0 0 68px;padding:7px 10px;background:#221c10;border:1px solid #4a3a1c;border-radius:7px;font-size:12px;color:#ffd79a}.sext span{flex:1}
 .syfoot{margin:16px 0 0;font-size:12px;max-width:1060px}
 #sysOld{margin-top:18px}#sysOld>summary{cursor:pointer;color:var(--mu);font-size:12.5px;padding:6px 0}#sysOld.bare>summary{display:none}
+@keyframes pillFlash{0%,100%{box-shadow:0 0 0 0 rgba(240,163,58,0)}15%,55%{box-shadow:0 0 0 4px rgba(240,163,58,.45);background:#3a2a10}35%,75%{box-shadow:0 0 0 1px rgba(240,163,58,.2)}}
+#upPill.flash{animation:pillFlash 2.4s ease-out}
 /* sidebar list */
 .sysitem{margin-bottom:2px}.sysls{display:flex;flex-direction:column;gap:2px;margin:0 0 6px 10px;padding-left:10px;border-left:1px solid var(--ln)}
 .syli{display:grid;grid-template-columns:38px 1fr;gap:9px;align-items:center;padding:6px 6px;border-radius:6px;background:none;border:1px solid transparent;text-align:left;color:var(--tx)}
@@ -534,6 +536,36 @@ select.dd.ddh{display:none}
 .sqr.off .sst,.sqr.off .sqty{opacity:.45}.sqn{width:26px;height:26px;padding:0;font-family:var(--mono);font-size:11px;background:#1f1a12;border-color:var(--ac);color:#ffc26e}.sqr.off .sqn{background:transparent;border-color:var(--ln);color:#6b7682;text-decoration:line-through}
 .sqty{font-size:12.5px;color:#c3ccd5}.sqx{justify-self:end;font-size:15px}.sqe{padding:6px 18px;margin:0}
 .sqf{display:flex;align-items:center;gap:10px;padding:10px 18px 16px;border-top:1px solid var(--ln);margin-top:8px}.sqf small{max-width:430px;line-height:1.4}
+
+/* ---- content centred, 1200 px wide ---- */
+.gtools #legend{gap:4px}.gtools #legend .lg,.gtools .lg.chip{padding:3px 8px}
+#spkHead,#viewTabs,#views{padding-left:max(24px,calc((100% - 1200px) / 2));padding-right:max(24px,calc((100% - 1200px) / 2))}
+#views{box-sizing:border-box}
+#views #app{max-width:none;margin:0;padding:14px 0 40px}
+#views .ampbox{margin:14px 0;max-width:none}
+#views .dlay{max-width:none;padding:10px 0 40px}
+#vAmps .ainner{max-width:none}
+#vAmps #ampStrip{padding:6px 0}
+body[data-view="p"] #app,body[data-view="p"] #empty,body[data-view="p"] #drv,body[data-view="p"] #amp,body[data-view="l"] #app,body[data-view="l"] #empty{display:none!important}
+
+/* ---- way cards as tabs of the filter list ---- */
+.wcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:0;align-items:end;position:relative;z-index:2}
+.wcard{border-radius:11px;padding:13px 16px;cursor:pointer;border:1px solid var(--ln);border-top:3px solid var(--c);background:var(--p1);display:flex;flex-direction:column;gap:9px;margin-bottom:12px;transition:transform .12s,box-shadow .12s,border-color .12s}
+.wcard:not(.on):hover{border-color:#3a4553;border-top-color:var(--c);background:#141a20;box-shadow:0 6px 18px rgba(0,0,0,.35);transform:translateY(-2px)}
+.wcard.on{background:#161c22;border-color:var(--c);border-bottom-color:#161c22;border-radius:11px 11px 0 0;margin-bottom:-1px;box-shadow:none;padding-bottom:15px}
+.wcard.quiet{opacity:.6}
+.wch{margin-bottom:0;gap:9px}.wch i{width:10px;height:10px}.wch .name{font-size:16px;max-width:190px}.wch small{overflow:hidden;text-overflow:ellipsis;min-width:0}.wch small{font-size:12px}
+.wdr{font-size:12.5px;color:#c3ccd5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wcf{gap:8px}.wcf .n{width:68px}
+.wcf .pol{margin-left:auto;border:1px solid var(--ln);border-radius:6px;padding:3px 8px;cursor:pointer;color:#c3ccd5;white-space:nowrap}.wcf .pol input{position:absolute;opacity:0;pointer-events:none}
+.wcf .pol.on{border-color:var(--ac);background:#1f1a12;color:#ffc26e}
+.wcb{display:flex;align-items:center;gap:6px;padding-top:9px;border-top:1px solid #262e36;font-size:12.5px}.wcb b{font-weight:600;color:#e8edf2}.wcb small{color:var(--mu)}
+.wcb .wgo{font-size:12px;color:var(--mu)}.wcard:not(.on):hover .wgo{color:var(--c)}.wcard.on .wcb b,.wcard.on .wgo{color:var(--c)}
+section.ch.sel.flt{border:1px solid var(--c);background:#161c22;border-radius:11px;position:relative;z-index:1}
+section.ch.sel.flt.tl{border-top-left-radius:0}section.ch.sel.flt.tr{border-top-right-radius:0}
+.flth{font-size:13px;color:#e8edf2;margin-left:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.xonote{display:flex;align-items:center;gap:10px;margin:8px 0 2px;padding:9px 12px;border:1px dashed #34404c;border-radius:8px;font-size:12.5px;color:#9aa5b0}.xonote b{color:#c3ccd5;font-weight:600}.xonote .tyi{color:var(--mu);flex:none}
+.xonote button{color:var(--ac);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -2803,24 +2835,26 @@ function chHTML(p, ch, k) {
   const fir = ch.fir, lc = !!fir, mk = S.meas[p.index + '/' + ch.group];
   const u = iirUse(p, ch), mx = (S.refs[p.index] && S.refs[p.index].ch[ch.group] ? S.refs[p.index].ch[ch.group].bqs.length : 15);
   // one list, IIR and FIR together in slot order; a crossover's child rows follow it; empty slots stay hidden
-  let showParent = false; const rows = [];
-  ch.bq.forEach((b, i) => {
+  let showParent = false; const rows = [], own = xoOwned(p, k).all; // crossover filters live in the crossover view
+  ch.bq.forEach((b, i) => { if (own.has(i)) { showParent = false; return; }
     if (b.type === 'xoChild') { if (showParent) rows.push(bqRow(b, i, lc)); return; }
     showParent = b.type !== 'ftUnity'; if (showParent) rows.push(bqRow(b, i, lc));
   });
   const fq = S.view.fq === 'eq' ? 'eq' : 'flt';
-  const tabs = `<div class="fqtabs" role="tablist" aria-label="${_t('Area')}"><button role="tab" class="${fq === 'flt' ? 'on' : ''}" aria-selected="${fq === 'flt'}" data-fq="flt">${_t('Corrections')}</button><button role="tab" class="${fq === 'eq' ? 'on' : ''}" aria-selected="${fq === 'eq'}" data-fq="eq">${_t('Master EQ')}</button><span class="sp"></span><span class="muted">${fq === 'eq' ? _t('acts on all ways before the crossover') : esc(ch.name) + ' · ' + _t('applies to preset {n}', { n: esc(p.index) })}</span></div>`;
+  const tabs = `<div class="fqtabs" role="tablist" aria-label="${_t('Area')}"><button role="tab" class="${fq === 'flt' ? 'on' : ''}" aria-selected="${fq === 'flt'}" data-fq="flt">${_t('Corrections')}</button><button role="tab" class="${fq === 'eq' ? 'on' : ''}" aria-selected="${fq === 'eq'}" data-fq="eq">${_t('Master EQ')}</button><span class="sp"></span><span class="muted">${fq === 'eq' ? _t('acts on all ways before the crossover') : _t('applies to preset {n}', { n: esc(p.index) })}</span></div>`;
   const table = `<table class="bq"><colgroup><col class="c0"><col class="c1"><col class="c2"><col><col><col>${lc ? '<col class="c7">' : ''}</colgroup><thead><tr><th>#</th><th></th><th>${_t('Type')}</th><th>f / Hz</th><th>Gain</th><th>Q</th>${lc ? `<th>${_t('Implementation')}</th>` : ''}</tr></thead><tbody>
   ${rows.join('')}</tbody></table>`;
   const g = lc && p.apptype === '1' && fir.src === 'gen' ? genFir(p, ch) : null;
   const gen = lc && p.apptype === '1' && fir.src === 'gen';
-  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-act="addXO" data-lin="0">+ ${_t('Crossover')}</button><button class="sm" data-xa="autoeq" title="${_t('Suggest correction filters from the loaded measurement')}">${_t('From measurement …')}</button><span class="sp"></span>
-    <span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">IIR ${u} / ${mx}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>
+  const adds = `<div class="adds"><button class="sm" data-act="addRow" data-lin="0">+ Filter</button><button class="sm" data-xa="autoeq" title="${_t('Suggest correction filters from the loaded measurement')}">${_t('From measurement …')}</button><span class="sp"></span>
+    <span class="slots ${u > mx ? 'warn' : ''}" title="${_t("Biquad slots used in the amp. Filters in the FIR don't count.")}">IIR ${u} / ${mx}${own.size ? ' · ' + _t('{n} of them crossover', { n: [...own].filter(i => !(p.apptype === '1' && ch.fir && ch.bq[i].lin) && ch.bq[i].enabled).length }) : ''}<i style="--w:${Math.min(100, u / mx * 100)}%"></i></span>
     ${lc ? `<span class="mono muted">FIR ${p.apptype === '1' ? `${linRows(p, ch)} · ${fir.maxtaps || 1500} Taps` : _t('off (IIR mode)')}</span>` : ''}</div>`;
-  const body = fq === 'eq' ? '' : `<div class="fltw"><div class="fltl">${(rows.length ? table : `<p class="muted">${_t('No filters.')}</p>`) + adds}</div><aside class="insp" id="insp" aria-label="${_t('Selected filter')}"></aside></div>`;
+  const body = fq === 'eq' ? '' : `<div class="fltw"><div class="fltl">${(rows.length ? table : `<p class="muted">${_t('No corrections.')}</p>`) + xoOwnedNote(p, k) + adds}</div><aside class="insp" id="insp" aria-label="${_t('Selected filter')}"></aside></div>`;
   const meas = fq === 'eq' ? '' : `<div class="fir"><b>${_t('Measurement')}</b> ${mk ? `<span class="file" title="${esc(mk.name)}">${esc(mk.name)}</span><span class="mono muted">${mk.kind}${mk.phase ? '' : ' ' + _t('without phase')}</span><span class="seg" title="${_t('Was the driver measured through the Fusion with the preset active at the time (with filters) or without filters (raw)?')}"><button class="sm ${mk.withFilt ? 'on' : ''}" data-act="measFilt">${_t('with filters')}</button><button class="sm ${mk.withFilt ? '' : 'on'}" data-act="measRaw">${_t('raw')}</button></span><button class="sm ghost" data-act="measClear">×</button>` : `<span class="muted">${_t('REW: frequency response (.frd/.txt) or impulse response (.txt)')}</span><button class="sm" data-act="measLoad">${_t('load')}</button>`}</div>
   ${mk ? measMetaHTML(p, mk) : ''}`;
-  return xoStripHTML(p) + wayCardsHTML(p) + `<section class="ch sel flt" data-c="${k}" ${col}>${tabs}${body}${meas}</section>`;
+  const I = wayIdx(p), tabCls = I[0] === k ? 'tl' : I[I.length - 1] === k ? 'tr' : '';
+  const head = `<span class="flth"><b style="color:var(--c)">${esc(ch.name)}</b>${chassisOf(ch) ? ' · ' + esc(chassisOf(ch)) : ''}</span>`;
+  return xoStripHTML(p) + wayCardsHTML(p) + `<section class="ch sel flt ${tabCls}" data-c="${k}" ${col}>${fq === 'eq' ? tabs : tabs.replace('<span class="sp"></span>', head + '<span class="sp"></span>')}${body}${meas}</section>`;
 }
 function limChHTML(p, k) {
   const ch = p.channels[k], atMs = a => a > 0 && a < 1 ? 1 / ((1 - a) * 40000) * 1000 : NaN, relMs = a => a > 0 && a < 1 ? limRelMs(1 / (1 - a)) : NaN;
@@ -4632,7 +4666,7 @@ async function upState(C, n) { // what's in slot n? (checksum records, names, de
   return r; }
 const upStr = b => { let s = ''; for (const c of b) { if (!c || c === 0xff) break; s += String.fromCharCode(c); } return s; };
 const upRecOk = (r, crc) => !!r && r[3] === 0x63 && (r[0] | r[1] << 8) === crc;
-const upMetaKey = o => o ? JSON.stringify({ inst: o.inst || null, pn: o.pn || '', xu: o.xu || null, out: o.out || null, am: (o.amp && o.amp.m) || null, x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
+const upMetaKey = o => o ? JSON.stringify({ a: o.amp ? [o.amp.r || '', o.amp.n || ''] : null, inst: o.inst || null, pn: o.pn || '', xu: o.xu || null, out: o.out || null, am: (o.amp && o.amp.m) || null, x: o.x || null, h: o.h, spk: o.spk, pid: o.pid, g: o.g || null, lim: o.lim, cfg: o.cfg, w: (o.ways || []).map(w => w && [w.crc, w.sp, w.win]) }) : '';
 // Upload one preset. Only writes what differs from the amp (the amp's checksums vs. the new state).
 // U: progress object (the global UP for the Amp tab, or one per amp when uploading in parallel)
 async function ampUpload(C, plan, n, U = UP) {
@@ -4648,7 +4682,7 @@ async function ampUpload(C, plan, n, U = UP) {
       if (ampMeta(C).spk) o.spk = ampMeta(C).spk;
       if (plan.pName) o.pn = plan.pName; if (plan.unl) o.xu = plan.unl; // preset name, transitions separated by hand
       { const out = fpeOut(C); if (out) o.out = out; } // what the setup assistant recorded per output (driver name, role)
-      { const am = ampMeta(C), ins = {}; if (typeof am.trim === 'number') ins.t = am.trim; if (typeof am.dly === 'number') ins.d = Math.round(am.dly); if (am.inv) ins.i = 1; if (am.meq && am.meq.bands && am.meq.bands.length) ins.e = am.meq.bands.map(b => [b.enabled ? 1 : 0, b.f, b.gain, b.q]); if (Object.keys(ins).length) o.inst = ins; } // this speaker's trim, delay, polarity, master EQ
+      { const ins = fpeInst(C); if (ins) o.inst = ins; } // this speaker's trim, delay, polarity, master EQ
       if (ampIsOem(C) && ampMeta(C).ampModel) o.amp.m = ampMeta(C).ampModel; // retrofitted amp: remember which Fusion it is
       if (w) { o.g = wsGroupMeta(w); o.pid = wsPid(w); o.rev = ((w.rev = w.rev || {})[n] || 0) + 1; if (plan.h) o.h = plan.h; else if (w === WS.cur && plan.pIdx >= 0) o.h = wsPHash(wsVariant(w, C, plan.pIdx)); }
       if (plan.lim) o.lim = plan.lim;
@@ -4899,6 +4933,13 @@ function fpeInstAdopt(C, f) { // trim, delay, polarity and master EQ of this spe
   if (typeof x.t === 'number' && typeof m.trim !== 'number') { m.trim = x.t; ch = true; } if (typeof x.d === 'number' && typeof m.dly !== 'number') { m.dly = x.d; ch = true; }
   if (x.i && m.inv == null) { m.inv = true; ch = true; } if (Array.isArray(x.e) && !m.meq) { m.meq = { on: true, bands: x.e.slice(0, 6).map(a => ({ type: 0, enabled: !!a[0], f: +a[1] || 1000, gain: +a[2] || 0, q: +a[3] || 1 })) }; ch = true; }
   if (ch) ampSetMeta(C, m); }
+function fpeInst(C) { const am = ampMeta(C), ins = {}; if (typeof am.trim === 'number') ins.t = am.trim; if (typeof am.dly === 'number') ins.d = Math.round(am.dly); if (am.inv) ins.i = 1;
+  if (am.meq && am.meq.bands && am.meq.bands.length) ins.e = am.meq.bands.map(b => [b.enabled ? 1 : 0, b.f, b.gain, b.q]); return Object.keys(ins).length ? ins : null; }
+// what the FPE block of a slot should say about this speaker vs. what the amp's block says (for “not everything in the amp”)
+const fpeKeyWant = (C, p) => JSON.stringify({ i: fpeInst(C), o: fpeOut(C) || null, s: ampMeta(C).spk || '', r: ampMeta(C).role || '', n: ampNameOf(C) || '', pn: (p && p.name) || '' });
+const fpeKeyHave = f => f ? JSON.stringify({ i: f.inst || null, o: f.out || null, s: f.spk || '', r: (f.amp && f.amp.r) || '', n: (f.amp && f.amp.n) || '', pn: f.pn || '' }) : null;
+{ const _u = ampUpload; ampUpload = async function (C, plan, n) { const r = await _u.apply(this, arguments); // keep our picture of the amp's FPE block current
+    try { if (r && !r.err && !r.verr && r.verify.every(v => v.ok) && plan.metaObj && C.presets && C.presets[n]) C.presets[n].fpe = JSON.parse(JSON.stringify(plan.metaObj)); } catch (e) {} return r; }; }
 
 // ================= Speakers (workspaces), amp strip, linking =================
 // Every speaker (a single amp or a linked group) gets its own config in the editor.
@@ -5544,7 +5585,7 @@ async function syncRun(jobs) {
   await Promise.all(amps.map(async C => { const U = { running: false, log: [], prog: 0, msg: '' }; C.SU = U;
     for (const j of jobs.filter(x => x.C === C)) { if (j.bad) continue; j.run = true; syncDlgRefresh();
       if (j.kind === 'preset') {
-        if (C.st && C.st.preset === j.n) { j.res = _t('running right now – skipped'); j.bad = true; j.run = false; continue; }
+        if (C.st && C.st.preset === j.n && !j.allowRun) { j.res = _t('running right now – skipped'); j.bad = true; j.run = false; continue; }
         const r = await ampUpload(C, j.plan, j.n, U), good = r && !r.err && !r.verr && r.verify.every(v => v.ok);
         j.res = good ? (r.skipped ? '✓ ' + _t('was already up to date') : '✓ ' + r.what) : '✗ ' + (r && r.err ? r.err.message : r && r.verr ? _t('verification interrupted:') + ' ' + r.verr.message : _t('read-back differs'));
         if (good) wsMarkSentW(j.w, C, j.idx); else j.bad = true;
@@ -6537,13 +6578,35 @@ function xoStripHTML(p) {
 }
 
 // ---------- way cards: gain, delay, polarity per way ----------
+// filters that belong to the crossover (transition high-/low-passes, subsonic, top low-pass): edited in the crossover view, not in the list
+function xoOwned(p, k) { const M = xoModel(p), own = new Set(), C = p.channels;
+  M.T.forEach(t => { if (t.a === k && t.lp >= 0) own.add(t.lp); if (t.b === k && t.hp >= 0) own.add(t.hp); });
+  if (M.lo === k && M.sub >= 0) own.add(M.sub); if (M.hi === k && M.top >= 0) own.add(M.top);
+  const all = new Set(own); own.forEach(i => { let j = i + 1; while (C[k].bq[j] && C[k].bq[j].type === 'xoChild') all.add(j++); }); return { own, all }; }
+function xoOwnedNote(p, k) { const M = xoModel(p), C = p.channels, parts = [];
+  if (M.lo === k && M.sub >= 0) parts.push(`${_t('Subsonic')} ${fShow(C[k].bq[M.sub].f)} Hz`);
+  M.T.forEach(t => { const cp = xoCoupled(p, t);
+    if (t.a === k && t.lp >= 0) { const b = C[k].bq[t.lp]; parts.push(`${_t('Low-pass')} ${esc(xoAlign(b))} ${fShow(b.f)} Hz${cp ? ' (' + _t('coupled with {w}', { w: esc(C[t.b].name) }) + ')' : ''}`); }
+    if (t.b === k && t.hp >= 0) { const b = C[k].bq[t.hp]; parts.push(`${_t('High-pass')} ${esc(xoAlign(b))} ${fShow(b.f)} Hz${cp ? ' (' + _t('coupled with {w}', { w: esc(C[t.a].name) }) + ')' : ''}`); } });
+  if (M.hi === k && M.top >= 0 && M.T.length) parts.push(`${_t('Low-pass')} ${fShow(C[k].bq[M.top].f)} Hz`);
+  return parts.length ? `<div class="xonote">${kneeIcon('LR', false)}<span>${_t('From the crossover:')} ${parts.map(s => `<b>${s}</b>`).join(' · ')}</span><span class="sp"></span><button class="ghost" data-xsub="1">${_t('edit in the crossover view')} →</button></div>` : ''; }
+const WAY_ROLE = { Woofer: 'Woofer', Mid: 'Midrange', Tweeter: 'Tweeter', Sub: 'Subwoofer', Full: 'Full range' };
+function wayRoleName(p, k) { const I = wayIdx(p), j = I.indexOf(k), o = AMP && AMP.info && ampMeta(AMP).out && ampMeta(AMP).out[p.channels[k].group - 1];
+  if (o && o.way && WAY_ROLE[o.way]) return _t(WAY_ROLE[o.way]);
+  const n = I.length; return n === 1 ? '' : j === 0 ? _t('Woofer') : j === n - 1 ? _t('Tweeter') : _t('Midrange'); }
 function wayCardsHTML(p) {
-  return `<div class="wcards">${p.channels.map((c, k) => { if (!wayOn(p, k)) return ''; const corr = c.bq.filter(b => b.known && b.enabled && b.type !== 'ftUnity' && b.type !== 'xoChild' && !isXO(b.type) && !isLPt(b.type) && !isHPt(b.type)).length, dr = chassisOf(c), au = chAudible(p, k);
-    return `<div class="ch wcard ${k === S.ci ? 'on' : ''} ${au ? '' : 'quiet'}" data-c="${k}" data-wc="${k}" style="--c:${CH_COL[k % 6]}">
-      <div class="wch"><i></i><input class="name" data-k="name" value="${esc(c.name)}" size="${Math.max(2, c.name.length)}" spellcheck="false" title="${_t('Channel name')}"><small>${esc(dr || _t('Output {n}', { n: c.group }))}</small><span class="sp"></span><small class="muted">${corr === 1 ? _t('1 correction') : _t('{n} corrections', { n: corr })}</small>${(() => { const ms = wayMSState(p, k); return `<button class="ms m ${ms.m ? 'on' : ''}" data-xa="ms" data-key="um" data-xk="${k}" aria-pressed="${ms.m}" title="${_t('Mute')}">M</button><button class="ms s ${ms.s ? 'on' : ''}" data-xa="ms" data-key="solo" data-xk="${k}" aria-pressed="${ms.s}" title="Solo">S</button>`; })()}</div>
+  const I = wayIdx(p);
+  return `<div class="wcards" role="tablist" aria-label="${_t('Ways')}">${p.channels.map((c, k) => { if (!wayOn(p, k)) return ''; const own = xoOwned(p, k).all;
+    const L = c.bq.filter((b, i) => !own.has(i) && b.known && b.enabled && b.type !== 'ftUnity' && b.type !== 'xoChild'), nf = L.filter(b => p.apptype === '1' && c.fir && b.lin).length, ni = L.length - nf;
+    const dr = chassisOf(c), au = chAudible(p, k), on = k === S.ci, rn = wayRoleName(p, k), ms = wayMSState(p, k);
+    const split = L.length ? [ni ? `${ni} IIR` : '', nf ? `${nf} FIR` : ''].filter(Boolean).join(', ') : '';
+    return `<div class="ch wcard ${on ? 'on' : ''} ${au ? '' : 'quiet'} ${I[0] === k ? 'first' : ''} ${I[I.length - 1] === k ? 'last' : ''}" data-c="${k}" data-wc="${k}" role="tab" aria-selected="${on}" style="--c:${CH_COL[k % 6]}" title="${on ? '' : esc(_t('Click: open the filter list of {w}', { w: c.name }))}">
+      <div class="wch"><i></i><input class="name" data-k="name" value="${esc(c.name)}" size="${Math.max(2, c.name.length)}" spellcheck="false" title="${_t('Channel name')}"><small>${esc([rn, _t('Output {n}', { n: c.group })].filter(Boolean).join(' · '))}</small><span class="sp"></span><button class="ms m ${ms.m ? 'on' : ''}" data-xa="ms" data-key="um" data-xk="${k}" aria-pressed="${ms.m}" title="${_t('Mute')}">M</button><button class="ms s ${ms.s ? 'on' : ''}" data-xa="ms" data-key="solo" data-xk="${k}" aria-pressed="${ms.s}" title="Solo">S</button></div>
+      <div class="wdr" title="${esc(dr || '')}">${esc(dr || _t('no driver named'))}</div>
       <div class="wcf"><label>Gain <input class="n" data-k="gain" value="${show(c.gain, 1)}" inputmode="decimal"> dB</label>
         <label>Delay <input class="n" data-k="delay" value="${show(c.delay / 1000, 3)}" inputmode="decimal"> ms</label>
-        <label class="pol" title="${_t('Polarity')}"><input type="checkbox" data-k="invert" ${c.invert ? 'checked' : ''}><span>⇄</span></label></div></div>`; }).join('')}</div>`;
+        <label class="pol ${c.invert ? 'on' : ''}" title="${_t('Polarity')}"><input type="checkbox" data-k="invert" ${c.invert ? 'checked' : ''}><span>${c.invert ? '⇄ ' + _t('inverted') : _t('normal')}</span></label></div>
+      <div class="wcb"><b>${L.length === 1 ? _t('1 correction') : L.length ? _t('{n} corrections', { n: L.length }) : _t('no corrections')}</b>${split ? `<small>· ${split}</small>` : ''}<span class="sp"></span><span class="wgo">${on ? _t('edited below') + ' ▾' : _t('Edit filters') + ' ›'}</span></div></div>`; }).join('')}</div>`;
 }
 
 // ---------- crossover view: transitions low → high ----------
@@ -7098,6 +7161,9 @@ const presetLabel = p => p.name ? `${p.index} · ${p.name}` : 'Preset ' + p.inde
 
 // ---------- German for this module and the new parts of the crossover views ----------
 Object.assign(I18N_DE, {
+  'Ways': 'Wege', 'Woofer': 'Tieftöner', 'Midrange': 'Mitteltöner', 'Tweeter': 'Hochtöner', 'Subwoofer': 'Subwoofer', 'Full range': 'Breitbänder', 'no driver named': 'kein Chassis eingetragen',
+  'Click: open the filter list of {w}': 'Klick: Filterliste von {w} öffnen', 'edited below': 'wird unten bearbeitet', 'Edit filters': 'Filter bearbeiten', 'no corrections': 'keine Korrekturen', 'No corrections.': 'Keine Korrekturen.',
+  'From the crossover:': 'Dazu aus der Weiche:', 'edit in the crossover view': 'im Reiter Weiche bearbeiten', 'coupled with {w}': 'gekoppelt mit {w}', 'Low-pass': 'Tiefpass', 'High-pass': 'Hochpass', '{n} of them crossover': '{n} davon Weiche', 'inverted': 'invertiert', 'normal': 'normal',
   'FIR': 'FIR', 'Windowing & pre-ringing': 'Fensterung & Pre-Ringing', 'Delays, phase EQ & impulse': 'Delays, Phase-EQ & Impuls', 'latency {t} ms': 'Latenz {t} ms',
   'Windowing': 'Fensterung', 'Windowing per output': 'Fensterung je Ausgang', 'how the linear-phase filters and the phase EQ are computed into the 1500 taps': 'wie die linearphasigen Filter und der Phase-EQ in die 1500 Taps gerechnet werden',
   'same for all outputs': 'gleich für alle Ausgänge', 'Source': 'Quelle', 'Method': 'Methode', 'Parameter': 'Parameter', 'exact (±0.3 dB)': 'genau (±0,3 dB)', 'Pre-ringing · most critical point': 'Pre-Ringing · kritischste Stelle',
@@ -7291,6 +7357,32 @@ function sysEqBind(el) {
 const sysEqShort = C => { const B = ((ampMeta(C).meq || {}).bands || []).filter(b => b.enabled); if (!B.length) return ''; const b = B[0];
   return `${_t('Peak')} ${b.f >= 1000 ? fx(b.f / 1000, 1) + ' kHz' : Math.round(b.f) + ' Hz'} ${b.gain > 0 ? '+' : ''}${fx(b.gain, 1)} dB${B.length > 1 ? ' +' + (B.length - 1) : ''}`; };
 
+// ---------- update the running preset: written like any upload (only what differs), the amp is muted for the moment ----------
+function sysRunJobs() { return sysLive().filter(C => C.allowWrite !== false).map(C => { const n = C.st.preset, w = wsOf(serOf(C)), M = w && wsModel(w), idx = M ? M.presets.findIndex(p => +p.index === n) : -1;
+    return idx < 0 ? null : { kind: 'preset', w, C, idx, n, on: true, allowRun: true, st: wsStateAt(w, C, idx) }; }).filter(Boolean); }
+async function sysUpdateRunning() {
+  const J = sysRunJobs(); if (!J.length) { toast(_t('No amp ready to write'), 1); return; }
+  const pend = J.filter(j => j.st !== 'ok'), ns = [...new Set(J.map(j => j.n))];
+  if (!confirm(_t('UPDATE_RUN', { n: ns.join(', '), a: J.length, c: pend.length }))) return;
+  await syncRun(J); sysRender(); uiPill();
+}
+
+// ---------- “not everything in the amp”: presets changed in the editor, or FPE data behind (trim, delay, names …) ----------
+function sysStale() { const out = []; if (typeof metaOn === 'function' && !metaOn()) return out;
+  sysLive().forEach(C => { const w = wsOf(serOf(C)), M = w && wsModel(w); if (!M) return;
+    M.presets.forEach((p, idx) => { const n = +p.index, st = wsStateAt(w, C, idx), P = C.presets && C.presets[n];
+      if (st === 'pending') { out.push({ C, w, idx, n, why: 'pre' }); return; }
+      if (!P || !(C.valid && C.valid[n])) return; // not read yet, or an empty slot: nothing to compare
+      if (fpeKeyHave(P.fpe) !== fpeKeyWant(C, p)) out.push({ C, w, idx, n, why: 'fpe' }); }); });
+  return out; }
+function sysStaleText(L) { const pre = [...new Set(L.filter(x => x.why === 'pre').map(x => x.n))], fpe = [...new Set(L.filter(x => x.why === 'fpe').map(x => sysLabel(x.C)))];
+  return [pre.length ? _t(pre.length === 1 ? 'preset {n} changed' : 'presets {n} changed', { n: pre.join(', ') }) : '', fpe.length ? _t('FPE data behind on {a}', { a: fpe.join(', ') }) : ''].filter(Boolean).join(' · '); }
+async function sysUpdateAll() {
+  const L = sysStale(); if (!L.length) { toast(_t('Everything is in the amps')); return; }
+  const J = L.map(x => ({ kind: 'preset', w: x.w, C: x.C, idx: x.idx, n: x.n, on: true, allowRun: true })), run = J.filter(j => j.C.st && j.C.st.preset === j.n).length;
+  if (!confirm(_t('UPDATE_ALL', { t: sysStaleText(L), j: J.length, a: new Set(J.map(j => j.C)).size, r: run }))) return;
+  await syncRun(J); sysRender(); uiPill(); }
+
 // ---------- the system page (view “System”) ----------
 function sysModels() { // groups with at least one speaker, in channel order of their first speaker
   const L = sysAmps(); return WS.list.map(w => ({ w, a: L.filter(C => w.members.includes(serOf(C))) })).filter(g => g.a.length).sort((x, y) => sysOrd(x.a[0]) - sysOrd(y.a[0])); }
@@ -7319,8 +7411,8 @@ function sysRender() {
   const P = S.model ? S.model.presets : null, pend = [...new Set(L.filter(C => (wsPendingList(C) || []).length).map(serOf))];
   const runOf = n => live.length && live.every(C => C.st.preset === n), sel = SYS.sel || (live[0] ? live[0].st.preset : 1);
   const top = L.filter(C => typeof ampMeta(C).trim === 'number' && ampMeta(C).trim === sysTopTrim()).map(sysLabel).join(', ');
-  const hdr = `<div class="syh"><h2>${esc(SYS.ui.name || _t('System'))}</h2><span class="chip">${_t('{a} amps · {m} models', { a: L.length, m: gs.length })}</span><span class="sp"></span>
-    ${pend.length ? `<span class="sypend"><i></i>${_t(pend.length === 1 ? '1 amp with changes' : '{n} amps with changes', { n: pend.length })}<button class="pri sm" data-sy="sync">${_t('Upload')}</button></span>` : `<span class="muted">✓ ${_t('everything in the amps')}</span>`}
+  const hdr = `<div class="syh"><h2>${esc(SYS.ui.name || _t('System'))}</h2><span class="chip">${_t(gs.length === 1 ? '{a} amps · 1 model' : '{a} amps · {m} models', { a: L.length, m: gs.length })}</span><span class="sp"></span>
+    ${(() => { const st = sysStale(); return st.length ? `<span class="sypend"><i></i>${esc(_t('Not in the amp:') + ' ' + sysStaleText(st))}<button class="pri sm" data-sy="all">${_t('Update everything')}</button></span>` : `<span class="muted">✓ ${_t('everything in the amps')}</span>`; })()}
     <button class="sm" data-sy="copy">⧉ ${_t('Copy preset …')}</button><button class="sm" data-sy="add">+ ${_t('Connect amp')}</button></div>`;
   const pres = [1, 2, 3].map(n => { const p = P && P.find(x => +x.index === n), run = runOf(n);
     return `<button role="tab" aria-selected="${n === sel}" class="${n === sel ? 'on' : ''}" data-pre="${n}"><span class="mono">${n}</span><b>${esc(p && p.name || 'Preset ' + n)}</b>${run ? `<small class="run">${_t('running')}</small>` : ''}</button>`; }).join('');
@@ -7343,6 +7435,7 @@ function sysRender() {
     <div class="sylh"><b>${_t('Speakers')}</b><small>${_t('same models share the tuning · per speaker only trim, delay, polarity and master EQ')}</small><span class="sp"></span>${seg('view', [['model', _t('By model')], ['ch', _t('By channel')]], SYS.ui.view)}<small class="muted">${_t('Delay in')}</small>${seg('du', [['ms', 'ms'], ['m', 'm'], ['ft', 'ft']], SYS.ui.du)}</div>
     <div class="syms">${cards}</div>
     <p class="muted syfoot">${_t('SYS_NOTE')}</p>`;
+  if (typeof uiPill === 'function') uiPill();
 }
 function sysBind() {
   const root = $('#sysView'); if (!root || root._b) return; root._b = 1;
@@ -7355,6 +7448,8 @@ function sysBind() {
     if (a === 'retry') { sysSwitch(SYS.sw.n, true); return; }
     if (a === 'back') { SYS.sel = SYS.sw.prev; sysSwitch(SYS.sw.prev, true); return; }
     if (a === 'mute') { SYS.ui.allMute = !SYS.ui.allMute; sysSave(); sysMuteApply(); return; }
+    if (a === 'run') { sysUpdateRunning(); return; }
+    if (a === 'all') { sysUpdateAll(); return; }
     if (a === 'sync') { if (typeof syncOpen === 'function') syncOpen(); return; }
     if (a === 'copy') { if (S.model) wsCopyOpen(); else toast(_t('No project loaded'), 1); return; }
     if (a === 'add') { ampConnect(true).then(wsSync); return; }
@@ -7379,14 +7474,14 @@ function sysBind() {
 // ---------- sidebar: the system and every speaker with its output meter ----------
 function sysSideHTML() {
   const L = sysAmps(), gs = sysModels(); if (!L.length) return '';
-  return `<button class="sitem sysitem ${UI.view === 'p' ? 'on' : ''}" data-sysgo="1"><span class="stop"><b>${esc(SYS.ui.name || _t('System'))}</b><small>${_t('{a} amps · {m} models', { a: L.length, m: gs.length })}</small></span></button>
+  return `<button class="sitem sysitem ${UI.view === 'p' ? 'on' : ''}" data-sysgo="1"><span class="stop"><b>${esc(SYS.ui.name || _t('System'))}</b><small>${_t(gs.length === 1 ? '{a} amps · 1 model' : '{a} amps · {m} models', { a: L.length, m: gs.length })}</small></span></button>
     <div class="sysls">${L.map(C => { const i = AMPS.indexOf(C), r = ampRole(C), pend = (wsPendingList(C) || []).length, sel = C === AMP;
       return `<button class="syli ${sel ? 'on' : ''}" data-sysamp="${i}" title="${esc(wsSpkName(wsOf(serOf(C)) || { members: [] }) || '')} · ${esc(ampModule(C))} · …${esc(serOf(C).slice(-4))}"><span class="rb" style="${sysBadge(r)}">${esc(sysRole(r))}</span><span class="sln"><span><i class="sdot ${!C.st ? 'offd' : pend ? 'pd' : 'okd'}"></i>${esc(sysLabel(C))}</span><span class="amet smet sysm" data-ssm="${i}"><div><i></i><b></b></div><em>−∞</em></span></span></button>`; }).join('')}</div>`;
 }
 
 Object.assign(I18N_DE, {
   'Front L': 'Front L', 'Front R': 'Front R', 'Center': 'Center', 'Subwoofer': 'Subwoofer', 'Surround L': 'Surround L', 'Surround R': 'Surround R', 'Back L': 'Hinten L', 'Back R': 'Hinten R',
-  'System': 'System', 'Single amps – details': 'Einzelne Amps – Details', 'Switch the active preset on every amp of the system at once': 'Schaltet das aktive Preset auf allen Amps des Systems gleichzeitig um', 'System volume': 'Systemlautstärke', '{a} amps · {m} models': '{a} Amps · {m} Modelle', '1 amp with changes': '1 Amp mit Änderungen', '{n} amps with changes': '{n} Amps mit Änderungen', 'everything in the amps': 'alles in den Amps',
+  'System': 'System', 'Single amps – details': 'Einzelne Amps – Details', 'Switch the active preset on every amp of the system at once': 'Schaltet das aktive Preset auf allen Amps des Systems gleichzeitig um', 'System volume': 'Systemlautstärke', '{a} amps · {m} models': '{a} Amps · {m} Modelle', '{a} amps · 1 model': '{a} Amps · 1 Modell', '1 amp with changes': '1 Amp mit Änderungen', '{n} amps with changes': '{n} Amps mit Änderungen', 'everything in the amps': 'alles in den Amps',
   'Presets': 'Presets', 'for the whole system · double-click a tab in the crossover view to rename': 'gelten fürs ganze System · umbenennen per Doppelklick auf den Reiter in der Weiche',
   'Activate preset {n}': 'Preset {n} aktivieren', 'Try again': 'Erneut versuchen', 'All back to preset {n}': 'Alle zurück auf Preset {n}',
   'All {c} amps run preset {n}.': 'Alle {c} Amps laufen auf Preset {n}.', '{a} of {b} switched – {c} did not answer. The system is running mixed presets.': '{a} von {b} umgeschaltet – {c} antwortet nicht. Das System läuft gerade gemischt.',
@@ -7407,10 +7502,24 @@ Object.assign(I18N_DE, {
   'acts before the crossover on every way of this speaker': 'wirkt vor der Weiche auf alle Wege dieses Lautsprechers', 'Frequency response of the master EQ': 'Frequenzgang des Master-EQ', 'Band on/off': 'Band an/aus',
   'No bands yet – e.g. a peak against a room mode.': 'Noch keine Bänder – z. B. eine Glocke gegen eine Raummode.', 'Done': 'Fertig', 'Close': 'Schließen',
   'SYS_EQ_NOTE': 'Gehört zu diesem Lautsprecher, nicht zum Modell. Fusion Master kann den Master-EQ noch nicht in den Amp schreiben – die Werte liegen vorerst hier und in der Projektdatei.',
+  'No amp ready to write': 'Kein Amp bereit zum Schreiben', 'Update running preset': 'Laufendes Preset aktualisieren',
+  'Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment': 'Schreibt das gerade laufende Preset in alle Amps – nur was sich geändert hat; jeder Amp ist dabei kurz stumm',
+  'UPDATE_RUN': 'Das laufende Preset ({n}) wird jetzt in {a} Amp(s) geschrieben, {c} davon mit Änderungen.\n\nWie beim normalen Hochladen wird nur geschrieben, was sich unterscheidet, und jeder Amp ist dafür kurz stumm (bei FIR-Änderungen einige Sekunden).\n\nJetzt aktualisieren?',
+  'preset {n} changed': 'Preset {n} geändert', 'presets {n} changed': 'Presets {n} geändert', 'FPE data behind on {a}': 'FPE-Daten veraltet auf {a}', 'Everything is in the amps': 'Alles ist in den Amps',
+  'Not everything in the amps:': 'Nicht alles im Amp:', 'Not in the amp:': 'Nicht im Amp:', 'Update everything': 'Alles aktualisieren',
+  'UPDATE_ALL': 'Nicht alles ist im Amp: {t}.\n\nZu schreiben: {j} Preset-Platz/-Plätze auf {a} Amp(s), davon {r} gerade laufend – diese Amps sind dafür kurz stumm. Geschrieben wird nur, was sich unterscheidet.\n\nAlles aktualisieren?',
   'SYS_NOTE': 'Trim, Systemlautstärke und Delay gehen sofort an die Amps. Die Polarität wird pro Amp ins Preset geschrieben. Die Abstimmung eines Modells (Weiche, Korrekturen, FIR, Limiter) bearbeitet man einmal; sie geht an alle Amps dieses Modells. Shift + −/+ macht größere Schritte.',
 });
 Object.assign(I18N_EN, {
+  'UPDATE_ALL': 'Not everything is in the amps: {t}.\n\n{j} preset slots on {a} amp(s) will now be written – only what differs. {r} of them are running right now; those amps are muted for that moment.\n\nUpdate everything?',
+  'UPDATE_RUN': 'The running preset ({n}) will now be written into {a} amp(s), {c} of them with changes.\n\nAs with any upload only what differs is written, and each amp is muted for that moment (a few seconds if FIR blocks change).\n\nUpdate now?',
   'SYS_EQ_NOTE': 'Belongs to this speaker, not to the model. Fusion Master can\'t write the master EQ into the amp yet – the values stay here and in the project file for now.',
+  'No amp ready to write': 'Kein Amp bereit zum Schreiben', 'Update running preset': 'Laufendes Preset aktualisieren',
+  'Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment': 'Schreibt das gerade laufende Preset in alle Amps – nur was sich geändert hat; jeder Amp ist dabei kurz stumm',
+  'UPDATE_RUN': 'Das laufende Preset ({n}) wird jetzt in {a} Amp(s) geschrieben, {c} davon mit Änderungen.\n\nWie beim normalen Hochladen wird nur geschrieben, was sich unterscheidet, und jeder Amp ist dafür kurz stumm (bei FIR-Änderungen einige Sekunden).\n\nJetzt aktualisieren?',
+  'preset {n} changed': 'Preset {n} geändert', 'presets {n} changed': 'Presets {n} geändert', 'FPE data behind on {a}': 'FPE-Daten veraltet auf {a}', 'Everything is in the amps': 'Alles ist in den Amps',
+  'Not everything in the amps:': 'Nicht alles im Amp:', 'Not in the amp:': 'Nicht im Amp:', 'Update everything': 'Alles aktualisieren',
+  'UPDATE_ALL': 'Nicht alles ist im Amp: {t}.\n\nJetzt werden {j} Preset-Plätze auf {a} Amp(s) geschrieben – nur was sich unterscheidet. {r} davon laufen gerade; diese Amps sind dafür kurz stumm.\n\nAlles aktualisieren?',
   'SYS_NOTE': 'Trim, system volume and delay go to the amps right away. Polarity is written into the preset per amp. A model\'s tuning (crossover, corrections, FIR, limiter) is edited once and goes to every amp of that model. Shift + −/+ takes bigger steps.',
 });
 
@@ -7594,7 +7703,9 @@ function uiBuild() {
   document.addEventListener('click', e => { if (!imp.contains(e.target)) imp.open = false; });
   bRew.dataset.i18n = 'Measure (REW)';
   const pill = document.createElement('div'); pill.id = 'upPill'; pill.hidden = true;
-  top.append(grp(undo, redo), grp(bOpen, bProj, bSave), grp(imp, bRew), Object.assign(document.createElement('span'), { className: 'sp' }), pill, lang);
+  const bRun = document.createElement('button'); bRun.id = 'bRun'; bRun.disabled = true; bRun.innerHTML = `↻ <span data-i18n="Update running preset">${_t('Update running preset')}</span>`;
+  bRun.title = _t('Writes the preset that is running right now into every amp – only what changed; each amp is muted for that moment'); bRun.onclick = () => sysUpdateRunning();
+  top.append(grp(undo, redo), grp(bOpen, bProj, bSave), grp(imp, bRew), grp(bRun), Object.assign(document.createElement('span'), { className: 'sp' }), pill, lang);
   // editor bar: the preset tabs move into the speaker head, the copy select goes (“Copy …” is in the head)
   const cp = $('#copyTo'); if (cp) cp.hidden = true;
   uiViewTabs(); uiHead(); uiSide(); uiStatus();
@@ -7634,7 +7745,7 @@ function uiViewTabs() {
 }
 function uiShow(t, orig) {
   if (t === 'l') { S.view.sub = 'lim'; t = 'w'; }
-  UI.view = t; uiViewTabs();
+  UI.view = t; document.body.dataset.view = t; uiViewTabs(); // set first: the CSS hides the editor in the System view, and the graph must be visible before it draws
   $('#vAmps').hidden = t !== 'p'; $('#vLim').hidden = t !== 'l';
   if (t === 'p' || t === 'l') { $('#app').hidden = true; $('#empty').hidden = true; $('#drv').hidden = true; $('#amp').hidden = true;
     if (t === 'l') { $('#vLim').classList.toggle('nomodel', !S.model); if (S.model && typeof renderLim === 'function') renderLim(); }
@@ -7694,7 +7805,20 @@ function uiHead() {
 
 // ---------- upload status in the toolbar ----------
 function uiPill() {
-  const el = $('#upPill'); if (!el) return; const row = $('#ampStrip .aup'), btn = $('#ampStrip #wsUp');
+  { const r = $('#bRun'); if (r && typeof sysRunJobs === 'function') { const J = sysLive().length ? sysRunJobs() : [], pend = J.some(j => j.st !== 'ok');
+      r.disabled = !J.length || !!WS.busy; r.classList.toggle('pri', pend && !r.disabled); } }
+  const el = $('#upPill'); if (!el) return;
+  { const L = typeof sysStale === 'function' && !WS.busy ? sysStale() : []; // presets or FPE data not in the amps: one button for all of it, flashes once when it appears or grows
+    { const r = $('#bRun'); if (r) r.parentElement.style.display = L.length ? 'none' : ''; } // “update everything” covers the running preset too – room in the bar
+    if (L.length) { const sig = L.map(x => serOf(x.C) + x.n + x.why).sort().join('|'), txt = _t('Not everything in the amps:') + ' ' + sysStaleText(L);
+      el.hidden = false; el.className = 'pend' + (Date.now() < (UI.flashUntil || 0) ? ' flash' : ''); const pre = [...new Set(L.filter(x => x.why === 'pre').map(x => 'P' + x.n))], fp = [...new Set(L.filter(x => x.why === 'fpe').map(x => sysLabel(x.C)))];
+      const short = _t('Not in the amp:') + ' ' + [pre.join(', '), fp.length ? 'FPE ' + (fp.length > 2 ? _t('{n} speakers', { n: fp.length }) : fp.join(', ')) : ''].filter(Boolean).join(' · ');
+      el.innerHTML = `<i></i><span title="${esc(txt)}">${esc(short)}</span><button class="pri" id="pillAll" title="${esc(txt)}">${_t('Update everything')}</button>`;
+      $('#pillAll').onclick = () => sysUpdateAll();
+      const old = UI.staleSig || ''; if (sig !== old && sig.split('|').some(k => !old.split('|').includes(k))) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); UI.flashUntil = Date.now() + 2500; clearTimeout(UI.flashT); UI.flashT = setTimeout(() => { const p = $('#upPill'); if (p) p.classList.remove('flash'); }, 2600); }
+      UI.staleSig = sig; return; }
+    UI.staleSig = ''; }
+  const row = $('#ampStrip .aup'), btn = $('#ampStrip #wsUp');
   if (!row) { el.hidden = true; return; } el.hidden = false;
   const txt = (row.querySelector('span') || row).textContent.trim();
   el.className = row.classList.contains('ok') ? 'ok' : row.classList.contains('run') ? 'run' : 'pend';

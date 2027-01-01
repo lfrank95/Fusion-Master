@@ -143,6 +143,9 @@ const presetLabel = p => p.name ? `${p.index} · ${p.name}` : 'Preset ' + p.inde
 
 // ---------- German for this module and the new parts of the crossover views ----------
 Object.assign(I18N_DE, {
+  'Ways': 'Wege', 'Woofer': 'Tieftöner', 'Midrange': 'Mitteltöner', 'Tweeter': 'Hochtöner', 'Subwoofer': 'Subwoofer', 'Full range': 'Breitbänder', 'no driver named': 'kein Chassis eingetragen',
+  'Click: open the filter list of {w}': 'Klick: Filterliste von {w} öffnen', 'edited below': 'wird unten bearbeitet', 'Edit filters': 'Filter bearbeiten', 'no corrections': 'keine Korrekturen', 'No corrections.': 'Keine Korrekturen.',
+  'From the crossover:': 'Dazu aus der Weiche:', 'edit in the crossover view': 'im Reiter Weiche bearbeiten', 'coupled with {w}': 'gekoppelt mit {w}', 'Low-pass': 'Tiefpass', 'High-pass': 'Hochpass', '{n} of them crossover': '{n} davon Weiche', 'inverted': 'invertiert', 'normal': 'normal',
   'FIR': 'FIR', 'Windowing & pre-ringing': 'Fensterung & Pre-Ringing', 'Delays, phase EQ & impulse': 'Delays, Phase-EQ & Impuls', 'latency {t} ms': 'Latenz {t} ms',
   'Windowing': 'Fensterung', 'Windowing per output': 'Fensterung je Ausgang', 'how the linear-phase filters and the phase EQ are computed into the 1500 taps': 'wie die linearphasigen Filter und der Phase-EQ in die 1500 Taps gerechnet werden',
   'same for all outputs': 'gleich für alle Ausgänge', 'Source': 'Quelle', 'Method': 'Methode', 'Parameter': 'Parameter', 'exact (±0.3 dB)': 'genau (±0,3 dB)', 'Pre-ringing · most critical point': 'Pre-Ringing · kritischste Stelle',
