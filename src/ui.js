@@ -59,7 +59,7 @@ const UI_SUBS = [['flt', 'Frequency', 'Amplitude & phase, corrections'], ['xo', 
 function uiSubNav() {
   const n = $('#xoNav'); if (!n || !S.model) return; const sub = S.view.sub || 'flt', p = S.model.presets[S.pi];
   n.innerHTML = `<div class="subsw" role="tablist" aria-label="${_t('Crossover view')}">${UI_SUBS.map(([k, l, d]) => `<button role="tab" class="${sub === k ? 'on' : ''}" aria-selected="${sub === k}" data-sub="${k}"><b>${_t(l)}</b><small>${_t(d)}</small></button>`).join('')}</div>
-    <span class="sp"></span><span class="muted">Preset ${esc(p.index)} · ${p.apptype === '1' ? _t('FIR mode') + ' · ' + _t('latency {t} ms', { t: show(firLatMs(p), 1) }) : _t('IIR mode')}</span>`;
+    <span class="sp"></span><span class="muted xnavi">Preset ${esc(p.index)} · ${p.apptype === '1' ? _t('FIR mode') + ' · ' + _t('latency {t} ms', { t: show(firLatMs(p), 1) }) : _t('IIR mode')}</span>`;
   n.onclick = e => { const b = e.target.closest('[data-sub]'); if (b) uiSub(b.dataset.sub); };
 }
 function uiSub(s) { if (!S.model) return; S.view.sub = s; const vm = v => { const b = $(`#vMode [data-v="${v}"]`); if (b) b.click(); };

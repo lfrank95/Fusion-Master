@@ -36,21 +36,24 @@ function firViewHTML(p) {
     <div class="fgrid"><div class="frow fh"><span>${_t('Output')}</span><span>${_t('Source')}</span><span>${_t('Method')}</span><span>${_t('Parameter')}</span><span>${_t('exact (±0.3 dB)')}</span><span>${_t('Pre-ringing · most critical point')}</span><span></span></div>
       ${I.map(k => firRowView(p, k)).join('')}</div>
     <p class="muted">${_t('FIR_NOTE')}</p></section>
-  <div class="fpanes"><section class="fpane"><div class="fvh"><b>${_t('Pre-ringing per frequency')}</b><span class="muted">${_t('pre-echo vs. the audibility threshold · yellow from 50 %')}</span><span class="sp"></span>${I.map(k => `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc(p.channels[k].name)}</span>`).join('')}</div>
+  <div class="fpanes"><section class="fpane"><div class="fvh"><b>${_t('Pre-ringing per frequency')}</b><span class="muted">${_t('pre-echo vs. the audibility threshold · yellow from 50 %')}</span></div>
+      <div class="flgs">${I.map(k => `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc(p.channels[k].name)}</span>`).join('')}<span class="flg"><i class="dash red"></i>${_t('threshold')}</span></div>
       <canvas id="firPr" height="250" aria-label="${_t('Pre-ringing per frequency')}"></canvas><p class="muted">${_t('comes from windowing and phase EQ together · selected output bold')}</p></section>
-    <section class="fpane"><div class="fvh"><b>${_t('Windows compared')}</b><span class="muted">${_t('weighting across the 1500 taps')}</span></div><canvas id="firWin" height="120" aria-label="${_t('Windows compared')}"></canvas>
-      <div class="flgs">${I.map(k => { const f = p.channels[k].fir; if (!f || f.src !== 'gen') return ''; const m = f.meth || 'tukey';
-        return `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc((FIR_METHODS[m] || m).replace(/^.*· /, ''))}${m === 'kaiser' ? ' β ' + show(f.beta || 8, 1) : m === 'tukey' ? ' ' + show(f.taper, 2) : ''} · ${esc(p.channels[k].name)}</span>`; }).join('')}</div>
-      <div class="fvh"><b id="firTapsT">${_t('Taps · {w}', { w: esc(p.channels[S.ci].name) })}</b><span class="muted">${_t('impulse response of the FIR, centre at tap {c} = {t} ms', { c: (p.channels[S.ci].fir ? p.channels[S.ci].fir.maxtaps || 1500 : 1500) >> 1, t: show(firLatMs(p), 1) })}</span></div><canvas id="firTaps" height="110" aria-label="${_t('Taps')}"></canvas>
+    <section class="fpane"><div class="fvh"><b>${_t('Windows compared')}</b><span class="muted">${_t('weighting across the 1500 taps')}</span></div>
+      <div class="flgs">${firWinGroups(p).map(g => `<span class="flg">${g.ks.map(k => `<i style="background:${CH_COL[k % 6]}"></i>`).join('')}${esc(g.label)} · ${g.ks.length === I.length && I.length > 1 ? _t('all outputs') : g.ks.map(k => esc(p.channels[k].name)).join(', ')}</span>`).join('')}</div>
+      <canvas id="firWin" height="250" aria-label="${_t('Windows compared')}"></canvas>
       <p class="muted">${_t('Wide window (Tukey): steeper, more pre-ringing. Narrow window (Kaiser, Blackman): softer, less pre-ringing.')}</p></section></div>
   ${firImpHTML(p)}`;
 }
+function firWinGroups(p) { const G = []; wayIdx(p).forEach(k => { const f = p.channels[k].fir; if (!f || f.src !== 'gen') return; const m = f.meth || 'tukey';
+    const label = (FIR_METHODS[m] || m).replace(/^.*· /, '') + (m === 'kaiser' ? ' β ' + show(f.beta || 8, 1) : m === 'tukey' ? ' ' + show(f.taper, 2) : ''), key = [m, m === 'kaiser' ? f.beta || 8 : 0, m === 'tukey' ? f.taper : 0].join('|');
+    const g = G.find(x => x.key === key); if (g) g.ks.push(k); else G.push({ key, label, m, taper: f.taper, beta: f.beta, ks: [k] }); }); return G; }
 // ---- impulse of every way (IIR + FIR together), so the pre-ringing before the peak can be seen ----
 function firImpHTML(p) { const m = S.view.fimp === 'lin' ? 'lin' : 'db', sum = !!S.view.fimpSum, I = wayIdx(p);
   return `<section class="fpane fimp"><div class="fvh"><b>${_t('Impulse')}</b><span class="muted" id="firImpT" title="${_t('Every curve is scaled to its own peak.')}">${_t('whole way (IIR and FIR), 0 ms = peak of {w}', { w: sum ? _t('the sum') : esc(p.channels[S.ci].name) })}</span><span class="sp"></span>
-    ${I.map(k => `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc(p.channels[k].name)}</span>`).join('')}<span class="flg"><i class="dash"></i>${_t('Sum')}</span>
     <span class="seg"><button class="sm ${m === 'db' ? 'on' : ''}" data-fimp="db" title="${_t('Envelope in dB: shows even faint pre-ringing')}">dB</button><button class="sm ${m === 'lin' ? 'on' : ''}" data-fimp="lin">${_t('linear')}</button></span>
     <label class="swl"><input type="checkbox" data-fimpsum ${sum ? 'checked' : ''}><span class="sw ${sum ? 'on' : ''}"><i></i></span>${_t('Sum')}</label></div>
+    <div class="flgs">${I.map(k => `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc(p.channels[k].name)}</span>`).join('')}${sum ? `<span class="flg"><i class="dash"></i>${_t('Sum')}</span>` : ''}${m === 'db' ? `<span class="flg"><i class="dash red"></i>${_t('audibility limit (pre-masking)')}</span>` : ''}</div>
     <canvas id="firImp" height="280" aria-label="${_t('Impulse')}"></canvas>
     <p class="muted" id="firImpInfo"></p></section>`; }
 const impCache = {};
@@ -82,7 +85,7 @@ function firImpDraw(p) {
   if (db) for (let v = 0; v >= FL; v -= 20) { const y = Math.round(ty(v)) + .5; x.strokeStyle = v === 0 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - Rr, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(v + ' dB', L - 4, y); }
   else { [1, 0.5, 0, -0.5, -1].forEach(v => { const y = Math.round(ty(v)) + .5; x.strokeStyle = v === 0 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - Rr, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(show(v, 1), L - 4, y); }); }
   x.textAlign = 'center'; x.textBaseline = 'top';
-  for (let ms = t0; ms <= t1; ms++) { const X = Math.round(tx(P + ms / 1000 * S.fs)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(ms + ' ms', X, h - B + 6); }
+  for (let ms = t0; ms <= t1; ms++) { const X = Math.round(tx(P + ms / 1000 * S.fs)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = ms === t0 ? 'left' : ms === t1 ? 'right' : 'center'; x.fillText(ms + ' ms', X, h - B + 6); }
   const plot = (r, col, lw, dash) => { x.save(); x.beginPath(); x.rect(L, T, w - L - Rr, h - T - B); x.clip(); x.strokeStyle = col; x.lineWidth = lw; x.setLineDash(dash || []); x.beginPath();
     for (let n = n0; n <= n1; n++) { const v = db ? 20 * Math.log10(Math.max(1e-9, at(r.env, n) / pk(r)[1])) : at(r.h, n) / pk(r)[0], X = tx(n), Y = ty(v); n === n0 ? x.moveTo(X, Y) : x.lineTo(X, Y); } x.stroke(); x.restore(); };
   D.I.forEach(k => { if (k !== S.ci || sum) plot(D.W[k], CH_COL[k % 6] + (sum ? '70' : '90'), 1.1); });
@@ -120,25 +123,22 @@ function firDraw() {
     const yt = t => T + (h - T - B) * (1 - Math.min(t, tmax) / tmax);
     x.font = MONO; x.fillStyle = '#7d8896'; x.textAlign = 'right'; x.textBaseline = 'middle';
     for (let t = 0; t <= tmax; t += tmax > 6 ? 2 : 1) { const y = Math.round(yt(t)) + .5; x.strokeStyle = t === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - R, y); x.stroke(); x.fillText(t + ' ms', L - 4, y); }
-    x.textAlign = 'center'; x.textBaseline = 'top'; [100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(f => { const X = Math.round(fx(f)) + .5; x.strokeStyle = '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.fillText(f >= 1000 ? f / 1000 + 'k' : f, X, h - B + 5); });
+    x.textAlign = 'center'; x.textBaseline = 'top'; [100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(f => { const X = Math.round(fx(f)) + .5; x.strokeStyle = '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.textAlign = f === 20000 ? 'right' : 'center'; x.fillText(f >= 1000 ? f / 1000 + 'k' : f, X, h - B + 5); });
     x.beginPath(); for (let f = 100, i = 0; f <= 20000; f *= 1.05, i++) { const X = fx(f), Y = yt(prThresh(f) * 0.5); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }
     for (let f = 20000; f >= 100; f /= 1.05) x.lineTo(fx(f), yt(prThresh(f))); x.closePath(); x.fillStyle = 'rgba(240,192,74,.09)'; x.fill();
     x.beginPath(); for (let f = 100, i = 0; f <= 20000; f *= 1.05, i++) { const X = fx(f), Y = yt(prThresh(f)); i ? x.lineTo(X, Y) : x.moveTo(X, Y); } x.strokeStyle = '#f07a6a'; x.setLineDash([4, 3]); x.lineWidth = 1.2; x.stroke(); x.setLineDash([]);
-    x.fillStyle = '#f07a6a'; x.textAlign = 'left'; x.textBaseline = 'bottom'; x.fillText(_t('threshold'), fx(120), yt(prThresh(120)) - 3);
+    
     series.forEach(([cv, col, lw]) => { x.beginPath(); let on = false; cv.forEach(([f, t]) => { if (t == null) { on = false; return; } const X = fx(f), Y = yt(t); on ? x.lineTo(X, Y) : x.moveTo(X, Y); on = true; }); x.strokeStyle = col; x.lineWidth = lw; x.stroke(); });
     x.lineWidth = 1; } }
-  // windows
-  { const c = fcv('firWin'); if (c) { const { x, w, h } = c, L = 8, R = 8, T = 8, B = 8;
-    x.strokeStyle = '#1c232b'; x.beginPath(); x.moveTo(L, h - B + .5); x.lineTo(w - R, h - B + .5); x.moveTo(w / 2 + .5, T); x.lineTo(w / 2 + .5, h - B); x.stroke();
-    I.forEach(k => { const f = p.channels[k].fir; if (!f || f.src !== 'gen') return; const m = f.meth || 'tukey'; x.beginPath();
-      for (let i = 0; i <= 300; i++) { const u = Math.abs(i / 150 - 1), v = m === 'opt' ? 1 : firWin(u, m, f.taper, f.beta), X = L + (w - L - R) * i / 300, Y = h - B - (h - T - B) * v; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }
-      x.strokeStyle = CH_COL[k % 6]; x.lineWidth = k === S.ci ? 2 : 1.3; if (m === 'opt') x.setLineDash([4, 3]); x.stroke(); x.setLineDash([]); }); x.lineWidth = 1; } }
-  // taps of the selected output
-  { const t = $('#firTapsT'); if (t && p.channels[S.ci]) t.textContent = _t('Taps · {w}', { w: p.channels[S.ci].name }); }
-  { const c = fcv('firTaps'); if (c) { const { x, w, h } = c, ch = p.channels[S.ci], g = ch && firCoefs(p, ch); if (!g || !g.c.length) { x.fillStyle = '#7d8896'; x.font = MONO; x.fillText(_t('no FIR'), 10, 20); return; }
-    let mx = 1e-12; g.c.forEach(v => { mx = Math.max(mx, Math.abs(v)); }); const y0 = h * 0.62, sc = (h * 0.55) / mx, n = g.c.length;
-    x.strokeStyle = '#1c232b'; x.beginPath(); x.moveTo(0, y0 + .5); x.lineTo(w, y0 + .5); x.moveTo(w / 2 + .5, 4); x.lineTo(w / 2 + .5, h - 4); x.stroke();
-    x.beginPath(); for (let i = 0; i < n; i++) { const X = (w - 2) * i / (n - 1) + 1, Y = y0 - g.c[i] * sc; i ? x.lineTo(X, Y) : x.moveTo(X, Y); } x.strokeStyle = CH_COL[S.ci % 6]; x.lineWidth = 1.2; x.stroke(); x.lineWidth = 1; } }
+  // windows: one curve per distinct setting
+  { const c = fcv('firWin'); if (c) { const { x, w, h } = c, L = 36, R = 10, T = 8, B = 22, I2 = wayIdx(p);
+    const Y = v => T + (h - T - B) * (1 - v); x.font = MONO; x.textBaseline = 'middle'; x.textAlign = 'right';
+    [0, 0.5, 1].forEach(v => { const y = Math.round(Y(v)) + .5; x.strokeStyle = v === 0 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - R, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(show(v, 1), L - 4, y); });
+    x.textAlign = 'center'; x.textBaseline = 'top'; const n = (I2.length && p.channels[I2[0]].fir && p.channels[I2[0]].fir.maxtaps) || 1500;
+    [0, 0.25, 0.5, 0.75, 1].forEach(u => { const X = Math.round(L + (w - L - R) * u) + .5; x.strokeStyle = u === 0.5 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = u === 0 ? 'left' : u === 1 ? 'right' : 'center'; x.fillText(u === 0.5 ? _t('centre') : Math.round(n * u), X, h - B + 6); });
+    firWinGroups(p).forEach(g => { x.beginPath();
+      for (let i = 0; i <= 300; i++) { const u = Math.abs(i / 150 - 1), v = g.m === 'opt' ? 1 : firWin(u, g.m, g.taper, g.beta), X = L + (w - L - R) * i / 300, Yv = Y(v); i ? x.lineTo(X, Yv) : x.moveTo(X, Yv); }
+      x.strokeStyle = g.ks.length > 1 ? '#e9edf1' : CH_COL[g.ks[0] % 6]; x.lineWidth = g.ks.includes(S.ci) ? 2 : 1.3; if (g.m === 'opt') x.setLineDash([4, 3]); x.stroke(); x.setLineDash([]); }); x.lineWidth = 1; } }
 }
 { const _d = draw; draw = function (...a) { const r = _d.apply(this, a); try { firDraw(); } catch (e) { console.error('FIRDRAW', e); } return r; }; }
 window.addEventListener('resize', () => { if ((S.view && S.view.sub) === 'fir') firDraw(); });
@@ -211,7 +211,7 @@ const presetLabel = p => p.name ? `${p.index} · ${p.name}` : 'Preset ' + p.inde
 // ---------- German for this module and the new parts of the crossover views ----------
 Object.assign(I18N_DE, {
   'whole way (IIR and FIR), 0 ms = peak of {w}': 'ganzer Weg (IIR + FIR) · 0 ms = Spitze von {w}', 'the sum': 'der Summe', 'linear': 'linear', 'Envelope in dB: shows even faint pre-ringing': 'Hüllkurve in dB: zeigt auch leises Vorschwingen',
-  'pre-ringing': 'Vorschwingen', 'audible above': 'hörbar oberhalb', 'inaudible': 'nicht hörbar', 'masked, little reserve': 'verdeckt, wenig Reserve', 'possibly audible': 'evtl. hörbar',
+  'pre-ringing': 'Vorschwingen', 'all outputs': 'alle Ausgänge', 'centre': 'Mitte', 'audibility limit (pre-masking)': 'Hörgrenze (Vorverdeckung)', 'audible above': 'hörbar oberhalb', 'inaudible': 'nicht hörbar', 'masked, little reserve': 'verdeckt, wenig Reserve', 'possibly audible': 'evtl. hörbar',
   '{d} dB below': '{d} dB darunter', '{d} dB above at {t} ms': '{d} dB darüber bei {t} ms', 'Pre-echo vs. pre-masking:': 'Vorschwingen gegen Vorverdeckung:',
   'Rough model after Zwicker & Fastl: a loud onset masks what comes up to ~20 ms before it, the further before, the quieter. Red dashed = limit for the selected curve, counted from the start of its main pulse.': 'Grobes Modell nach Zwicker & Fastl: Ein lauter Einsatz verdeckt, was bis etwa 20 ms davor kommt – je weiter davor, desto leiser muss es sein. Rot gestrichelt = Grenze für die gewählte Kurve, gerechnet ab Beginn ihres Hauptimpulses (ab dort durchgehend über −20 dB).', 'Every curve is scaled to its own peak.': 'Jede Kurve ist auf ihre eigene Spitze bezogen.', 'ringing after': 'Nachschwingen',
   '{w}: pre-ringing above −40 dB from {t} ms before the peak · strongest pre-wave {d} dB at {u} ms': '{w}: Vorschwingen über −40 dB ab {t} ms vor der Spitze · stärkste Vorwelle (vor der Hauptspitze) {d} dB bei {u} ms',
@@ -221,7 +221,7 @@ Object.assign(I18N_DE, {
   'From the crossover:': 'Dazu aus der Weiche:', 'edit in the crossover view': 'im Reiter Weiche bearbeiten', 'coupled with {w}': 'gekoppelt mit {w}', 'Low-pass': 'Tiefpass', 'High-pass': 'Hochpass', '{n} of them crossover': '{n} davon Weiche', 'inverted': 'invertiert', 'normal': 'normal',
   'FIR': 'FIR', 'Windowing & pre-ringing': 'Fensterung & Pre-Ringing', 'Delays, phase EQ & impulse': 'Delays, Phase-EQ & Impuls', 'latency {t} ms': 'Latenz {t} ms',
   'Windowing': 'Fensterung', 'Windowing per output': 'Fensterung je Ausgang', 'how the linear-phase filters and the phase EQ are computed into the 1500 taps': 'wie die linearphasigen Filter und der Phase-EQ in die 1500 Taps gerechnet werden',
-  'same for all outputs': 'gleich für alle Ausgänge', 'Source': 'Quelle', 'Method': 'Methode', 'Parameter': 'Parameter', 'exact (±0.3 dB)': 'genau (±0,3 dB)', 'Pre-ringing · most critical point': 'Pre-Ringing · kritischste Stelle',
+  'same for all outputs': 'gleich für alle Ausgänge', 'Source': 'Quelle', 'Method': 'Methode', 'Parameter': 'Parameter', 'exact (±0.3 dB)': 'genau ±0,3 dB', 'Pre-ringing · most critical point': 'Pre-Ringing (kritischste Stelle)',
   'Edge': 'Flanke', 'Tukey edge': 'Tukey-Flanke', 'delay only': 'nur Delay', 'from {f} Hz': 'ab {f} Hz', '{p} of the threshold': '{p} der Schwelle', '{t} ms at {f} Hz': '{t} ms bei {f} Hz', 'Remove': 'Entfernen',
   'FIR_NOTE': 'Methoden: Kaiser · Blackman · Tukey (Abtastung mit Fenster) oder „optimiert (WLS)“, das die Taps direkt auf den Sollgang rechnet. Die Länge (1500 Taps, 16 ms) und die Latenz sind für alle Ausgänge gleich.',
   'Pre-ringing per frequency': 'Pre-Ringing je Frequenz', 'pre-echo vs. the audibility threshold · yellow from 50 %': 'Vorschwingen gegen die Hörschwelle · gelb ab 50 %', 'threshold': 'Schwelle',
