@@ -18,7 +18,7 @@ function suOpen(C) {
   if (SU && SU.C !== C) { if (!SU_Q.includes(C)) SU_Q.push(C); return; }
   const m = ampMeta(C), own = ampIsOem(C) ? '' : ampFusionModel(C), model = own || m.ampModel || '', n = SU_MODELS[model] || 0;
   const out = m.out.slice(0, n || 3), roles = n ? out.slice(0, n).map((o, k) => { const r = SU_ROLES.find(x => x[1] && x[1] === o.way); return r ? r[0] : SU_DEF[n][k]; }) : [];
-  SU = { C, step: 1, own, model, dsp: model === 'DSP3-213', roles, chassis: n ? out.slice(0, n).map(o => o.drv || '') : [], spk: m.spk || '', grp: (() => { const w = wsOf(serOf(C)); return w && w.members.length > 1 ? w.id : 'new'; })(), grpName: '', role: m.role && m.role !== '–' ? (m.role === 'L' || m.role === 'R' ? m.role : 'Mono') : 'Mono', done: false };
+  SU = { C, step: 1, own, model, dsp: model === 'DSP3-213', roles, chassis: n ? out.slice(0, n).map(o => o.drv || '') : [], spk: m.spk || '', grp: (() => { const w = wsOf(serOf(C)); return w && w.members.length > 1 ? w.id : 'new'; })(), grpName: '', role: m.role && m.role !== '–' ? m.role : 'Mono', done: false };
   suRender(); }
 function suSetModel(x) { const n = SU_MODELS[x]; SU.model = x; SU.roles = SU_DEF[n].slice(); SU.chassis = Array(n).fill(''); }
 function suWays() { // the connected outputs, sorted by role, with names (Sub 1, Sub 2 …)
@@ -58,20 +58,20 @@ function suHTML() {
       <div class="suwarn">⚠ <span><b>${_t('Bridged mode')}</b> – ${_t('SU_BRIDGE_NOTE')}</span></div>`;
     can = W.length > 0; next = _t('Next: speaker →');
   } else {
-    const gs = suGroups(), own = wsOf(serOf(C)), fit = gs.filter(w => w === own || suGroupWays(w) === W.length), no = gs.filter(w => !fit.includes(w)); // staying in its own group is always possible
+    const gs = suGroups(), own = wsOf(serOf(C)), fit = gs.filter(w => w === own || !suGroupWays(w) || suGroupWays(w) === W.length), no = gs.filter(w => !fit.includes(w)); // staying in its own group is always possible
     if (s.grp !== 'new' && !fit.some(w => w.id === s.grp)) s.grp = 'new';
-    const radio = on => `<i class="surad">${on ? '✓' : ''}</i>`, seg = `<span class="seg suseg">${['L', 'R', 'Mono'].map(r => `<button class="sm ${s.role === r ? 'on' : ''}" data-su="srole" data-v="${r}">${r}</button>`).join('')}</span>`;
-    const gname = s.grpName || (s.spk ? s.spk + (s.role === 'Mono' ? '' : ' ' + _t('stereo')) : '');
+    const radio = on => `<i class="surad">${on ? '✓' : ''}</i>`, seg = suRolePick(s.grp === 'new' ? null : WS.list.find(w => w.id === s.grp), C);
+    const gname = s.grpName || suGName(s);
     const opt = (id, title, sub, extra, off) => { const on = !off && s.grp === id; return `<div class="sugrp ${on ? 'on' : ''} ${off ? 'off' : ''}"><button data-su="grp" data-v="${id}" ${off ? 'disabled' : ''}>${radio(on)}<b>${title}</b><small>${sub}</small></button>${on ? `<div class="sugx">${extra}</div>` : ''}</div>`; };
-    const pairHint = w => s.role !== 'Mono' && w.members.length === 1 ? `<span class="ok">→ ${_t('becomes a stereo pair with {a}', { a: esc(wsAmps(w).map(ampTag).join(', ') || '…' + w.members[0].slice(-4)) })}</span>` : '';
+    const pairHint = w => { const p = SU_PAIR[s.role], mate = p && w.members.find(x => x !== serOf(C) && metaOf(x).role === p); return mate ? `<span class="ok">→ ${_t('becomes a pair with {a}', { a: esc(p + ' …' + mate.slice(-4)) })}</span>` : ''; };
     body = `<div class="sut"><b>${_t('Which speaker is this?')}</b><p>${_t('SU_SPK_NOTE')}</p></div>
       <div class="suspk"><label>${_t('Speaker model')}</label><input data-su="spk" value="${esc(s.spk)}" placeholder="${_t('e.g. SR310C')}" list="suSpkList"><datalist id="suSpkList">${knownSpk().map(x => `<option value="${esc(x)}">`).join('')}</datalist><small class="muted">${_t('shown in the sidebar and stored in the amp')}</small></div>
       <div class="sugrps">${opt('new', _t('New group'), _t('own entry in the sidebar'), `<span>${_t('Group name')}</span><input data-su="gname" value="${esc(gname)}"><span>${_t('Role in the group')}</span>${seg}`)}
-        ${fit.map(w => opt(w.id, _t(w === wsOf(serOf(C)) ? 'Stay in “{g}”' : 'Add to “{g}”', { g: esc(w.name || wsLabel(w)) }), esc([wsSpkName(w), wsAmps(w).map(M => `${ampTag(M)} …${serOf(M).slice(-4)}`).join(', '), _t('{n} ways', { n: suGroupWays(w) })].filter(Boolean).join(' · ')), `<span>${_t('Role in the group')}</span>${seg}${pairHint(w)}${wsSpkName(w) && s.spk && wsSpkName(w) !== s.spk ? `<span class="hint">${_t('the group holds {m}', { m: esc(wsSpkName(w)) })}</span>` : ''}`)).join('')}
+        ${fit.map(w => opt(w.id, _t(w === wsOf(serOf(C)) ? 'Stay in “{g}”' : 'Add to “{g}”', { g: esc(w.name || wsLabel(w)) }), esc([wsSpkName(w), wsAmps(w).map(M => `${ampTag(M)} …${serOf(M).slice(-4)}`).join(', '), suGroupWays(w) ? _t('{n} ways', { n: suGroupWays(w) }) : _t('not set up yet')].filter(Boolean).join(' · ')), `<span>${_t('Role in the group')}</span>${seg}${pairHint(w)}${wsSpkName(w) && s.spk && wsSpkName(w) !== s.spk ? `<span class="hint">${_t('the group holds {m}', { m: esc(wsSpkName(w)) })}</span>` : ''}`)).join('')}
         ${no.map(w => opt(w.id, esc(w.name || wsLabel(w)), _t('does not fit – {n} ways', { n: suGroupWays(w) }), '', true)).join('')}</div>
       <dl class="susum"><dt>Amp</dt><dd>${esc(s.dsp ? _t('DSP3-213 on its own') : s.model)}${s.own ? '' : ' (' + _t('with DSP3-213 OEM') + ')'} · …${esc(serOf(C).slice(-4))}</dd>
         <dt>${_t('Ways')}</dt><dd class="suchips">${W.map(w => `<span class="suchip"><i style="background:${w.d[3]}"></i>${esc(w.name)} · ${_t('Output {n}', { n: w.i + 1 })}${s.chassis[w.i] ? ' · ' + esc(s.chassis[w.i]) : ''}</span>`).join('')}</dd>
-        <dt>${_t('Speaker')}</dt><dd>${esc(s.spk || '–')}</dd><dt>${_t('Group')}</dt><dd>${s.grp === 'new' ? _t('new:') + ' ' + esc(gname || '–') : esc((WS.list.find(w => w.id === s.grp) || {}).name || '')} · ${s.role}</dd>
+        <dt>${_t('Speaker')}</dt><dd>${esc(s.spk || '–')}</dd><dt>${_t('Group')}</dt><dd>${s.grp === 'new' ? _t('new:') + ' ' + esc(gname || '–') : esc((WS.list.find(w => w.id === s.grp) || {}).name || '')} · ${esc(suRoleName(s.role))}</dd>
         <dt>${_t('Then')}</dt><dd>${_t('SU_THEN')}</dd></dl>`;
     can = !!s.spk.trim(); next = _t('Done');
   }
@@ -110,7 +110,7 @@ function suFinish() {
   const cur = wsOf(ser); let G;
   if (s.grp === 'new') {
     if (cur && cur.members.length === 1) G = cur; else { if (cur) { cur.members = cur.members.filter(x => x !== ser); delete cur.perAmp[ser]; } G = wsNew(''); G.members = [ser]; G.ctx = wsCtxEmpty(); }
-    G.name = (s.grpName || (s.spk ? s.spk + (s.role === 'Mono' ? '' : ' ' + _t('stereo')) : '')).trim(); G.gt = now; G.userOpened = true;
+    G.name = (s.grpName || suGName(s)).trim(); G.gt = now; G.userOpened = true;
   } else {
     G = WS.list.find(w => w.id === s.grp);
     if (G && cur !== G) { if (cur) { cur.members = cur.members.filter(x => x !== ser); delete cur.perAmp[ser];
@@ -123,8 +123,18 @@ function suFinish() {
   if (G) { wsSelectAmp(C, true);
     if (s.grp === 'new' && S.model) { S.model.presets.forEach(p => p.channels.forEach(ch => { const w = W.find(x => x.i === +ch.group - 1); if (w) ch.name = w.name; }));
       S.committed = JSON.stringify(S.model); } }
-  s.done = true; s.doneTitle = _t('{a} set up: {s} · {g} · {r}', { a: s.model, s: m.spk, g: G ? (G.name || wsLabel(G)) : '', r: s.role });
+  s.done = true; s.doneTitle = _t('{a} set up: {s} · {g} · {r}', { a: s.model, s: m.spk, g: G ? (G.name || wsLabel(G)) : '', r: suRoleName(s.role) });
   if (S.model) autosave();
   wsStripRender(); if (S.model) renderAll(); suRender();
   toast(_t('{a}: set up – the details go into the amp with the next upload', { a: ampTag(C) }));
 }
+
+// ---------- role in the group: positions like a room plan (front, surround, back, sub) ----------
+const SU_POS = [['Front', [['L', 'Left'], ['C', 'Centre'], ['R', 'Right']]], ['Surround', [['SL', 'Surround left'], ['SR', 'Surround right']]], ['Rear', [['SBL', 'Back left'], ['SBR', 'Back right']]], ['', [['Sub', 'Subwoofer'], ['Mono', 'Mono / on its own']]]];
+const SU_PAIR = { L: 'R', R: 'L', SL: 'SR', SR: 'SL', SBL: 'SBR', SBR: 'SBL' };
+const suRoleName = r => { for (const [, rs] of SU_POS) for (const [k, l] of rs) if (k === r) return `${k === 'Mono' ? _t('Mono') : k} · ${_t(l)}`; return r; };
+function suGName(s) { if (!s.spk) return ''; const r = s.role; return s.spk + (r === 'L' || r === 'R' ? ' ' + _t('stereo') : r === 'Sub' ? '' : /^S/.test(r) ? ' ' + _t('surround') : ''); }
+function suRolePick(G, C) { // taken roles of the chosen group are shown, but stay clickable (two subs can share 'Sub')
+  const taken = {}; if (G) G.members.forEach(x => { if (x === serOf(C)) return; const r = metaOf(x).role; if (r && r !== '–') taken[r] = (taken[r] || 0) + 1; });
+  return `<span class="supos">${SU_POS.map(([h, rs]) => `<span class="suposg">${h ? `<small>${_t(h)}</small>` : '<small>&nbsp;</small>'}<span class="seg">${rs.map(([k, l]) =>
+    `<button class="sm ${SU.role === k ? 'on' : ''} ${taken[k] ? 'taken' : ''}" data-su="srole" data-v="${k}" title="${esc(_t(l))}${taken[k] ? ' · ' + _t('already in this group') : ''}">${k === 'Mono' ? _t('Mono') : k}</button>`).join('')}</span></span>`).join('')}</span>`; }
