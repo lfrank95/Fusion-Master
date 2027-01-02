@@ -1446,7 +1446,7 @@ function bindEvents() {
       if (toFir && p.apptype !== '1') { setMode(p, true); toast(_t('Preset {n} switched to FIR mode (+8 ms latency for all ways)', { n: p.index })); }
       setField(k, i, 'lin', toFir); commit(); renderAll(); return; }
     if (b.dataset.act === 'link') { toggleLink(p, k, +b.dataset.b); commit(); renderAll(); return; }
-    if (b.dataset.act === 'srcGen' || b.dataset.act === 'srcFile') { ch.fir.src = b.dataset.act === 'srcGen' ? 'gen' : 'file'; commit(); renderAll(); return; }
+    if (b.dataset.act === 'srcGen' || b.dataset.act === 'srcFile') { ch.fir.src = b.dataset.act === 'srcGen' ? 'gen' : 'file'; if (ch.fir.src === 'gen' && typeof firSame === 'function' && firSame()) { const p2 = S.model.presets[S.pi], o = p2.channels.findIndex(c => c !== ch && c.fir && c.fir.src === 'gen'); if (o >= 0) firSameSync(p2, o); } commit(); renderAll(); return; }
     if (b.dataset.act === 'firTxt') { const g = genFir(p, ch), cnt = store.get('cntfir', 0) + 1; store.set('cntfir', cnt);
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.c.map(v => fmt(v)).join('\r\n')], { type: 'text/plain' }));
       a.download = firGenName(p, ch).replace(/\.txt$/, `_${String(cnt).padStart(3, '0')}.txt`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return; }

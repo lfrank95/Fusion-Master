@@ -573,6 +573,7 @@ section.ch.sel.flt.tl{border-top-left-radius:0}section.ch.sel.flt.tr{border-top-
 @media (max-width:1320px){.subsw button small{display:none}.subsw button{padding:8px 14px}}
 .fvh .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}.frow.fh span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xnavi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.warnb{border-color:#8a6a2a;color:#f0c04a;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -3359,7 +3360,7 @@ function bindEvents() {
       if (toFir && p.apptype !== '1') { setMode(p, true); toast(_t('Preset {n} switched to FIR mode (+8 ms latency for all ways)', { n: p.index })); }
       setField(k, i, 'lin', toFir); commit(); renderAll(); return; }
     if (b.dataset.act === 'link') { toggleLink(p, k, +b.dataset.b); commit(); renderAll(); return; }
-    if (b.dataset.act === 'srcGen' || b.dataset.act === 'srcFile') { ch.fir.src = b.dataset.act === 'srcGen' ? 'gen' : 'file'; commit(); renderAll(); return; }
+    if (b.dataset.act === 'srcGen' || b.dataset.act === 'srcFile') { ch.fir.src = b.dataset.act === 'srcGen' ? 'gen' : 'file'; if (ch.fir.src === 'gen' && typeof firSame === 'function' && firSame()) { const p2 = S.model.presets[S.pi], o = p2.channels.findIndex(c => c !== ch && c.fir && c.fir.src === 'gen'); if (o >= 0) firSameSync(p2, o); } commit(); renderAll(); return; }
     if (b.dataset.act === 'firTxt') { const g = genFir(p, ch), cnt = store.get('cntfir', 0) + 1; store.set('cntfir', cnt);
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([g.c.map(v => fmt(v)).join('\r\n')], { type: 'text/plain' }));
       a.download = firGenName(p, ch).replace(/\.txt$/, `_${String(cnt).padStart(3, '0')}.txt`); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return; }
@@ -7057,7 +7058,7 @@ function firViewHTML(p) {
   if (p.apptype !== '1') return `<section class="ch firv" data-c="${S.ci}"><div class="fvh"><b>${_t('FIR')}</b></div><p class="muted">${_t('Preset {n} runs in IIR mode: there is no FIR to window. Switch it to FIR mode to use linear-phase filters and the phase EQ (+8 ms latency for all ways).', { n: esc(p.index) })}</p><button class="sm" data-act="toFirMode">${_t('Switch to FIR mode')}</button></section>`;
   const I = wayIdx(p), same = firSame();
   return `<section class="firv" aria-label="${_t('Windowing')}"><div class="fvh"><b>${_t('Windowing per output')}</b><span class="muted">${_t('how the linear-phase filters and the phase EQ are computed into the 1500 taps')}</span><span class="sp"></span>
-      <label class="swl"><input type="checkbox" data-firsame ${same ? 'checked' : ''}><span class="sw ${same ? 'on' : ''}"><i></i></span>${_t('same for all outputs')}</label></div>
+      <label class="swl"><input type="checkbox" data-firsame ${same ? 'checked' : ''}><span class="sw ${same ? 'on' : ''}"><i></i></span>${_t('same for all outputs')}</label>${same && firWinGroups(p).length > 1 ? `<button class="sm warnb" data-firalign title="${_t('The outputs have different windows (e.g. from a loaded file or another preset). Adopt the selected output for all.')}">${_t('not equal · align')}</button>` : ''}</div>
     <div class="fgrid"><div class="frow fh"><span>${_t('Output')}</span><span>${_t('Source')}</span><span>${_t('Method')}</span><span>${_t('Parameter')}</span><span>${_t('exact (±0.3 dB)')}</span><span>${_t('Pre-ringing · most critical point')}</span><span></span></div>
       ${I.map(k => firRowView(p, k)).join('')}</div>
     <p class="muted">${_t('FIR_NOTE')}</p></section>
@@ -7185,15 +7186,17 @@ function firDraw() {
 { const _d = draw; draw = function (...a) { const r = _d.apply(this, a); try { firDraw(); } catch (e) { console.error('FIRDRAW', e); } return r; }; }
 window.addEventListener('resize', () => { if ((S.view && S.view.sub) === 'fir') firDraw(); });
 // "same for all outputs": a change of method / β / edge goes to every generated FIR of the preset
+function firSameSync(p, k) { const src = p.channels[k] && p.channels[k].fir; if (!src) return; // copy one output's window to every generated FIR of the preset
+  p.channels.forEach((c, k2) => { if (k2 === k || !c.fir || c.fir.src !== 'gen') return; c.fir.meth = src.meth; c.fir.taper = src.taper; c.fir.beta = src.beta; }); }
 { const _sf = setField; setField = function (k, i, key, raw, st) { const r = _sf(k, i, key, raw, st);
-    if (i == null && /^fir(Meth|Taper|Beta)$/.test(key) && firSame() && S.model) { const p = S.model.presets[S.pi], src = p.channels[k].fir;
-      p.channels.forEach((c, k2) => { if (k2 === k || !c.fir || c.fir.src !== 'gen') return; c.fir.meth = src.meth; c.fir.taper = src.taper; c.fir.beta = src.beta; }); }
+    if (i == null && /^fir(Meth|Taper|Beta)$/.test(key) && firSame() && S.model) { firSameSync(S.model.presets[S.pi], k); if (key === 'firMeth') renderAll(); } // the original has already redrawn, before the others were changed
     return r; }; }
 document.addEventListener('DOMContentLoaded', () => { const chans = $('#chans'); if (!chans) return;
+  chans.addEventListener('click', e => { if (e.target.closest('[data-firalign]') && S.model) { const p = S.model.presets[S.pi], I = wayIdx(p), g = [S.ci, ...I].find(k => p.channels[k] && p.channels[k].fir && p.channels[k].fir.src === 'gen'); if (g != null) { firSameSync(p, g); commit(); renderAll(); } return; } });
   chans.addEventListener('click', e => { const b = e.target.closest('[data-fimp]'); if (b) { S.view.fimp = b.dataset.fimp; renderAll(); } });
   chans.addEventListener('change', e => { const t = e.target;
     if (t.hasAttribute('data-fimpsum')) { S.view.fimpSum = t.checked; renderAll(); return; }
-    if (t.hasAttribute('data-firsame')) { store.set('firSame', t.checked); if (t.checked && S.model) { const p = S.model.presets[S.pi], ch = p.channels[S.ci]; if (ch.fir && ch.fir.src === 'gen') setField(S.ci, null, 'firMeth', ch.fir.meth || 'tukey'); commit(); } renderAll(); return; }
+    if (t.hasAttribute('data-firsame')) { store.set('firSame', t.checked); if (t.checked && S.model) { const p = S.model.presets[S.pi], I = wayIdx(p), g = [S.ci, ...I].find(k => p.channels[k] && p.channels[k].fir && p.channels[k].fir.src === 'gen'); if (g != null) { firSameSync(p, g); commit(); } } renderAll(); return; }
     if (t.dataset.k === 'firTaper' || t.dataset.k === 'firBeta') requestAnimationFrame(renderAll); }); });
 
 // ---------- Phase EQ per output, in the time view ----------
@@ -7253,7 +7256,7 @@ const presetLabel = p => p.name ? `${p.index} · ${p.name}` : 'Preset ' + p.inde
 // ---------- German for this module and the new parts of the crossover views ----------
 Object.assign(I18N_DE, {
   'whole way (IIR and FIR), 0 ms = peak of {w}': 'ganzer Weg (IIR + FIR) · 0 ms = Spitze von {w}', 'the sum': 'der Summe', 'linear': 'linear', 'Envelope in dB: shows even faint pre-ringing': 'Hüllkurve in dB: zeigt auch leises Vorschwingen',
-  'pre-ringing': 'Vorschwingen', 'FIRs from a file: the windowing is already in the file': 'FIR aus Datei: die Fensterung steckt schon in der Datei', 'no generated FIR': 'kein berechnetes FIR', 'all outputs': 'alle Ausgänge', 'centre': 'Mitte', 'audibility limit (pre-masking)': 'Hörgrenze (Vorverdeckung)', 'audible above': 'hörbar oberhalb', 'inaudible': 'nicht hörbar', 'masked, little reserve': 'verdeckt, wenig Reserve', 'possibly audible': 'evtl. hörbar',
+  'pre-ringing': 'Vorschwingen', 'not equal · align': 'ungleich · angleichen', 'The outputs have different windows (e.g. from a loaded file or another preset). Adopt the selected output for all.': 'Die Ausgänge haben unterschiedliche Fenster (z. B. aus einer geladenen Datei oder einem anderen Preset). Übernimmt den gewählten Ausgang für alle.', 'FIRs from a file: the windowing is already in the file': 'FIR aus Datei: die Fensterung steckt schon in der Datei', 'no generated FIR': 'kein berechnetes FIR', 'all outputs': 'alle Ausgänge', 'centre': 'Mitte', 'audibility limit (pre-masking)': 'Hörgrenze (Vorverdeckung)', 'audible above': 'hörbar oberhalb', 'inaudible': 'nicht hörbar', 'masked, little reserve': 'verdeckt, wenig Reserve', 'possibly audible': 'evtl. hörbar',
   '{d} dB below': '{d} dB darunter', '≥ 10 dB below': '≥ 10 dB darunter', '{d} dB above at {t} ms': '{d} dB darüber bei {t} ms', 'Pre-echo vs. pre-masking:': 'Vorschwingen gegen Vorverdeckung:',
   'Rough model after Zwicker & Fastl: a loud onset masks what comes up to ~20 ms before it, the further before, the quieter. Red dashed = limit for the selected curve, counted from the start of its main pulse.': 'Grobes Modell nach Zwicker & Fastl: Ein lauter Einsatz verdeckt, was bis etwa 20 ms davor kommt – je weiter davor, desto leiser muss es sein. Tiefe Vorwellen dürfen länger sein, weil das Gehör dort zeitlich gröber auflöst (Bandbreite der Hörfilter). Rot gestrichelt = Grenze für die gewählte Kurve, gerechnet ab Beginn ihres Hauptimpulses (ab dort durchgehend über −20 dB).', 'pre-echo around {f} Hz': 'Vorwelle um {f} Hz', 'Every curve is scaled to its own peak.': 'Jede Kurve ist auf ihre eigene Spitze bezogen.', 'ringing after': 'Nachschwingen',
   '{w}: pre-ringing above −40 dB from {t} ms before the peak · strongest pre-wave {d} dB at {u} ms': '{w}: Vorschwingen über −40 dB ab {t} ms vor der Spitze · stärkste Vorwelle (vor der Hauptspitze) {d} dB bei {u} ms',
