@@ -31,7 +31,7 @@ const suGroups = () => WS.list.filter(w => w.members.length && !(w.members.lengt
 function suHTML() {
   const s = SU, C = s.C, n = SU_MODELS[s.model] || 0, W = suWays(), st = (k, l) => { const on = k === s.step && !s.done, ok = k < s.step || s.done;
     return `${k > 1 ? '<i class="suln"></i>' : ''}<button class="sustp ${on ? 'on' : ok ? 'ok' : ''}" data-su="go" data-v="${k}"><span>${ok ? '✓' : k}</span>${_t(l)}</button>`; };
-  const head = `<div class="suh"><span class="muted">${_t('Set up new amp')}</span><span class="sp"></span>${st(1, 'Model')}${st(2, 'Outputs')}${st(3, 'Speaker')}<span class="sp"></span><button class="ghost sux" data-su="later" aria-label="${_t('Close')}">×</button></div>`;
+  const head = `<div class="suh"><span class="muted">${_t('Set up new amp')}</span><span class="sp"></span>${st(1, 'Model')}${st(2, 'Outputs')}${st(3, 'FIR')}${st(4, 'Speaker')}<span class="sp"></span><button class="ghost sux" data-su="later" aria-label="${_t('Close')}">×</button></div>`;
   const dev = `<div class="sudev"><span>${_t('Device')} <b class="mono">…${esc(serOf(C).slice(-4))}</b></span><span>${_t('reports')} <b class="mono">${esc(C.info.model || '?')}</b></span>${C.info.caps ? `<span>Firmware <b class="mono">${esc(C.info.caps.fw)}</b></span>` : ''}<span class="sp"></span><span>${_t('no Fusion Master data in the amp')}</span></div>`;
   let body = '', can = true, next = '';
   if (s.done) {
@@ -56,7 +56,14 @@ function suHTML() {
         <div class="su2r"><div class="susug">${_t('Suggestion:')} ${sug}</div>${rows}</div></div>
       ${n >= 2 ? `<div class="subridge" aria-disabled="true"><span class="sw"><i></i></span><span><b>${_t('Bridge outputs 1 + 2 (BTL)')}</b><small>${_t('not available yet – the bytes for bridged mode are not known')}</small></span></div>` : ''}
       <div class="suwarn">⚠ <span><b>${_t('Bridged mode')}</b> – ${_t('SU_BRIDGE_NOTE')}</span></div>`;
-    can = W.length > 0; next = _t('Next: speaker →');
+    can = W.length > 0; next = _t('Next: FIR →');
+  } else if (s.step === 3) {
+    if (!s.fir) s.fir = 'fir'; const cap = typeof splitCaps === 'function' ? splitCaps(C) : { fir: true, in: true }, lat = { iir: '0 ms', fir: '8 ms', in: '24 ms' };
+    const opt = (k, t, d, off) => `<button class="sufir ${s.fir === k ? 'on' : ''}" data-su="fir" data-v="${k}" role="radio" aria-checked="${s.fir === k}" ${off ? 'disabled' : ''}><i class="surad">${s.fir === k ? '✓' : ''}</i><span><b>${t} <span class="lat">${lat[k]}</span></b><small>${d}</small></span></button>`;
+    body = `<div class="sut"><b>${_t('How should the amp use its FIR taps?')}</b><p>${_t('SU_FIR_NOTE')}</p></div>
+      <div class="sufirs">${opt('iir', _t('IIR only'), _t('Classic crossover, no latency. Good for live use and video.'))}${opt('fir', _t('Per way · 3 × 1500 taps'), _t('Every output has its own FIR: linear-phase crossovers and phase EQ per driver. Recommended for multi-way speakers.'), !cap.fir)}${opt('in', _t('Input · 1 × 4500 taps'), _t('One long FIR before the IIR crossover, for the whole speaker. Finer in the bass, but no linear-phase crossover per way.'), !cap.in)}</div>
+      <div class="sunote">ⓘ ${C.info.caps ? _t('The amp reports {i} taps at the input and {o} at the outputs. What it cannot do is greyed out.', { i: C.info.caps.inTaps || 0, o: (C.info.caps.taps || []).join(' / ') }) : _t('The amp did not report its taps – all options are offered.')}</div>`;
+    can = !!s.fir; next = _t('Next: speaker →');
   } else {
     const gs = suGroups(), own = wsOf(serOf(C)), fit = gs.filter(w => w === own || !suGroupWays(w) || suGroupWays(w) === W.length), no = gs.filter(w => !fit.includes(w)); // staying in its own group is always possible
     if (s.grp !== 'new' && !fit.some(w => w.id === s.grp)) s.grp = 'new';
@@ -71,11 +78,12 @@ function suHTML() {
         ${no.map(w => opt(w.id, esc(w.name || wsLabel(w)), _t('does not fit – {n} ways', { n: suGroupWays(w) }), '', true)).join('')}</div>
       <dl class="susum"><dt>Amp</dt><dd>${esc(s.dsp ? _t('DSP3-213 on its own') : s.model)}${s.own ? '' : ' (' + _t('with DSP3-213 OEM') + ')'} · …${esc(serOf(C).slice(-4))}</dd>
         <dt>${_t('Ways')}</dt><dd class="suchips">${W.map(w => `<span class="suchip"><i style="background:${w.d[3]}"></i>${esc(w.name)} · ${_t('Output {n}', { n: w.i + 1 })}${s.chassis[w.i] ? ' · ' + esc(s.chassis[w.i]) : ''}</span>`).join('')}</dd>
+        <dt>FIR</dt><dd>${esc({ iir: _t('IIR only'), fir: _t('Per way · 3 × 1500 taps'), in: _t('Input · 1 × 4500 taps') }[s.fir || 'fir'])}${s.grp === 'new' ? '' : ' · ' + _t('only for a new group – an existing group keeps its presets')}</dd>
         <dt>${_t('Speaker')}</dt><dd>${esc(s.spk || '–')}</dd><dt>${_t('Group')}</dt><dd>${s.grp === 'new' ? _t('new:') + ' ' + esc(gname || '–') : esc((WS.list.find(w => w.id === s.grp) || {}).name || '')} · ${esc(suRoleName(s.role))}</dd>
         <dt>${_t('Then')}</dt><dd>${_t('SU_THEN')}</dd></dl>`;
     can = !!s.spk.trim(); next = _t('Done');
   }
-  const foot = s.done ? _t('Everything can be changed later under “Amps & levels”.') : s.step === 1 ? _t('Nothing is written to the amp, no sound is played.') : s.step === 2 ? `${esc(s.model)} · ${n === 1 ? _t('1 output') : _t('{n} outputs', { n })} · ${W.length === 1 ? _t('1 way connected') : _t('{n} ways connected', { n: W.length })}` : _t('Everything can be changed later under “Amps & levels”.');
+  const foot = s.done ? _t('Everything can be changed later under “Amps & levels”.') : s.step === 1 ? _t('Nothing is written to the amp, no sound is played.') : s.step === 3 ? _t('Applies to all three presets; later per preset in the FIR tab.') : s.step === 2 ? `${esc(s.model)} · ${n === 1 ? _t('1 output') : _t('{n} outputs', { n })} · ${W.length === 1 ? _t('1 way connected') : _t('{n} ways connected', { n: W.length })}` : _t('Everything can be changed later under “Amps & levels”.');
   return `<div class="dlg sudlg" role="dialog" aria-label="${_t('Set up new amp')}">${head}<div class="sub">${body}</div>
     <div class="suf"><small class="muted">${foot}</small><span class="sp"></span>${s.done ? '' : `<button data-su="back">${s.step === 1 ? _t('Later') : '← ' + _t('Back')}</button>`}<button class="pri" data-su="${s.done ? 'close' : 'next'}" ${can || s.done ? '' : 'disabled'}>${s.done ? _t('Close') : next}</button></div></div>`;
 }
@@ -85,14 +93,15 @@ function suRender() {
   if (keep) { const x = el.querySelector(`[data-su="${keep[0]}"]${keep[1] != null ? `[data-k="${keep[1]}"]` : ''}`); if (x && x.tagName === 'INPUT') { x.focus(); try { x.setSelectionRange(keep[2], keep[2]); } catch (e) {} } }
   el.onclick = e => { const b = e.target.closest('[data-su]'); if (!b || b.disabled || b.tagName === 'INPUT') return; const a = b.dataset.su, v = b.dataset.v, s = SU;
     if (a === 'later' || a === 'close') { suClose(); return; }
-    if (a === 'go') { const k = +v; if (k < s.step || (k === 2 && s.model) || (k === 3 && s.model && suWays().length)) { s.step = k; s.done = false; } }
+    if (a === 'go') { const k = +v; if (k < s.step || (k === 2 && s.model) || (k >= 3 && s.model && suWays().length && (k === 3 || s.fir))) { s.step = k; s.done = false; } }
     if (a === 'model' && !s.own) { suSetModel(v); s.dsp = v === 'DSP3-213'; }
     if (a === 'sugg') { const L = SU_SUGG[SU_MODELS[s.model]]; if (L && L[+v]) s.roles = L[+v][1].slice(); }
     if (a === 'role') s.roles[+b.dataset.k] = v;
     if (a === 'grp') s.grp = v;
     if (a === 'srole') s.role = v;
     if (a === 'back') { if (s.step === 1) { suClose(); return; } s.step--; }
-    if (a === 'next') { if (s.step < 3) s.step++; else { suFinish(); return; } }
+    if (a === 'fir') s.fir = v;
+    if (a === 'next') { if (s.step < 4) s.step++; else { suFinish(); return; } }
     suRender(); };
   el.oninput = e => { const t = e.target, a = t.dataset && t.dataset.su; if (!a) return;
     if (a === 'drv') SU.chassis[+t.dataset.k] = t.value; if (a === 'spk') SU.spk = t.value; if (a === 'gname') SU.grpName = t.value;
@@ -122,6 +131,7 @@ function suFinish() {
   // 3. a new group takes the way names into its editor presets (an existing group keeps its own)
   if (G) { wsSelectAmp(C, true);
     if (s.grp === 'new' && S.model) { S.model.presets.forEach(p => p.channels.forEach(ch => { const w = W.find(x => x.i === +ch.group - 1); if (w) ch.name = w.name; }));
+      if (typeof setSplit === 'function' && s.fir) S.model.presets.forEach(p => setSplit(p, s.fir));
       S.committed = JSON.stringify(S.model); } }
   s.done = true; s.doneTitle = _t('{a} set up: {s} · {g} · {r}', { a: s.model, s: m.spk, g: G ? (G.name || wsLabel(G)) : '', r: suRoleName(s.role) });
   if (S.model) autosave();
@@ -138,3 +148,16 @@ function suRolePick(G, C) { // taken roles of the chosen group are shown, but st
   const taken = {}; if (G) G.members.forEach(x => { if (x === serOf(C)) return; const r = metaOf(x).role; if (r && r !== '–') taken[r] = (taken[r] || 0) + 1; });
   return `<span class="supos">${SU_POS.map(([h, rs]) => `<span class="suposg">${h ? `<small>${_t(h)}</small>` : '<small>&nbsp;</small>'}<span class="seg">${rs.map(([k, l]) =>
     `<button class="sm ${SU.role === k ? 'on' : ''} ${taken[k] ? 'taken' : ''}" data-su="srole" data-v="${k}" title="${esc(_t(l))}${taken[k] ? ' · ' + _t('already in this group') : ''}">${k === 'Mono' ? _t('Mono') : k}</button>`).join('')}</span></span>`).join('')}</span>`; }
+
+Object.assign(I18N_DE, {
+  'FIR': 'FIR', 'Next: FIR →': 'Weiter: FIR →', 'How should the amp use its FIR taps?': 'Wie soll der Amp seine FIR-Taps nutzen?',
+  'SU_FIR_NOTE': 'Gilt als Vorgabe für alle drei Presets. Später pro Preset im Reiter FIR änderbar.',
+  'Classic crossover, no latency. Good for live use and video.': 'Klassische Weiche, keine Latenz. Gut für Live und Video.',
+  'Every output has its own FIR: linear-phase crossovers and phase EQ per driver. Recommended for multi-way speakers.': 'Jeder Ausgang hat sein eigenes FIR: linearphasige Weichen und Phase-EQ je Chassis. Empfohlen für Mehrwege-Lautsprecher.',
+  'One long FIR before the IIR crossover, for the whole speaker. Finer in the bass, but no linear-phase crossover per way.': 'Ein langes FIR vor der IIR-Weiche, für den ganzen Lautsprecher. Feiner im Bass, aber keine linearphasige Weiche je Weg.',
+  'The amp reports {i} taps at the input and {o} at the outputs. What it cannot do is greyed out.': 'Der Amp meldet {i} Taps am Eingang und {o} an den Ausgängen. Was er nicht kann, ist ausgegraut.',
+  'The amp did not report its taps – all options are offered.': 'Der Amp hat seine Taps nicht gemeldet – alle Varianten stehen zur Wahl.',
+  'Applies to all three presets; later per preset in the FIR tab.': 'Gilt für alle drei Presets; später pro Preset im Reiter FIR.',
+  'only for a new group – an existing group keeps its presets': 'nur bei neuer Gruppe – eine vorhandene Gruppe behält ihre Presets'
+});
+Object.assign(I18N_EN, { 'SU_FIR_NOTE': 'Default for all three presets. Can be changed per preset later in the FIR tab.' });

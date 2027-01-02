@@ -56,10 +56,15 @@ function uiBuild() {
 
 const UI_VIEWS = [['w', 'Crossover'], ['d', 'Planning'], ['p', 'System'], ['a', 'Diagnostics']];
 const UI_SUBS = [['flt', 'Frequency', 'Amplitude & phase, corrections'], ['xo', 'Crossover', 'Transitions, slope, Q'], ['time', 'Time', 'Delays, phase EQ & impulse'], ['fir', 'FIR', 'Windowing & pre-ringing'], ['lim', 'Limiter', 'Level & headroom']];
+const UI_SUB_ICO = {
+  flt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 16c2.5 0 3.5-7 6.5-7s3.5 5 6 5 3-4 6.5-4"/><path d="M2.5 20.5h19" opacity=".45"/></svg>',
+  xo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 7h5c3 0 4.5 10 9 10h5"/><path d="M2.5 17h5c3 0 4.5-10 9-10h5"/></svg>',
+  time: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 15h6l1.5-9 2 14 1.5-5h8"/></svg>',
+  fir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 14h19" opacity=".45"/><path d="M4 14v-1M7.5 14v1.5M12 14V4.5M16.5 14v1.5M20 14v-1"/><circle cx="12" cy="4.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="7.5" cy="15.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="15.5" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  lim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 18 13 8h8"/><path d="M3 8h18" stroke-dasharray="2 3" opacity=".55"/></svg>' };
 function uiSubNav() {
   const n = $('#xoNav'); if (!n || !S.model) return; const sub = S.view.sub || 'flt', p = S.model.presets[S.pi];
-  n.innerHTML = `<div class="subsw" role="tablist" aria-label="${_t('Crossover view')}">${UI_SUBS.map(([k, l, d]) => `<button role="tab" class="${sub === k ? 'on' : ''}" aria-selected="${sub === k}" data-sub="${k}"><b>${_t(l)}</b><small>${_t(d)}</small></button>`).join('')}</div>
-    <span class="sp"></span><span class="muted xnavi">Preset ${esc(p.index)} · ${p.apptype === '1' ? _t('FIR mode') + ' · ' + _t('latency {t} ms', { t: show(firLatMs(p), 1) }) : _t('IIR mode')}</span>`;
+  n.innerHTML = `<div class="subsw" role="tablist" aria-label="${_t('Crossover view')}">${UI_SUBS.map(([k, l, d]) => `<button role="tab" class="${sub === k ? 'on' : ''}" aria-selected="${sub === k}" data-sub="${k}">${UI_SUB_ICO[k] || ''}<span><b>${_t(l)}</b><small>${_t(d)}</small></span></button>`).join('')}</div>`;
   n.onclick = e => { const b = e.target.closest('[data-sub]'); if (b) uiSub(b.dataset.sub); };
 }
 function uiSub(s) { if (!S.model) return; S.view.sub = s; const vm = v => { const b = $(`#vMode [data-v="${v}"]`); if (b) b.click(); };
@@ -126,12 +131,16 @@ function uiHead() {
   const name = (w && wsSpkName(w)) || (S.model ? (S.fileName || '').replace(/\.(xml|json)$/i, '') : '') || _t('Fusion Master');
   const roles = w && typeof wsRoles === 'function' ? wsRoles(w).join(' + ') : '';
   let tabs = $('#tabs');
+  { const fa = $('#bFromAmp'); if (fa && el.contains(fa)) $('#app .bar').append(fa); } // keep the button alive across the rebuild below
   el.innerHTML = `<h1>${esc(name)}</h1>${a.length > 1 ? `<span class="chip">${esc(roles)} ${_t('linked')}</span>` : a.length ? `<span class="chip">${esc(ampModule(a[0]))}</span>` : ''}<span class="sp"></span><span class="hpre" id="hpre"></span>`;
-  if (S.model && tabs && UI.view !== 'd') { $('#hpre').append(Object.assign(document.createElement('span'), { className: 'muted', textContent: _t('Preset') }), tabs);
+  if (S.model && tabs && UI.view !== 'd') { $('#hpre').append(tabs);
     const p = S.model.presets[S.pi], L = typeof sysLive === 'function' ? sysLive() : a, run = L.length && L.every(M => M.st.preset === +p.index);
     const act = document.createElement('button'); act.textContent = _t('Activate'); act.title = _t('Switch the active preset on every amp of the system at once'); act.disabled = !L.length || run || WS.busy;
     act.onclick = () => { if (typeof sysSwitch === 'function') { SYS.sel = +p.index; sysSwitch(+p.index).then(() => { if (SYS.sw && !SYS.sw.ok) { toast(SYS.sw.txt, 1); } }); } else wsSwitchPreset(+p.index); }; const cpy = document.createElement('button'); cpy.textContent = _t('Copy …'); cpy.onclick = () => wsCopyOpen();
-    $('#hpre').append(act, cpy);
+    act.className = 'hbtn'; act.innerHTML = `<svg viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" fill="currentColor"/></svg>${_t('Activate')}`; cpy.className = 'hbtn cpy'; cpy.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.8C3 3.3 3.3 3 3.8 3h6.7"/></svg>${_t('Copy …')}`;
+    const lat = document.createElement('span'); lat.className = 'hlat'; const lm = typeof splitLatMs === 'function' ? splitLatMs(p) : 0; lat.title = _t('Latency of preset {n}', { n: p.index }); lat.innerHTML = `<small>${_t('LATENCY')}</small><b class="mono">${show(lm, 1)} ms</b>`;
+    const fa = $('#bFromAmp'); if (fa) { fa.className = 'hbtn'; fa.hidden = !AMP.dev; fa.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M3 13.5h10"/></svg>${_t('From amp')}`; }
+    $('#hpre').append(lat, Object.assign(document.createElement('i'), { className: 'hsep' }), act, cpy); if (fa) $('#hpre').append(fa);
     // mark the preset that runs in the amps
     $$('#tabs [data-p]').forEach(t => { const idx = S.model.presets[+t.dataset.p] && +S.model.presets[+t.dataset.p].index; t.classList.toggle('running', !!a.length && a.every(M => M.st.preset === idx)); });
   } else if (tabs && !$('#app .bar #tabs')) $('#app .bar').prepend(tabs);

@@ -581,6 +581,54 @@ section.ch.sel.flt.tl{border-top-left-radius:0}section.ch.sel.flt.tr{border-top-
 .frow .fpar{white-space:nowrap}.frow.fh>span{font-size:11px;letter-spacing:.02em}
 .frow .fspan2 label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .fprc,.facc{min-width:0;max-width:100%}.fprc .prv,.facc small,.fprc small{overflow:hidden;text-overflow:ellipsis}
+
+/* ---- header: presets, latency, actions ---- */
+#hpre{display:flex;align-items:center;gap:10px}
+#hpre #tabs{display:flex;border:1px solid var(--ln);border-radius:10px;overflow:hidden;background:#11161c;gap:0}
+#hpre #tabs .tab{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;height:44px;padding:0 15px;border:0;border-right:1px solid #262e36;border-radius:0;background:none;color:#9aa5b0}
+#hpre #tabs .tab:last-child{border-right:0}
+#hpre #tabs .tab .tl1{color:var(--tx);font-weight:600;font-size:13.5px;white-space:nowrap}
+#hpre #tabs .tab small{font-size:11px;color:var(--mu);white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+#hpre #tabs .tab small .pnm{font-weight:500;color:#aeb8c2}
+#hpre #tabs .tab.on{background:var(--p2);box-shadow:inset 0 -2px 0 var(--ac)}
+.tab.running small::after{content:none}
+#hpre #tabs .tab.running .tl1::after{content:' ●';color:var(--ok);font-size:10px}
+.hlat{display:flex;flex-direction:column;justify-content:center;height:44px;padding:0 12px;border:1px solid var(--ln);border-radius:10px;background:#11161c;line-height:1.25}
+.hlat small{font-size:10px;letter-spacing:.06em;color:var(--mu)}.hlat b{font-size:13.5px;font-weight:500;color:var(--tx);white-space:nowrap}
+.hsep{width:1px;height:28px;background:#262e36;display:inline-block}
+.hbtn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;white-space:nowrap}
+.hbtn svg{width:15px;height:15px;flex:none}
+.hbtn.cpy{border-color:#5a4420;background:#1f1a12;color:#ffc26e}
+#app .bar #bMode,#app .bar #inFirBox,#app .bar .field,#app .bar #copyTo{display:none}
+#app .bar:not(:has(#tabs)):not(:has(#bFromAmp:not([hidden]))){display:none}
+#app .bar:not(:has(#tabs)) #bFromAmp{display:none}
+/* ---- sub tabs with icons ---- */
+.subsw button{flex-direction:row;align-items:center;gap:11px}
+.subsw button svg{width:22px;height:22px;flex:none;color:var(--mu)}
+.subsw button.on svg{color:var(--ac)}
+.subsw button>span{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+/* ---- FIR split switch ---- */
+.spv .fvh{margin-bottom:10px}
+.spsw{display:grid;grid-template-columns:.8fr 1.2fr 1.2fr;border:1px solid var(--ln);border-radius:10px;overflow:hidden;background:#0f1317}
+.spo{display:flex;align-items:center;gap:12px;padding:10px 16px;border:0;border-right:1px solid #262e36;border-radius:0;background:none;color:var(--mu);text-align:left;min-width:0}
+.spo:last-child{border-right:0}
+.spo svg{width:40px;height:26px;flex:none}
+.spo>span:nth-of-type(1){flex:1;min-width:0;display:flex;flex-direction:column}
+.spo b{color:var(--tx);font-size:13.5px;font-weight:600;white-space:nowrap}
+.spo small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spo .lat{font-family:var(--mono);font-size:11.5px;border:1px solid var(--ln);border-radius:999px;padding:2px 8px;color:#c3ccd5;white-space:nowrap}
+.spsw .spo.on{background:#1f1a12;box-shadow:inset 0 0 0 1px var(--ac);color:#c9b491}.spsw .spo.on svg{color:var(--ac)}.spsw .spo:hover:not(.on):not(:disabled){background:#141a20}
+.spo:disabled{opacity:.4}
+.linkb{background:none;border:0;padding:0;color:var(--ac);font-size:11px;cursor:pointer}
+/* ---- master EQ: input FIR box ---- */
+.eqif{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 12px;margin:8px 0 10px;border:1px solid var(--ln);border-radius:9px;background:#11161c;font-size:12.5px}
+.eqif.off{border-style:dashed;color:var(--mu)}.eqif b{color:var(--tx)}.eqif .ok{color:var(--ok)}.eqif .wy{color:#f0c04a}.eqif .warn{color:var(--bad)}
+.sufirs{display:flex;flex-direction:column;gap:9px}
+.sufir{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--ln);border-radius:10px;background:none;text-align:left;color:var(--mu)}
+.sufir.on{border-color:var(--ac);background:#1f1a12;color:#c9b491}.sufir:disabled{opacity:.4}
+.sufir>span{display:flex;flex-direction:column;gap:3px}.sufir b{color:var(--tx);font-weight:600}.sufir small{font-size:12px;line-height:1.4}
+.sufir .lat{font-family:var(--mono);font-size:11px;font-weight:400;border:1px solid var(--ln);border-radius:999px;padding:1px 7px;margin-left:6px;color:#c3ccd5}
+.sunote{margin-top:10px;padding:9px 12px;border-radius:8px;background:#11161c;color:var(--mu);font-size:12px}
 </style>
 </head>
 <body>
@@ -2458,10 +2506,11 @@ function renderEq() {
   const el = $('#meq'); if (!el || !S.model) return; const p = S.model.presets[S.pi], q = p.eq;
   if (!q) { el.innerHTML = `<p class="muted">${_t('No master EQ in this file.')}</p>`; return; }
   el.innerHTML = `<div class="bar"><label class="lg"><input type="checkbox" data-eqon ${q.on ? 'checked' : ''}>${_t('active in preset {n}', { n: esc(p.index) })}</label><span class="muted">${_t('acts on all ways, before the crossover')}</span></div>
-  <table class="bq eqt"><thead><tr><th>#</th><th></th><th>${_t('Type')}</th><th>f / Hz</th><th>Gain</th><th>Q</th></tr></thead><tbody>
+  ${typeof eqInFirBox === 'function' ? eqInFirBox(p) : ''}
+  <table class="bq eqt"><thead><tr><th>#</th><th></th><th>${_t('Type')}</th><th>f / Hz</th><th>Gain</th><th>Q</th>${typeof inFirGen === 'function' && inFirGen(p) ? `<th>${_t('Implementation')}</th>` : ''}</tr></thead><tbody>
   ${q.bands.map((b, j) => { const known = EQ_TYPES[b.type] != null; return `<tr class="${b.enabled && q.on && b.gain !== 0 ? '' : 'off'}"><td>${j + 1}</td><td><input type="checkbox" data-eq="${j}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td>
     <td class="muted">${known ? EQ_TYPES[b.type] : _t('type {t} (unchanged)', { t: b.type })}</td>
-    <td><input class="n" data-eq="${j}" data-k="f" value="${fShow(b.f)}" ${known ? '' : 'disabled'}></td><td><input class="n" data-eq="${j}" data-k="gain" value="${show(b.gain, 1)}" ${known ? '' : 'disabled'}></td><td><input class="n" data-eq="${j}" data-k="q" value="${show(b.q, 3)}" ${known ? '' : 'disabled'}></td></tr>`; }).join('')}</tbody></table>
+    <td><input class="n" data-eq="${j}" data-k="f" value="${fShow(b.f)}" ${known ? '' : 'disabled'}></td><td><input class="n" data-eq="${j}" data-k="gain" value="${show(b.gain, 1)}" ${known ? '' : 'disabled'}></td><td><input class="n" data-eq="${j}" data-k="q" value="${show(b.q, 3)}" ${known ? '' : 'disabled'}></td>${typeof inFirGen === 'function' && inFirGen(p) ? `<td><span class="seg iseg"><button class="sm ${b.fir ? '' : 'on'}" data-eqfir="${j}" data-v="0" title="${_t('as a biquad in the amp')}">IIR</button><button class="sm ${b.fir ? 'on fir' : ''}" data-eqfir="${j}" data-v="1" ${known ? '' : 'disabled'} title="${_t('linear phase in the 4500-tap input FIR')}">FIR</button></span></td>` : ''}</tr>`; }).join('')}</tbody></table>
   <p class="muted">${_t('EQ_NOTE')}</p>`;
 }
 function eqSet(j, key, raw) {
@@ -2818,7 +2867,7 @@ function renderAll() {
   if (typeof wsStripRender === 'function') { clearTimeout(S._wsT); S._wsT = setTimeout(wsStripRender, 60); } // amp strip: refresh per-preset state
   const m = S.model;
   $('#tabs').innerHTML = m.presets.map((p, i) => { const pend = pnPending(p);
-    return `<button class="tab ${i === S.pi ? 'on' : ''} ${pend ? 'pnp' : ''}" data-p="${i}" title="${_t('Double-click to rename')}">${p.name ? `${p.index} <b class="pnm">${esc(p.name)}</b>` : 'Preset ' + p.index}<small>${p.apptype === '1' ? 'FIR' : inFirOn(p) ? 'IIR+' + _t('in-FIR') : 'IIR'}</small>${pend ? `<i class="pnd" data-tipt="${_t('Name not in the amp yet')}" data-tip="${_t('It goes into the FPE data with the next upload of this preset.')}"></i>` : ''}</button>`; }).join('');
+    return `<button class="tab ${i === S.pi ? 'on' : ''} ${pend ? 'pnp' : ''}" data-p="${i}" title="${_t('Double-click to rename')}"><span class="tl1">Preset ${esc(p.index)}</span><small>${typeof firSplit === 'function' ? { fir: 'FIR 3×1500', in: 'FIR 1×4500', iir: 'IIR' }[firSplit(p)] : p.apptype === '1' ? 'FIR' : 'IIR'}${p.name ? ` · „<b class="pnm">${esc(p.name)}</b>“` : ''}</small>${pend ? `<i class="pnd" data-tipt="${_t('Name not in the amp yet')}" data-tip="${_t('It goes into the FPE data with the next upload of this preset.')}"></i>` : ''}</button>`; }).join('');
   renderInFir(m.presets[S.pi]);
   const p = m.presets[S.pi];
   $('#gdelay').value = show(p.gdelay / 1000, 3);
@@ -2905,8 +2954,8 @@ function prBadge(g) {
 function updFirRows() { const p = S.model.presets[S.pi]; $$('.ch').forEach(sec => { const ch = p.channels[+sec.dataset.c], el = $('.firrow', sec); if (ch && el) el.innerHTML = firRowHTML(p, ch); }); renderReport(); renderAssist(); renderBaf(); renderTiming(); renderLim();
   $$('.ch em').forEach(em => { const ch = p.channels[+em.closest('.ch').dataset.c]; em.textContent = `${show(ch.delay * 0.0343, 1)} cm · ${Math.round(ch.delay * S.fs / 1e6)} smp`; });
   $$('.ch [data-k="delay"]').forEach(inp => { if (inp !== document.activeElement) inp.value = show(p.channels[+inp.closest('.ch').dataset.c].delay / 1000, 3); }); }
-function ifBtn(b, i, dis) { const on = S.model.presets[S.pi].apptype === '1' && b.lin, act = dis ? '' : `data-act="lin" data-b="${i}"`;
-  return `<span class="seg iseg"><button class="sm ${on ? '' : 'on'}" ${on ? act : ''} ${dis ? 'disabled' : ''} title="${_t('minimum phase · no latency')}">IIR</button><button class="sm ${on ? 'on fir' : ''}" ${on ? '' : act} ${dis ? 'disabled' : ''} title="${_t('linear phase in the FIR · check pre-ringing')}">FIR</button></span>`; }
+function ifBtn(b, i, dis) { const p0 = S.model.presets[S.pi], inm = typeof firSplit === 'function' && firSplit(p0) === 'in'; dis = dis || inm; const on = p0.apptype === '1' && b.lin, act = dis ? '' : `data-act="lin" data-b="${i}"`;
+  return `<span class="seg iseg"><button class="sm ${on ? '' : 'on'}" ${on ? act : ''} ${dis ? 'disabled' : ''} title="${_t('minimum phase · no latency')}">IIR</button><button class="sm ${on ? 'on fir' : ''}" ${on ? '' : act} ${dis ? 'disabled' : ''} title="${inm ? _t('only with the split “per way · 3 × 1500” (tab FIR)') : _t('linear phase in the FIR · check pre-ringing')}">FIR</button></span>`; }
 function linkInfo(b) { const p = S.model.presets[S.pi]; return partners(p, b).map(m => `${p.channels[m.k].name} #${m.i + 1}`).join(', '); }
 function bqRow(b, i, lc) {
   if (b.type === 'xoChild') return `<tr class="child" data-row="${i}"><td>${i + 1}</td><td></td><td colspan="${lc ? 5 : 4}" class="muted">↳ ${_t('part of the crossover above')}</td></tr>`;
@@ -4886,9 +4935,11 @@ async function ampImport(C, n, fresh, quiet) {
   if (C.dly) { const o = 4 + 12 * (n - 1); p.gdelay = Math.round((C.dly[o] | C.dly[o + 1] << 8) * 1e6 / fs); }
   p.apptype = isFir ? '1' : '0'; if (P.fpe) { if (P.fpe.pn) p.name = String(P.fpe.pn).slice(0, 20); if (Array.isArray(P.fpe.xu)) p.unl = P.fpe.xu.filter(x => typeof x === 'string'); } autoLink(p);
   if (P.fpe && Array.isArray(P.fpe.cn)) p.channels.forEach(ch => { const k = +ch.group - 1, nm = P.fpe.cn[k]; if (nm && /^Out \d$/.test(ch.name)) ch.name = String(nm).slice(0, 31); }); // neutral layout: take the way names stored in the amp
-  if (p.infir) { if (!isFir && P.inFir && P.inFir.ok) { const key = p.index + '/in#' + (++S.firSeq); S.firData[key] = P.inFir.c.slice(); Object.assign(p.infir, { key, loaded: true, enabled: P.inFir.on, n: 4500, file: P.inFir.name || 'Amp_Input.txt' }); }
+  if (!p.infir && P.inFir && typeof inFirEnsure === 'function') inFirEnsure(p);
+  const keepGen = p.infir && P.inFir && P.inFir.ok && typeof inFirGen === 'function' && inFirGen(p) && (() => { const g = genInFir(p).c; return g.length === P.inFir.c.length && g.every((v, i) => Math.abs(v - P.inFir.c[i]) < 1e-6); })(); // our computed FIR came back: stay 'computed'
+  if (p.infir && !keepGen) { if (!isFir && P.inFir && P.inFir.ok) { const key = p.index + '/in#' + (++S.firSeq); S.firData[key] = P.inFir.c.slice(); Object.assign(p.infir, { src: 'file', key, loaded: true, enabled: P.inFir.on, n: 4500, file: P.inFir.name || 'Amp_Input.txt' }); }
     else Object.assign(p.infir, { loaded: false, enabled: false, file: '', n: 0 }); }
-  else if (P.inFir) warn.push(_t("slot {n} has an input FIR but the loaded config has no input-FIR object – it isn't taken over", { n }));
+  else if (P.inFir && !keepGen) warn.push(_t("slot {n} has an input FIR but the loaded config has no input-FIR object – it isn't taken over", { n }));
   if (P.inFir && !P.inFir.ok) warn.push(_t('input FIR in slot {n}: checksum mismatch', { n }));
   const ad = isFir ? firAutoAll(S.model, (pp, cc) => pp === p) : []; 
   S.pi = S.model.presets.indexOf(p); commit(); renderAll();
@@ -4933,7 +4984,7 @@ async function ampActiveToEditor(C) {
 }
 
 function updEdAmpBtn() { const b = document.getElementById('bFromAmp'); if (!b) return; const c = !!AMP.dev; b.hidden = !c;
-  if (c && S.model) { const p = S.model.presets[S.pi]; b.textContent = `↓ ${_t('Preset {n} from {a}', { n: p.index, a: ampNameOf(AMP) || 'Amp' })}`; b.title = _t('Read slot {n} from “{a}” into this preset (Ctrl+Z undoes it)', { n: p.index, a: ampNameOf(AMP) || AMP.info.serial }); } }
+  if (c && S.model) { const p = S.model.presets[S.pi]; b.className = 'hbtn'; b.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M3 13.5h10"/></svg>${_t('From amp')}`; b.title = _t('Read slot {n} from “{a}” into this preset (Ctrl+Z undoes it)', { n: p.index, a: ampNameOf(AMP) || AMP.info.serial }); } }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#tabs')) setTimeout(updEdAmpBtn, 0); });
 
 // outputs as the setup assistant recorded them: [{ d: driver name, w: role }] – compact, empty entries as null
@@ -7062,25 +7113,32 @@ function firRowView(p, k) {
     <span class="fbt">${ld ? `<button class="sm" data-act="firDec" title="${_t('Work the filters back out of the FIR (crossovers, peaks, shelves, phase EQ) so they can be edited')}">${_t('decompose')}</button>` : ''}<button class="sm" data-act="firLoad">${ld ? _t('replace') : _t('load')}</button>${ld ? '<button class="sm ghost" data-act="firClear" aria-label="' + _t('Remove') + '">×</button>' : ''}</span></div>${decHTML(p, ch, k)}`;
 }
 function firViewHTML(p) {
-  if (p.apptype !== '1') return `<section class="ch firv" data-c="${S.ci}"><div class="fvh"><b>${_t('FIR')}</b></div><p class="muted">${_t('Preset {n} runs in IIR mode: there is no FIR to window. Switch it to FIR mode to use linear-phase filters and the phase EQ (+8 ms latency for all ways).', { n: esc(p.index) })}</p><button class="sm" data-act="toFirMode">${_t('Switch to FIR mode')}</button></section>`;
+  const sw = `<section class="firv spv"><div class="fvh"><b>${_t('FIR split')}</b><span class="muted">${_t('applies to preset {n}', { n: esc(p.index) })}</span></div>${splitSwitchHTML(p, typeof AMP !== 'undefined' && AMP.dev ? AMP : null)}</section>`;
+  const mode = firSplit(p);
+  if (mode === 'iir') return sw + `<section class="firv"><p class="muted" style="margin:0">${_t('Preset {n} runs without FIR: every filter is IIR, no latency. Choose a split above to use linear-phase filters or a phase EQ.', { n: esc(p.index) })}</p></section>`;
+  if (mode === 'in') return sw + `<section class="firv" aria-label="${_t('Windowing')}"><div class="fvh"><b>${_t('Input FIR')}</b><span class="muted">${_t('one FIR before the crossover: the ways run as IIR, FIR buttons in the filter list are off')}</span></div>
+    <div class="fgrid"><div class="frow fh"><span>FIR</span><span>${_t('Source')}</span><span>${_t('Method')}</span><span>${_t('Parameter')}</span><span>${_t('Content')}</span><span>${_t('Pre-ringing (most critical point)')}</span><span></span></div>${inFirRowHTML(p)}</div>
+    <p class="muted">${_t('IN_FIR_NOTE')}</p></section>${firPanesHTML(p)}${firImpHTML(p)}`;
   const I = wayIdx(p), same = firSame();
-  return `<section class="firv" aria-label="${_t('Windowing')}"><div class="fvh"><b>${_t('Windowing per output')}</b><span class="muted">${_t('how the linear-phase filters and the phase EQ are computed into the 1500 taps')}</span><span class="sp"></span>
+  return sw + `<section class="firv" aria-label="${_t('Windowing')}"><div class="fvh"><b>${_t('Windowing per output')}</b><span class="muted">${_t('how the linear-phase filters and the phase EQ are computed into the 1500 taps')}</span><span class="sp"></span>
       <label class="swl"><input type="checkbox" data-firsame ${same ? 'checked' : ''}><span class="sw ${same ? 'on' : ''}"><i></i></span>${_t('same for all outputs')}</label>${same && firWinGroups(p).length > 1 ? `<button class="sm warnb" data-firalign title="${_t('The outputs have different windows (e.g. from a loaded file or another preset). Adopt the selected output for all.')}">${_t('not equal · align')}</button>` : ''}</div>
     <div class="fgrid"><div class="frow fh"><span>${_t('Output')}</span><span>${_t('Source')}</span><span>${_t('Method')}</span><span>${_t('Parameter')}</span><span>${_t('exact ±0.3 dB')}</span><span>${_t('Pre-ringing (most critical point)')}</span><span></span></div>
       ${I.map(k => firRowView(p, k)).join('')}</div>
     <p class="muted">${_t('FIR_NOTE')}</p></section>
-  <div class="fpanes"><section class="fpane"><div class="fvh"><b>${_t('Pre-ringing per frequency')}</b><span class="muted">${_t('pre-echo vs. the audibility threshold · yellow from 50 %')}</span></div>
-      <div class="flgs">${I.map(k => `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc(p.channels[k].name)}</span>`).join('')}<span class="flg"><i class="dash red"></i>${_t('threshold')}</span></div>
-      <canvas id="firPr" height="250" aria-label="${_t('Pre-ringing per frequency')}"></canvas><p class="muted">${_t('comes from windowing and phase EQ together · selected output bold')}</p></section>
-    <section class="fpane"><div class="fvh"><b>${_t('Windows compared')}</b><span class="muted">${_t('weighting across the 1500 taps')}</span></div>
-      <div class="flgs">${firWinGroups(p).length ? '' : `<span class="flg muted">${_t('no generated FIR')}</span>`}${firWinGroups(p).map(g => `<span class="flg">${g.ks.map(k => `<i style="background:${CH_COL[k % 6]}"></i>`).join('')}${esc(g.label)} · ${g.ks.length === I.length && I.length > 1 ? _t('all outputs') : g.ks.map(k => esc(p.channels[k].name)).join(', ')}</span>`).join('')}</div>
-      <canvas id="firWin" height="250" aria-label="${_t('Windows compared')}"></canvas>
-      <p class="muted">${_t('Wide window (Tukey): steeper, more pre-ringing. Narrow window (Kaiser, Blackman): softer, less pre-ringing.')}</p></section></div>
+  ${firPanesHTML(p)}
   ${firImpHTML(p)}`;
 }
-function firWinGroups(p) { const G = []; wayIdx(p).forEach(k => { const f = p.channels[k].fir; if (!f || f.src !== 'gen') return; const m = f.meth || 'tukey';
+function firWinGroups(p) { const G = []; if (firSplit(p) === 'in') { const f = p.infir; if (f.src !== 'gen') return G; const m = f.meth || 'tukey'; return [{ key: 'in', label: (FIR_METHODS[m] || m).replace(/^.*· /, '') + (m === 'kaiser' ? ' β ' + show(f.beta || 8, 1) : m === 'tukey' ? ' ' + show(f.taper || 0.3, 2) : ''), m, taper: f.taper || 0.3, beta: f.beta, ks: [], inp: true }]; } wayIdx(p).forEach(k => { const f = p.channels[k].fir; if (!f || f.src !== 'gen') return; const m = f.meth || 'tukey';
     const label = (FIR_METHODS[m] || m).replace(/^.*· /, '') + (m === 'kaiser' ? ' β ' + show(f.beta || 8, 1) : m === 'tukey' ? ' ' + show(f.taper, 2) : ''), key = [m, m === 'kaiser' ? f.beta || 8 : 0, m === 'tukey' ? f.taper : 0].join('|');
     const g = G.find(x => x.key === key); if (g) g.ks.push(k); else G.push({ key, label, m, taper: f.taper, beta: f.beta, ks: [k] }); }); return G; }
+function firPanesHTML(p) { const I = wayIdx(p);
+  return `<div class="fpanes"><section class="fpane"><div class="fvh"><b>${_t('Pre-ringing per frequency')}</b><span class="muted">${_t('pre-echo vs. the audibility threshold · yellow from 50 %')}</span></div>
+      <div class="flgs">${firSplit(p) === 'in' ? `<span class="flg"><i style="background:#e9edf1"></i>${_t('input FIR')}</span>` : I.map(k => `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc(p.channels[k].name)}</span>`).join('')}<span class="flg"><i class="dash red"></i>${_t('threshold')}</span></div>
+      <canvas id="firPr" height="250" aria-label="${_t('Pre-ringing per frequency')}"></canvas><p class="muted">${_t('comes from windowing and phase EQ together · selected output bold')}</p></section>
+    <section class="fpane"><div class="fvh"><b>${_t('Windows compared')}</b><span class="muted">${firSplit(p) === 'in' ? _t('weighting across the 4500 taps') : _t('weighting across the 1500 taps')}</span></div>
+      <div class="flgs">${firWinGroups(p).length ? '' : `<span class="flg muted">${_t('no generated FIR')}</span>`}${firWinGroups(p).map(g => `<span class="flg">${g.inp ? '<i style="background:#e9edf1"></i>' : g.ks.map(k => `<i style="background:${CH_COL[k % 6]}"></i>`).join('')}${esc(g.label)} · ${g.inp ? _t('input FIR') : g.ks.length === I.length && I.length > 1 ? _t('all outputs') : g.ks.map(k => esc(p.channels[k].name)).join(', ')}</span>`).join('')}</div>
+      <canvas id="firWin" height="250" aria-label="${_t('Windows compared')}"></canvas>
+      <p class="muted">${_t('Wide window (Tukey): steeper, more pre-ringing. Narrow window (Kaiser, Blackman): softer, less pre-ringing.')}</p></section></div>`; }
 // ---- impulse of every way (IIR + FIR together), so the pre-ringing before the peak can be seen ----
 function firImpHTML(p) { const m = S.view.fimp === 'lin' ? 'lin' : 'db', sum = !!S.view.fimpSum, I = wayIdx(p);
   return `<section class="fpane fimp"><div class="fvh"><b>${_t('Impulse')}</b><span class="muted" id="firImpT" title="${_t('Every curve is scaled to its own peak.')}">${_t('whole way (IIR and FIR), 0 ms = peak of {w}', { w: sum ? _t('the sum') : esc(p.channels[S.ci].name) })}</span><span class="sp"></span>
@@ -7162,12 +7220,12 @@ function fcv(id) { const c = $('#' + id); if (!c) return null; if (!c.dataset.h)
   const w = c.clientWidth, h = +c.dataset.h, d = devicePixelRatio || 1;
   if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.height = h + 'px'; } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return { x, w, h }; }
 function firDraw() {
-  if (!S.model || (S.view.sub || 'flt') !== 'fir') return; const p = S.model.presets[S.pi]; if (p.apptype !== '1') return;
+  if (!S.model || (S.view.sub || 'flt') !== 'fir') return; const p = S.model.presets[S.pi]; if (firSplit(p) === 'iir') return;
   const I = wayIdx(p), MONO = '10px ui-monospace, Consolas, monospace';
   try { firImpDraw(p); } catch (e) { console.error('FIRIMP', e); }
   // pre-ringing per frequency vs. threshold
   { const c = fcv('firPr'); if (c) { const { x, w, h } = c, L = 44, R = 10, T = 8, B = 22, fx = f => L + (w - L - R) * Math.log(f / 100) / Math.log(200), series = [];
-    I.forEach(k => { const ch = p.channels[k], g = firCoefs(p, ch); if (!g || !g.c.length || (ch.fir.src === 'gen' && !g.lin)) return; series.push([preRing(g.key, g.c).curve, CH_COL[k % 6], k === S.ci ? 2.2 : 1.2]); });
+    I.forEach(k => { const ch = p.channels[k], g = firCoefs(p, ch); if (!g || !g.c.length || (ch.fir.src === 'gen' && !g.lin)) return; series.push([preRing(g.key, g.c).curve, CH_COL[k % 6], k === S.ci ? 2.2 : 1.2]); }); if (inFirOn(p)) { const c = S.firData[p.infir.key]; series.push([preRing(p.infir.key, c).curve, '#e9edf1', 2.2]); }
     let tmax = 3; series.forEach(([cv]) => cv.forEach(([, t]) => { if (t != null) tmax = Math.max(tmax, t); })); tmax = Math.min(10, Math.ceil(Math.max(tmax, 4.5)));
     const yt = t => T + (h - T - B) * (1 - Math.min(t, tmax) / tmax);
     x.font = MONO; x.fillStyle = '#7d8896'; x.textAlign = 'right'; x.textBaseline = 'middle';
@@ -7183,12 +7241,12 @@ function firDraw() {
   { const c = fcv('firWin'); if (c) { const { x, w, h } = c, L = 36, R = 10, T = 8, B = 22, I2 = wayIdx(p);
     const Y = v => T + (h - T - B) * (1 - v); x.font = MONO; x.textBaseline = 'middle'; x.textAlign = 'right';
     [0, 0.5, 1].forEach(v => { const y = Math.round(Y(v)) + .5; x.strokeStyle = v === 0 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - R, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(show(v, 1), L - 4, y); });
-    x.textAlign = 'center'; x.textBaseline = 'top'; const n = (I2.length && p.channels[I2[0]].fir && p.channels[I2[0]].fir.maxtaps) || 1500;
+    x.textAlign = 'center'; x.textBaseline = 'top'; const n = firSplit(p) === 'in' ? IN_TAPS : (I2.length && p.channels[I2[0]].fir && p.channels[I2[0]].fir.maxtaps) || 1500;
     [0, 0.25, 0.5, 0.75, 1].forEach(u => { const X = Math.round(L + (w - L - R) * u) + .5; x.strokeStyle = u === 0.5 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = u === 0 ? 'left' : u === 1 ? 'right' : 'center'; x.fillText(u === 0.5 ? _t('centre') : Math.round(n * u), X, h - B + 6); });
     if (!firWinGroups(p).length) { x.fillStyle = '#7d8896'; x.font = '12px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(_t('FIRs from a file: the windowing is already in the file'), (L + w - R) / 2, (T + h - B) / 2); }
     firWinGroups(p).forEach(g => { x.beginPath();
       for (let i = 0; i <= 300; i++) { const u = Math.abs(i / 150 - 1), v = g.m === 'opt' ? 1 : firWin(u, g.m, g.taper, g.beta), X = L + (w - L - R) * i / 300, Yv = Y(v); i ? x.lineTo(X, Yv) : x.moveTo(X, Yv); }
-      x.strokeStyle = g.ks.length > 1 ? '#e9edf1' : CH_COL[g.ks[0] % 6]; x.lineWidth = g.ks.includes(S.ci) ? 2 : 1.3; if (g.m === 'opt') x.setLineDash([4, 3]); x.stroke(); x.setLineDash([]); }); x.lineWidth = 1; } }
+      x.strokeStyle = g.inp || g.ks.length > 1 ? '#e9edf1' : CH_COL[g.ks[0] % 6]; x.lineWidth = g.inp || g.ks.includes(S.ci) ? 2 : 1.3; if (g.m === 'opt') x.setLineDash([4, 3]); x.stroke(); x.setLineDash([]); }); x.lineWidth = 1; } }
 }
 { const _d = draw; draw = function (...a) { const r = _d.apply(this, a); try { firDraw(); } catch (e) { console.error('FIRDRAW', e); } return r; }; }
 window.addEventListener('resize', () => { if ((S.view && S.view.sub) === 'fir') firDraw(); });
@@ -7263,7 +7321,10 @@ const presetLabel = p => p.name ? `${p.index} · ${p.name}` : 'Preset ' + p.inde
 // ---------- German for this module and the new parts of the crossover views ----------
 Object.assign(I18N_DE, {
   'whole way (IIR and FIR), 0 ms = peak of {w}': 'ganzer Weg (IIR + FIR) · 0 ms = Spitze von {w}', 'the sum': 'der Summe', 'linear': 'linear', 'Envelope in dB: shows even faint pre-ringing': 'Hüllkurve in dB: zeigt auch leises Vorschwingen',
-  'pre-ringing': 'Vorschwingen', 'exact ±0.3 dB': 'genau ±0,3 dB', 'Pre-ringing (most critical point)': 'Pre-Ringing (kritischste Stelle)', 'max. < 0.01 dB': 'max. < 0,01 dB', 'max. ±{d} dB': 'max. ±{d} dB', '{n} taps': '{n} Taps', 'no lin filter': 'kein lin-Filter', 'Below this frequency the FIR misses the target by more than 0.3 dB (it is too short there).': 'Unterhalb dieser Frequenz weicht das FIR um mehr als 0,3 dB vom Ziel ab (es ist dort zu kurz).', 'not equal · align': 'ungleich · angleichen', 'The outputs have different windows (e.g. from a loaded file or another preset). Adopt the selected output for all.': 'Die Ausgänge haben unterschiedliche Fenster (z. B. aus einer geladenen Datei oder einem anderen Preset). Übernimmt den gewählten Ausgang für alle.', 'FIRs from a file: the windowing is already in the file': 'FIR aus Datei: die Fensterung steckt schon in der Datei', 'no generated FIR': 'kein berechnetes FIR', 'all outputs': 'alle Ausgänge', 'centre': 'Mitte', 'audibility limit (pre-masking)': 'Hörgrenze (Vorverdeckung)', 'audible above': 'hörbar oberhalb', 'inaudible': 'nicht hörbar', 'masked, little reserve': 'verdeckt, wenig Reserve', 'possibly audible': 'evtl. hörbar',
+  'pre-ringing': 'Vorschwingen', 'weighting across the 4500 taps': 'Gewichtung über die 4500 Taps', 'Content': 'Inhalt', 'input FIR': 'Eingangs-FIR',
+  'one FIR before the crossover: the ways run as IIR, FIR buttons in the filter list are off': 'ein FIR vor der Weiche: die Wege laufen als IIR, die FIR-Knöpfe in der Filterliste sind aus',
+  'Preset {n} runs without FIR: every filter is IIR, no latency. Choose a split above to use linear-phase filters or a phase EQ.': 'Preset {n} läuft ohne FIR: alle Filter sind IIR, keine Latenz. Wähle oben eine Aufteilung, um linearphasige Filter oder einen Phase-EQ zu nutzen.',
+  'IN_FIR_NOTE': 'Berechnet aus der Phase der IIR-Weiche (die Summe der Wege wird linearphasig) und den Master-EQ-Bändern, die dort auf FIR stehen. 4500 Taps lösen bis etwa 21 Hz auf. Latenz rund 24 ms.', 'exact ±0.3 dB': 'genau ±0,3 dB', 'Pre-ringing (most critical point)': 'Pre-Ringing (kritischste Stelle)', 'max. < 0.01 dB': 'max. < 0,01 dB', 'max. ±{d} dB': 'max. ±{d} dB', '{n} taps': '{n} Taps', 'no lin filter': 'kein lin-Filter', 'Below this frequency the FIR misses the target by more than 0.3 dB (it is too short there).': 'Unterhalb dieser Frequenz weicht das FIR um mehr als 0,3 dB vom Ziel ab (es ist dort zu kurz).', 'not equal · align': 'ungleich · angleichen', 'The outputs have different windows (e.g. from a loaded file or another preset). Adopt the selected output for all.': 'Die Ausgänge haben unterschiedliche Fenster (z. B. aus einer geladenen Datei oder einem anderen Preset). Übernimmt den gewählten Ausgang für alle.', 'FIRs from a file: the windowing is already in the file': 'FIR aus Datei: die Fensterung steckt schon in der Datei', 'no generated FIR': 'kein berechnetes FIR', 'all outputs': 'alle Ausgänge', 'centre': 'Mitte', 'audibility limit (pre-masking)': 'Hörgrenze (Vorverdeckung)', 'audible above': 'hörbar oberhalb', 'inaudible': 'nicht hörbar', 'masked, little reserve': 'verdeckt, wenig Reserve', 'possibly audible': 'evtl. hörbar',
   '{d} dB below': '{d} dB darunter', '≥ 10 dB below': '≥ 10 dB darunter', '{d} dB above at {t} ms': '{d} dB darüber bei {t} ms', 'Pre-echo vs. pre-masking:': 'Vorschwingen gegen Vorverdeckung:',
   'Rough model after Zwicker & Fastl: a loud onset masks what comes up to ~20 ms before it, the further before, the quieter. Red dashed = limit for the selected curve, counted from the start of its main pulse.': 'Grobes Modell nach Zwicker & Fastl: Ein lauter Einsatz verdeckt, was bis etwa 20 ms davor kommt – je weiter davor, desto leiser muss es sein. Tiefe Vorwellen dürfen länger sein, weil das Gehör dort zeitlich gröber auflöst (Bandbreite der Hörfilter). Rot gestrichelt = Grenze für die gewählte Kurve, gerechnet ab Beginn ihres Hauptimpulses (ab dort durchgehend über −20 dB).', 'pre-echo around {f} Hz': 'Vorwelle um {f} Hz', 'Every curve is scaled to its own peak.': 'Jede Kurve ist auf ihre eigene Spitze bezogen.', 'ringing after': 'Nachschwingen',
   '{w}: pre-ringing above −40 dB from {t} ms before the peak · strongest pre-wave {d} dB at {u} ms': '{w}: Vorschwingen über −40 dB ab {t} ms vor der Spitze · stärkste Vorwelle (vor der Hauptspitze) {d} dB bei {u} ms',
@@ -7313,6 +7374,137 @@ Object.assign(I18N_DE, {
   'Up to {n} characters · stored with the FPE data in the amp and read back on every sync.': 'Bis {n} Zeichen · wird mit den FPE-Daten im Amp gespeichert und bei jedem Sync mitgelesen.',
 });
 Object.assign(I18N_EN, { 'FIR_NOTE': 'Methods: Kaiser · Blackman · Tukey (sampling with a window) or “optimised (WLS)”, which computes the taps straight onto the target. Length (1500 taps, 16 ms) and latency are the same for all outputs.' });
+
+// ---------- FIR split per preset: none (IIR only), 3 × 1500 taps per way, or 1 × 4500 taps at the input ----------
+// 1 × 4500 is the amp's input FIR: the preset runs in IIR mode and one FIR sits before the crossover for the whole speaker.
+// Fusion Master can compute it: the phase of the IIR crossover (so the sum becomes linear-phase) plus master-EQ bands set to FIR.
+const IN_TAPS = 4500;
+function inFirEnsure(p) { if (!p.infir) p.infir = { key: '', loaded: false, enabled: false, file: '', n: 0, maxtaps: IN_TAPS }; return p.infir; }
+const inFirGen = p => p.apptype !== '1' && p.infir && p.infir.enabled && p.infir.src === 'gen';
+function firSplit(p) { return p.apptype === '1' ? 'fir' : p.infir && p.infir.enabled && (p.infir.loaded || p.infir.src === 'gen') ? 'in' : 'iir'; }
+function setSplit(p, m) {
+  if (m === 'fir') { setMode(p, true); if (p.infir) p.infir.enabled = false; }
+  else { setMode(p, false); const f = inFirEnsure(p); f.enabled = m === 'in';
+    if (m === 'in' && !f.src) f.src = f.loaded ? 'file' : 'gen';
+    if (m === 'in' && f.src === 'gen') { if (f.xph == null) f.xph = true; if (f.meq == null) f.meq = true; if (!f.meth) { f.meth = 'tukey'; f.taper = 0.3; } } }
+  inFirSync(p); }
+// what the amp can: it reports its tap counts itself
+const splitCaps = C => { const c = C && C.info && C.info.caps; return { fir: !c || (c.taps || []).some(t => t > 0), in: !c || (c.inTaps || 0) > 0, inTaps: c && c.inTaps || IN_TAPS }; };
+const splitLatMs = p => { const m = firSplit(p); if (m === 'fir') return firLatMs(p); if (m !== 'in') return 0;
+  const c = S.firData[p.infir.key] || []; let a = 0, mi = 0; c.forEach((v, i) => { if (Math.abs(v) > a) { a = Math.abs(v); mi = i; } }); return c.length ? mi / S.fs * 1000 : (IN_TAPS >> 1) / S.fs * 1000; };
+
+// master-EQ bands realised in the input FIR (linear phase) instead of as IIR
+const eqFirBand = (p, b) => !!(b.fir && inFirGen(p) && p.infir.meq !== false);
+{ const _d = eqDesigns; eqDesigns = function (p) { if (!p.eq || !p.eq.on) return []; if (!inFirGen(p)) return _d(p);
+    return p.eq.bands.filter(b => b.enabled && b.type === 0 && b.gain !== 0 && !eqFirBand(p, b)).map(b => DSP.design({ type: 'ftBoostCut', f: b.f, gain: b.gain, q: b.q }, S.fs)); }; }
+
+const inGenCache = {};
+function genInFir(p) {
+  const f = p.infir, N = f.maxtaps && f.maxtaps <= IN_TAPS ? f.maxtaps : IN_TAPS, C = N >> 1, meth = f.meth || 'tukey', taper = f.taper || 0.3, beta = f.beta || 8, I = wayIdx(p);
+  const bands = p.eq && p.eq.on && f.meq !== false ? p.eq.bands.filter(b => b.fir && b.enabled && b.type === 0 && b.gain !== 0).map(b => [b.f, b.gain, b.q]) : [];
+  const hash = JSON.stringify([f.xph !== false ? I.map(k => { const ch = p.channels[k]; return [ch.delay, ch.gain, ch.invert, effBq(ch).filter(b => b.enabled).map(b => [b.type, b.f, b.gain, b.q, b.fp, b.qp])]; }) : 0, bands, N, meth, taper, beta, S.fs]);
+  if (inGenCache[hash]) return inGenCache[hash];
+  const NF = 16384, fr = Array.from({ length: NF / 2 + 1 }, (_, k) => k * S.fs / NF), re = new Float64Array(NF), im = new Float64Array(NF);
+  // magnitude: the master-EQ bands set to FIR
+  const ds = bands.map(([ff, g, q]) => DSP.design({ type: 'ftBoostCut', f: ff, gain: g, q }, S.fs)), mag = fr.map(x => ds.reduce((m, d) => { const h = DSP.biquadH(d.b, d.a, x, S.fs); return m * Math.hypot(h[0], h[1]); }, 1));
+  // phase: undo the excess phase of the summed IIR crossover (what is left after its minimum-phase part), without any pure delay
+  let ph = new Float64Array(NF / 2 + 1), info = null;
+  if (f.xph !== false && I.length > 1) {
+    const q = { ...p, infir: null, eq: null, apptype: '0' }, ref = Math.min(...I.map(k => p.gdelay + p.channels[k].delay));
+    const sum = fr.map(() => [0, 0]); I.forEach(k => { const r = elecResp(q, { ...p.channels[k], mute: false, fir: null }, fr, ref, 0); r.forEach((h, i) => { sum[i][0] += h[0]; sum[i][1] += h[1]; }); });
+    const sm = sum.map(h => Math.hypot(h[0], h[1])), mx = Math.max(...sm) || 1;
+    // minimum phase of |sum| (real cepstrum)
+    const cr = new Float64Array(NF), ci = new Float64Array(NF);
+    for (let k = 0; k <= NF / 2; k++) { const v = Math.log(Math.max(sm[k], mx * 1e-3)); cr[k] = v; if (k > 0 && k < NF / 2) cr[NF - k] = v; }
+    fft(cr, ci, true); for (let n = 1; n < NF / 2; n++) { cr[n] *= 2; ci[n] = 0; } for (let n = NF / 2 + 1; n < NF; n++) { cr[n] = 0; ci[n] = 0; } ci[0] = 0; ci[NF / 2] = 0; fft(cr, ci, false);
+    // unwrapped phases
+    const un = a => { const o = new Float64Array(a.length); o[0] = a[0]; for (let i = 1; i < a.length; i++) { let d = a[i] - a[i - 1]; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; o[i] = o[i - 1] + d; } return o; };
+    const pS = un(sum.map(h => Math.atan2(h[1], h[0]))), pM = un(Array.from({ length: NF / 2 + 1 }, (_, k) => ci[k]));
+    for (let k = 0; k <= NF / 2; k++) ph[k] = pS[k] - pM[k];
+    // take out the best straight line (a pure delay) over 50 Hz … 15 kHz, weighted evenly per octave
+    let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0; for (let k = 1; k <= NF / 2; k++) { const x = fr[k]; if (x < 50 || x > 15000 || sm[k] < mx * 0.1) continue; const w = 1 / x; sw += w; sx += w * x; sy += w * ph[k]; sxx += w * x * x; sxy += w * x * ph[k]; }
+    const sl = sw ? (sw * sxy - sx * sy) / (sw * sxx - sx * sx) : 0, c0 = sw ? (sy - sl * sx) / sw : 0, c0r = Math.round(c0 / Math.PI) * Math.PI; // keep 0 or ±π (polarity)
+    for (let k = 0; k <= NF / 2; k++) { const x = fr[k], fade = x < 15 ? 0 : x < 30 ? (x - 15) / 15 : 1; ph[k] = (ph[k] - sl * x - c0r) * fade; } // below ~20 Hz the 4500 taps cannot follow: leave it alone
+    info = { dev: Math.max(...Array.from(ph).filter((_, k) => fr[k] > 50 && fr[k] < 15000).map(Math.abs)) * 180 / Math.PI };
+  }
+  for (let k = 0; k <= NF / 2; k++) { const a = mag[k] * Math.cos(-ph[k]), b = mag[k] * Math.sin(-ph[k]); re[k] = a; im[k] = b; if (k > 0 && k < NF / 2) { re[NF - k] = a; im[NF - k] = -b; } }
+  im[0] = 0; im[NF / 2] = 0; fft(re, im, true);
+  const taps = new Array(N).fill(0); for (let m = 0; m < N; m++) taps[m] = re[((m - C) % NF + NF) % NF] * (meth === 'opt' ? 1 : firWin(Math.abs(m - C) / C, meth === 'opt' ? 'tukey' : meth, taper, beta));
+  const r = { key: 'gen:in:' + hash, c: taps, lin: bands.length + (f.xph !== false && I.length > 1 ? 1 : 0), bands: bands.length, xph: info };
+  inGenCache[hash] = r; return r;
+}
+function inFirSync(p) { // a computed input FIR: keep its taps in S.firData where the rest of the app (graphs, upload, XML) looks for them
+  if (!p || !inFirGen(p)) return; const r = genInFir(p), f = p.infir; S.firData[r.key] = r.c;
+  if (f.key !== r.key) Object.assign(f, { key: r.key, loaded: true, n: r.c.length, file: 'FusionMaster-input.txt' }); }
+{ const _r = renderAll; renderAll = function (...a) { if (S.model) S.model.presets.forEach(inFirSync); return _r.apply(this, a); }; }
+{ const _e = ampEncode; ampEncode = function (p, C) { inFirSync(p); return _e(p, C); }; }
+{ const _w = writeDoc; writeDoc = function (...a) { if (S.model) S.model.presets.forEach(inFirSync); return _w.apply(this, a); }; }
+
+// ---------- the switch (FIR view and setup assistant) ----------
+function splitSwitchHTML(p, C) { const m = firSplit(p), cap = splitCaps(C), lat = { iir: '0 ms', fir: show(firLatMs(p) || 8, 0) + ' ms', in: show((IN_TAPS >> 1) / S.fs * 1000, 0) + ' ms' };
+  const ico = { iir: '<svg viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 13h34" opacity=".5"/><path d="M8 8v10M20 8v10M32 8v10" opacity=".7"/></svg>',
+    fir: '<svg viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="10" height="18" rx="2"/><rect x="15" y="4" width="10" height="18" rx="2"/><rect x="27" y="4" width="10" height="18" rx="2"/></svg>',
+    in: '<svg viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="34" height="18" rx="2"/></svg>' };
+  const opt = (k, t, d, off) => `<button class="spo ${m === k ? 'on' : ''}" data-split="${k}" role="radio" aria-checked="${m === k}" ${off ? `disabled title="${_t('This amp does not report it')}"` : ''}>${ico[k]}<span><b>${t}</b><small>${d}</small></span><span class="lat">${lat[k]}</span></button>`;
+  return `<div class="spsw" role="radiogroup" aria-label="${_t('FIR split')}">${opt('iir', _t('IIR only'), _t('no FIR'))}${opt('fir', _t('Per way · 3 × 1500 taps'), _t('one FIR per output'), !cap.fir)}${opt('in', _t('Input · 1 × 4500 taps'), _t('one FIR before the IIR crossover'), !cap.in)}</div>`; }
+
+// the FIR view in 1 × 4500 mode: one row for the input FIR
+function inFirRowHTML(p) { const f = p.infir, gen = f.src === 'gen', g = gen ? genInFir(p) : { key: f.key, c: S.firData[f.key] || [] }, m = f.meth || 'tukey';
+  const src = `<span class="seg"><button class="sm ${gen ? 'on' : ''}" data-inf="gen">${_t('generated')}</button><button class="sm ${gen ? '' : 'on'}" data-inf="file">${_t('file')}</button></span>`;
+  const name = `<span class="tn"><i style="background:#e9edf1"></i><span><b>${_t('Input')}</b><small>${_t('before all ways · {n} taps', { n: IN_TAPS })}</small></span></span>`;
+  if (gen) { const meth = `<select class="dd" data-inf="meth" aria-label="${_t('Method')}">${Object.keys(FIR_METH_DESC).filter(k => k !== 'opt').map(k => `<option value="${k}" data-ico="w:${k}" data-desc="${esc(_t(FIR_METH_DESC[k]))}" ${k === m ? 'selected' : ''}>${esc(FIR_METHODS[k] || k)}</option>`).join('')}</select>`;
+    const par = m === 'kaiser' ? `<label class="fpar">β <input class="n" data-inf="beta" value="${show(f.beta || 8, 1)}" inputmode="decimal"></label>` : m === 'tukey' ? `<label class="fpar">${_t('Edge')} <input class="n" data-inf="taper" value="${show(f.taper || 0.3, 2)}" inputmode="decimal"></label>` : '<span class="muted">–</span>';
+    const what = [f.xph !== false ? _t('crossover phase') : '', g.bands ? _t('{n} master-EQ bands', { n: g.bands }) : ''].filter(Boolean).join(' + ') || _t('nothing yet');
+    return `<div class="ch frow" data-c="${S.ci}">${name}<span>${src}</span><span>${meth}</span><span>${par}</span><span class="facc"><b>${esc(what)}</b><small><button class="linkb" data-fq2eq>${_t('set in the master EQ')} →</button></small></span>${firPrCell(g.c.length && g.lin ? g : null)}<span class="fbt"><button class="sm ghost" data-inf="txt" title="${_t('Save coefficients as .txt')}">.txt</button></span></div>`; }
+  const ld = f.loaded && (S.firData[f.key] || []).length;
+  return `<div class="ch frow" data-c="${S.ci}">${name}<span>${src}</span><span class="fspan2">${ld ? `<span class="file" title="${esc(f.file)}">${esc(String(f.file || _t('unnamed')).split(/[\\/]/).pop())}</span>` : `<span class="warn">${_t('no file loaded')}</span>`}</span><span class="muted">${ld ? _t('{n} taps', { n: f.n }) : ''}</span><span class="muted">–</span>${firPrCell(ld ? { key: f.key, c: S.firData[f.key], lin: 1 } : null)}<span class="fbt"><button class="sm" data-inf="load">${ld ? _t('replace') : _t('load')}</button></span></div>`; }
+
+document.addEventListener('DOMContentLoaded', () => { const chans = $('#chans'); if (!chans) return;
+  chans.addEventListener('click', e => { if (!S.model) return; const p = S.model.presets[S.pi];
+    const sp = e.target.closest('[data-split]'); if (sp && !sp.disabled) { if (firSplit(p) !== sp.dataset.split) { setSplit(p, sp.dataset.split); commit(); renderAll(); toast(_t('Preset {n}: {m}', { n: p.index, m: sp.querySelector('b').textContent })); } return; }
+    if (e.target.closest('[data-fq2eq]')) { S.view.fq = 'eq'; uiSub('flt'); return; }
+    const b = e.target.closest('button[data-inf]'); if (!b) return; const f = inFirEnsure(p), a = b.dataset.inf;
+    if (a === 'gen' || a === 'file') { f.src = a; if (a === 'gen') { f.loaded = false; f.key = ''; setSplit(p, 'in'); } else { f.loaded = false; f.key = ''; f.n = 0; f.file = ''; } commit(); renderAll(); }
+    if (a === 'txt') { const g = genInFir(p); const a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([g.c.map(v => fmt(v)).join('\r\n')], { type: 'text/plain' })); a2.download = `Preset${p.index}-input-${IN_TAPS}.txt`; document.body.appendChild(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 1000); }
+    if (a === 'load') { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.txt,.csv,.frd'; inp.onchange = async () => { const fl = inp.files[0]; if (!fl) return;
+        try { const c = parseFIR(await fl.text()); if (!c.length) throw new Error(_t('No coefficients found')); if (c.length > IN_TAPS) throw new Error(_t('{n} taps – at most {m} are allowed', { n: c.length, m: IN_TAPS }));
+          const key = p.index + '/in#' + (++S.firSeq); S.firData[key] = c; Object.assign(f, { key, loaded: true, enabled: true, src: 'file', n: c.length, file: fl.name }); commit(); renderAll(); } catch (er) { toast(er.message, 1); } }; inp.click(); } });
+  chans.addEventListener('change', e => { const t = e.target, a = t.dataset && t.dataset.inf; if (!a || !S.model) return; const f = inFirEnsure(S.model.presets[S.pi]);
+    if (a === 'meth') f.meth = t.value; else if (a === 'taper') { const v = num(t.value); if (isFinite(v)) f.taper = Math.max(0.05, Math.min(1, v)); } else if (a === 'beta') { const v = num(t.value); if (isFinite(v)) f.beta = Math.max(2, Math.min(14, v)); }
+    commit(); renderAll(); }); });
+
+Object.assign(I18N_DE, {
+  'FIR split': 'FIR-Aufteilung', 'IIR only': 'Nur IIR', 'no FIR': 'keine FIR', 'Per way · 3 × 1500 taps': 'Pro Weg · 3 × 1500 Taps', 'one FIR per output': 'ein FIR je Ausgang',
+  'Input · 1 × 4500 taps': 'Eingang · 1 × 4500 Taps', 'one FIR before the IIR crossover': 'ein FIR vor der IIR-Weiche', 'This amp does not report it': 'Dieser Amp meldet das nicht',
+  'Input': 'Eingang', 'before all ways · {n} taps': 'vor allen Wegen · {n} Taps', 'crossover phase': 'Weichen-Phase', '{n} master-EQ bands': '{n} Master-EQ-Bänder', 'nothing yet': 'noch nichts',
+  'set in the master EQ': 'im Master-EQ festlegen', 'no file loaded': 'keine Datei geladen', 'Preset {n}: {m}': 'Preset {n}: {m}',
+  'applies to preset {n}': 'gilt für Preset {n}', 'LATENCY': 'LATENZ', 'From amp': 'Aus Amp', 'Latency of preset {n}': 'Latenz von Preset {n}'
+});
+Object.assign(I18N_EN, { 'IN_FIR_NOTE': 'Computed from the phase of the IIR crossover (the sum of the ways becomes linear-phase) and the master-EQ bands set to FIR there. 4500 taps resolve down to about 21 Hz. Latency around 24 ms.' });
+
+// ---------- master EQ: the home of the 4500-tap input FIR ----------
+function eqInFirBox(p) { const m = firSplit(p), f = p.infir;
+  if (m !== 'in') return `<div class="eqif off"><span>${_t('FIR bands in the master EQ come with the split “Input · 1 × 4500 taps”.')}</span><span class="sp"></span>${p.apptype === '1' ? `<small class="muted">${_t('this preset uses 3 × 1500 per way')}</small>` : `<button class="sm" data-eqsplit>${_t('switch preset {n} to it', { n: esc(p.index) })}</button>`}</div>`;
+  if (f.src !== 'gen') return `<div class="eqif"><b>${_t('Input FIR')}</b><span class="muted">${_t('from a file: {f}', { f: esc(String(f.file || '–').split(/[\\/]/).pop()) })}</span><span class="sp"></span><button class="sm" data-eqgo>${_t('FIR tab')} →</button></div>`;
+  const g = genInFir(p), pr = g.c.length && g.lin ? preRing(g.key, g.c).worst : null;
+  return `<div class="eqif"><b>${_t('Input FIR · 4500 taps')}</b>
+    <label class="cb"><input type="checkbox" data-eqx="xph" ${f.xph !== false ? 'checked' : ''}> ${_t('compensate the crossover phase')}</label>
+    <label class="cb"><input type="checkbox" data-eqx="meq" ${f.meq !== false ? 'checked' : ''}> ${_t('bands set to FIR below')}</label>
+    <span class="sp"></span>${g.xph ? `<small class="muted">${_t('phase corrected by up to {d}°', { d: Math.round(g.xph.dev) })}</small>` : ''}${pr ? `<small class="${prLevel(pr.r) === 'ok' ? 'ok' : prLevel(pr.r) === 'hint' ? 'wy' : 'warn'}">${_t('pre-ringing {p} of the threshold', { p: pct(pr.r) })}</small>` : ''}<button class="sm" data-eqgo>${_t('Windowing')} →</button></div>`; }
+document.addEventListener('DOMContentLoaded', () => { const el = document.getElementById('meq'); if (!el) return;
+  el.addEventListener('click', e => { if (!S.model) return; const p = S.model.presets[S.pi];
+    const b = e.target.closest('[data-eqfir]'); if (b && !b.disabled) { p.eq.bands[+b.dataset.eqfir].fir = b.dataset.v === '1'; commit(); renderAll(); return; }
+    if (e.target.closest('[data-eqsplit]')) { setSplit(p, 'in'); commit(); renderAll(); return; }
+    if (e.target.closest('[data-eqgo]')) uiSub('fir'); });
+  el.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.eqx || !S.model) return; const f = S.model.presets[S.pi].infir; f[t.dataset.eqx] = t.checked; commit(); renderAll(); }); });
+Object.assign(I18N_DE, {
+  'FIR bands in the master EQ come with the split “Input · 1 × 4500 taps”.': 'FIR-Bänder im Master-EQ gibt es mit der Aufteilung „Eingang · 1 × 4500 Taps“.',
+  'this preset uses 3 × 1500 per way': 'dieses Preset nutzt 3 × 1500 pro Weg', 'switch preset {n} to it': 'Preset {n} umstellen', 'from a file: {f}': 'aus Datei: {f}', 'FIR tab': 'Reiter FIR',
+  'Input FIR · 4500 taps': 'Eingangs-FIR · 4500 Taps', 'compensate the crossover phase': 'Weichen-Phase ausgleichen', 'bands set to FIR below': 'Bänder unten, die auf FIR stehen',
+  'phase corrected by up to {d}°': 'Phase um bis zu {d}° korrigiert', 'pre-ringing {p} of the threshold': 'Pre-Ringing {p} der Schwelle', 'Windowing': 'Fensterung',
+  'as a biquad in the amp': 'als Biquad im Amp', 'linear phase in the 4500-tap input FIR': 'linearphasig im 4500-Tap-Eingangs-FIR',
+  'only with the split “per way · 3 × 1500” (tab FIR)': 'nur mit der Aufteilung „pro Weg · 3 × 1500“ (Reiter FIR)'
+});
 
 // ================= System: every connected speaker as one system =================
 // Speakers of the same model share one tuning (a speaker group in ws.js). What belongs to each single speaker (instance):
@@ -7663,7 +7855,7 @@ const suGroups = () => WS.list.filter(w => w.members.length && !(w.members.lengt
 function suHTML() {
   const s = SU, C = s.C, n = SU_MODELS[s.model] || 0, W = suWays(), st = (k, l) => { const on = k === s.step && !s.done, ok = k < s.step || s.done;
     return `${k > 1 ? '<i class="suln"></i>' : ''}<button class="sustp ${on ? 'on' : ok ? 'ok' : ''}" data-su="go" data-v="${k}"><span>${ok ? '✓' : k}</span>${_t(l)}</button>`; };
-  const head = `<div class="suh"><span class="muted">${_t('Set up new amp')}</span><span class="sp"></span>${st(1, 'Model')}${st(2, 'Outputs')}${st(3, 'Speaker')}<span class="sp"></span><button class="ghost sux" data-su="later" aria-label="${_t('Close')}">×</button></div>`;
+  const head = `<div class="suh"><span class="muted">${_t('Set up new amp')}</span><span class="sp"></span>${st(1, 'Model')}${st(2, 'Outputs')}${st(3, 'FIR')}${st(4, 'Speaker')}<span class="sp"></span><button class="ghost sux" data-su="later" aria-label="${_t('Close')}">×</button></div>`;
   const dev = `<div class="sudev"><span>${_t('Device')} <b class="mono">…${esc(serOf(C).slice(-4))}</b></span><span>${_t('reports')} <b class="mono">${esc(C.info.model || '?')}</b></span>${C.info.caps ? `<span>Firmware <b class="mono">${esc(C.info.caps.fw)}</b></span>` : ''}<span class="sp"></span><span>${_t('no Fusion Master data in the amp')}</span></div>`;
   let body = '', can = true, next = '';
   if (s.done) {
@@ -7688,7 +7880,14 @@ function suHTML() {
         <div class="su2r"><div class="susug">${_t('Suggestion:')} ${sug}</div>${rows}</div></div>
       ${n >= 2 ? `<div class="subridge" aria-disabled="true"><span class="sw"><i></i></span><span><b>${_t('Bridge outputs 1 + 2 (BTL)')}</b><small>${_t('not available yet – the bytes for bridged mode are not known')}</small></span></div>` : ''}
       <div class="suwarn">⚠ <span><b>${_t('Bridged mode')}</b> – ${_t('SU_BRIDGE_NOTE')}</span></div>`;
-    can = W.length > 0; next = _t('Next: speaker →');
+    can = W.length > 0; next = _t('Next: FIR →');
+  } else if (s.step === 3) {
+    if (!s.fir) s.fir = 'fir'; const cap = typeof splitCaps === 'function' ? splitCaps(C) : { fir: true, in: true }, lat = { iir: '0 ms', fir: '8 ms', in: '24 ms' };
+    const opt = (k, t, d, off) => `<button class="sufir ${s.fir === k ? 'on' : ''}" data-su="fir" data-v="${k}" role="radio" aria-checked="${s.fir === k}" ${off ? 'disabled' : ''}><i class="surad">${s.fir === k ? '✓' : ''}</i><span><b>${t} <span class="lat">${lat[k]}</span></b><small>${d}</small></span></button>`;
+    body = `<div class="sut"><b>${_t('How should the amp use its FIR taps?')}</b><p>${_t('SU_FIR_NOTE')}</p></div>
+      <div class="sufirs">${opt('iir', _t('IIR only'), _t('Classic crossover, no latency. Good for live use and video.'))}${opt('fir', _t('Per way · 3 × 1500 taps'), _t('Every output has its own FIR: linear-phase crossovers and phase EQ per driver. Recommended for multi-way speakers.'), !cap.fir)}${opt('in', _t('Input · 1 × 4500 taps'), _t('One long FIR before the IIR crossover, for the whole speaker. Finer in the bass, but no linear-phase crossover per way.'), !cap.in)}</div>
+      <div class="sunote">ⓘ ${C.info.caps ? _t('The amp reports {i} taps at the input and {o} at the outputs. What it cannot do is greyed out.', { i: C.info.caps.inTaps || 0, o: (C.info.caps.taps || []).join(' / ') }) : _t('The amp did not report its taps – all options are offered.')}</div>`;
+    can = !!s.fir; next = _t('Next: speaker →');
   } else {
     const gs = suGroups(), own = wsOf(serOf(C)), fit = gs.filter(w => w === own || !suGroupWays(w) || suGroupWays(w) === W.length), no = gs.filter(w => !fit.includes(w)); // staying in its own group is always possible
     if (s.grp !== 'new' && !fit.some(w => w.id === s.grp)) s.grp = 'new';
@@ -7703,11 +7902,12 @@ function suHTML() {
         ${no.map(w => opt(w.id, esc(w.name || wsLabel(w)), _t('does not fit – {n} ways', { n: suGroupWays(w) }), '', true)).join('')}</div>
       <dl class="susum"><dt>Amp</dt><dd>${esc(s.dsp ? _t('DSP3-213 on its own') : s.model)}${s.own ? '' : ' (' + _t('with DSP3-213 OEM') + ')'} · …${esc(serOf(C).slice(-4))}</dd>
         <dt>${_t('Ways')}</dt><dd class="suchips">${W.map(w => `<span class="suchip"><i style="background:${w.d[3]}"></i>${esc(w.name)} · ${_t('Output {n}', { n: w.i + 1 })}${s.chassis[w.i] ? ' · ' + esc(s.chassis[w.i]) : ''}</span>`).join('')}</dd>
+        <dt>FIR</dt><dd>${esc({ iir: _t('IIR only'), fir: _t('Per way · 3 × 1500 taps'), in: _t('Input · 1 × 4500 taps') }[s.fir || 'fir'])}${s.grp === 'new' ? '' : ' · ' + _t('only for a new group – an existing group keeps its presets')}</dd>
         <dt>${_t('Speaker')}</dt><dd>${esc(s.spk || '–')}</dd><dt>${_t('Group')}</dt><dd>${s.grp === 'new' ? _t('new:') + ' ' + esc(gname || '–') : esc((WS.list.find(w => w.id === s.grp) || {}).name || '')} · ${esc(suRoleName(s.role))}</dd>
         <dt>${_t('Then')}</dt><dd>${_t('SU_THEN')}</dd></dl>`;
     can = !!s.spk.trim(); next = _t('Done');
   }
-  const foot = s.done ? _t('Everything can be changed later under “Amps & levels”.') : s.step === 1 ? _t('Nothing is written to the amp, no sound is played.') : s.step === 2 ? `${esc(s.model)} · ${n === 1 ? _t('1 output') : _t('{n} outputs', { n })} · ${W.length === 1 ? _t('1 way connected') : _t('{n} ways connected', { n: W.length })}` : _t('Everything can be changed later under “Amps & levels”.');
+  const foot = s.done ? _t('Everything can be changed later under “Amps & levels”.') : s.step === 1 ? _t('Nothing is written to the amp, no sound is played.') : s.step === 3 ? _t('Applies to all three presets; later per preset in the FIR tab.') : s.step === 2 ? `${esc(s.model)} · ${n === 1 ? _t('1 output') : _t('{n} outputs', { n })} · ${W.length === 1 ? _t('1 way connected') : _t('{n} ways connected', { n: W.length })}` : _t('Everything can be changed later under “Amps & levels”.');
   return `<div class="dlg sudlg" role="dialog" aria-label="${_t('Set up new amp')}">${head}<div class="sub">${body}</div>
     <div class="suf"><small class="muted">${foot}</small><span class="sp"></span>${s.done ? '' : `<button data-su="back">${s.step === 1 ? _t('Later') : '← ' + _t('Back')}</button>`}<button class="pri" data-su="${s.done ? 'close' : 'next'}" ${can || s.done ? '' : 'disabled'}>${s.done ? _t('Close') : next}</button></div></div>`;
 }
@@ -7717,14 +7917,15 @@ function suRender() {
   if (keep) { const x = el.querySelector(`[data-su="${keep[0]}"]${keep[1] != null ? `[data-k="${keep[1]}"]` : ''}`); if (x && x.tagName === 'INPUT') { x.focus(); try { x.setSelectionRange(keep[2], keep[2]); } catch (e) {} } }
   el.onclick = e => { const b = e.target.closest('[data-su]'); if (!b || b.disabled || b.tagName === 'INPUT') return; const a = b.dataset.su, v = b.dataset.v, s = SU;
     if (a === 'later' || a === 'close') { suClose(); return; }
-    if (a === 'go') { const k = +v; if (k < s.step || (k === 2 && s.model) || (k === 3 && s.model && suWays().length)) { s.step = k; s.done = false; } }
+    if (a === 'go') { const k = +v; if (k < s.step || (k === 2 && s.model) || (k >= 3 && s.model && suWays().length && (k === 3 || s.fir))) { s.step = k; s.done = false; } }
     if (a === 'model' && !s.own) { suSetModel(v); s.dsp = v === 'DSP3-213'; }
     if (a === 'sugg') { const L = SU_SUGG[SU_MODELS[s.model]]; if (L && L[+v]) s.roles = L[+v][1].slice(); }
     if (a === 'role') s.roles[+b.dataset.k] = v;
     if (a === 'grp') s.grp = v;
     if (a === 'srole') s.role = v;
     if (a === 'back') { if (s.step === 1) { suClose(); return; } s.step--; }
-    if (a === 'next') { if (s.step < 3) s.step++; else { suFinish(); return; } }
+    if (a === 'fir') s.fir = v;
+    if (a === 'next') { if (s.step < 4) s.step++; else { suFinish(); return; } }
     suRender(); };
   el.oninput = e => { const t = e.target, a = t.dataset && t.dataset.su; if (!a) return;
     if (a === 'drv') SU.chassis[+t.dataset.k] = t.value; if (a === 'spk') SU.spk = t.value; if (a === 'gname') SU.grpName = t.value;
@@ -7754,6 +7955,7 @@ function suFinish() {
   // 3. a new group takes the way names into its editor presets (an existing group keeps its own)
   if (G) { wsSelectAmp(C, true);
     if (s.grp === 'new' && S.model) { S.model.presets.forEach(p => p.channels.forEach(ch => { const w = W.find(x => x.i === +ch.group - 1); if (w) ch.name = w.name; }));
+      if (typeof setSplit === 'function' && s.fir) S.model.presets.forEach(p => setSplit(p, s.fir));
       S.committed = JSON.stringify(S.model); } }
   s.done = true; s.doneTitle = _t('{a} set up: {s} · {g} · {r}', { a: s.model, s: m.spk, g: G ? (G.name || wsLabel(G)) : '', r: suRoleName(s.role) });
   if (S.model) autosave();
@@ -7770,6 +7972,19 @@ function suRolePick(G, C) { // taken roles of the chosen group are shown, but st
   const taken = {}; if (G) G.members.forEach(x => { if (x === serOf(C)) return; const r = metaOf(x).role; if (r && r !== '–') taken[r] = (taken[r] || 0) + 1; });
   return `<span class="supos">${SU_POS.map(([h, rs]) => `<span class="suposg">${h ? `<small>${_t(h)}</small>` : '<small>&nbsp;</small>'}<span class="seg">${rs.map(([k, l]) =>
     `<button class="sm ${SU.role === k ? 'on' : ''} ${taken[k] ? 'taken' : ''}" data-su="srole" data-v="${k}" title="${esc(_t(l))}${taken[k] ? ' · ' + _t('already in this group') : ''}">${k === 'Mono' ? _t('Mono') : k}</button>`).join('')}</span></span>`).join('')}</span>`; }
+
+Object.assign(I18N_DE, {
+  'FIR': 'FIR', 'Next: FIR →': 'Weiter: FIR →', 'How should the amp use its FIR taps?': 'Wie soll der Amp seine FIR-Taps nutzen?',
+  'SU_FIR_NOTE': 'Gilt als Vorgabe für alle drei Presets. Später pro Preset im Reiter FIR änderbar.',
+  'Classic crossover, no latency. Good for live use and video.': 'Klassische Weiche, keine Latenz. Gut für Live und Video.',
+  'Every output has its own FIR: linear-phase crossovers and phase EQ per driver. Recommended for multi-way speakers.': 'Jeder Ausgang hat sein eigenes FIR: linearphasige Weichen und Phase-EQ je Chassis. Empfohlen für Mehrwege-Lautsprecher.',
+  'One long FIR before the IIR crossover, for the whole speaker. Finer in the bass, but no linear-phase crossover per way.': 'Ein langes FIR vor der IIR-Weiche, für den ganzen Lautsprecher. Feiner im Bass, aber keine linearphasige Weiche je Weg.',
+  'The amp reports {i} taps at the input and {o} at the outputs. What it cannot do is greyed out.': 'Der Amp meldet {i} Taps am Eingang und {o} an den Ausgängen. Was er nicht kann, ist ausgegraut.',
+  'The amp did not report its taps – all options are offered.': 'Der Amp hat seine Taps nicht gemeldet – alle Varianten stehen zur Wahl.',
+  'Applies to all three presets; later per preset in the FIR tab.': 'Gilt für alle drei Presets; später pro Preset im Reiter FIR.',
+  'only for a new group – an existing group keeps its presets': 'nur bei neuer Gruppe – eine vorhandene Gruppe behält ihre Presets'
+});
+Object.assign(I18N_EN, { 'SU_FIR_NOTE': 'Default for all three presets. Can be changed per preset later in the FIR tab.' });
 
 // ---------- app shell: sidebar with speakers, grouped toolbar, speaker head, view tabs, status bar ----------
 // The modules (editor, drivers, amp strip, amp tab) keep their own rendering; this file only places them in one frame.
@@ -7829,10 +8044,15 @@ function uiBuild() {
 
 const UI_VIEWS = [['w', 'Crossover'], ['d', 'Planning'], ['p', 'System'], ['a', 'Diagnostics']];
 const UI_SUBS = [['flt', 'Frequency', 'Amplitude & phase, corrections'], ['xo', 'Crossover', 'Transitions, slope, Q'], ['time', 'Time', 'Delays, phase EQ & impulse'], ['fir', 'FIR', 'Windowing & pre-ringing'], ['lim', 'Limiter', 'Level & headroom']];
+const UI_SUB_ICO = {
+  flt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 16c2.5 0 3.5-7 6.5-7s3.5 5 6 5 3-4 6.5-4"/><path d="M2.5 20.5h19" opacity=".45"/></svg>',
+  xo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 7h5c3 0 4.5 10 9 10h5"/><path d="M2.5 17h5c3 0 4.5-10 9-10h5"/></svg>',
+  time: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 15h6l1.5-9 2 14 1.5-5h8"/></svg>',
+  fir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 14h19" opacity=".45"/><path d="M4 14v-1M7.5 14v1.5M12 14V4.5M16.5 14v1.5M20 14v-1"/><circle cx="12" cy="4.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="7.5" cy="15.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="15.5" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  lim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 18 13 8h8"/><path d="M3 8h18" stroke-dasharray="2 3" opacity=".55"/></svg>' };
 function uiSubNav() {
   const n = $('#xoNav'); if (!n || !S.model) return; const sub = S.view.sub || 'flt', p = S.model.presets[S.pi];
-  n.innerHTML = `<div class="subsw" role="tablist" aria-label="${_t('Crossover view')}">${UI_SUBS.map(([k, l, d]) => `<button role="tab" class="${sub === k ? 'on' : ''}" aria-selected="${sub === k}" data-sub="${k}"><b>${_t(l)}</b><small>${_t(d)}</small></button>`).join('')}</div>
-    <span class="sp"></span><span class="muted xnavi">Preset ${esc(p.index)} · ${p.apptype === '1' ? _t('FIR mode') + ' · ' + _t('latency {t} ms', { t: show(firLatMs(p), 1) }) : _t('IIR mode')}</span>`;
+  n.innerHTML = `<div class="subsw" role="tablist" aria-label="${_t('Crossover view')}">${UI_SUBS.map(([k, l, d]) => `<button role="tab" class="${sub === k ? 'on' : ''}" aria-selected="${sub === k}" data-sub="${k}">${UI_SUB_ICO[k] || ''}<span><b>${_t(l)}</b><small>${_t(d)}</small></span></button>`).join('')}</div>`;
   n.onclick = e => { const b = e.target.closest('[data-sub]'); if (b) uiSub(b.dataset.sub); };
 }
 function uiSub(s) { if (!S.model) return; S.view.sub = s; const vm = v => { const b = $(`#vMode [data-v="${v}"]`); if (b) b.click(); };
@@ -7899,12 +8119,16 @@ function uiHead() {
   const name = (w && wsSpkName(w)) || (S.model ? (S.fileName || '').replace(/\.(xml|json)$/i, '') : '') || _t('Fusion Master');
   const roles = w && typeof wsRoles === 'function' ? wsRoles(w).join(' + ') : '';
   let tabs = $('#tabs');
+  { const fa = $('#bFromAmp'); if (fa && el.contains(fa)) $('#app .bar').append(fa); } // keep the button alive across the rebuild below
   el.innerHTML = `<h1>${esc(name)}</h1>${a.length > 1 ? `<span class="chip">${esc(roles)} ${_t('linked')}</span>` : a.length ? `<span class="chip">${esc(ampModule(a[0]))}</span>` : ''}<span class="sp"></span><span class="hpre" id="hpre"></span>`;
-  if (S.model && tabs && UI.view !== 'd') { $('#hpre').append(Object.assign(document.createElement('span'), { className: 'muted', textContent: _t('Preset') }), tabs);
+  if (S.model && tabs && UI.view !== 'd') { $('#hpre').append(tabs);
     const p = S.model.presets[S.pi], L = typeof sysLive === 'function' ? sysLive() : a, run = L.length && L.every(M => M.st.preset === +p.index);
     const act = document.createElement('button'); act.textContent = _t('Activate'); act.title = _t('Switch the active preset on every amp of the system at once'); act.disabled = !L.length || run || WS.busy;
     act.onclick = () => { if (typeof sysSwitch === 'function') { SYS.sel = +p.index; sysSwitch(+p.index).then(() => { if (SYS.sw && !SYS.sw.ok) { toast(SYS.sw.txt, 1); } }); } else wsSwitchPreset(+p.index); }; const cpy = document.createElement('button'); cpy.textContent = _t('Copy …'); cpy.onclick = () => wsCopyOpen();
-    $('#hpre').append(act, cpy);
+    act.className = 'hbtn'; act.innerHTML = `<svg viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" fill="currentColor"/></svg>${_t('Activate')}`; cpy.className = 'hbtn cpy'; cpy.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.8C3 3.3 3.3 3 3.8 3h6.7"/></svg>${_t('Copy …')}`;
+    const lat = document.createElement('span'); lat.className = 'hlat'; const lm = typeof splitLatMs === 'function' ? splitLatMs(p) : 0; lat.title = _t('Latency of preset {n}', { n: p.index }); lat.innerHTML = `<small>${_t('LATENCY')}</small><b class="mono">${show(lm, 1)} ms</b>`;
+    const fa = $('#bFromAmp'); if (fa) { fa.className = 'hbtn'; fa.hidden = !AMP.dev; fa.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M3 13.5h10"/></svg>${_t('From amp')}`; }
+    $('#hpre').append(lat, Object.assign(document.createElement('i'), { className: 'hsep' }), act, cpy); if (fa) $('#hpre').append(fa);
     // mark the preset that runs in the amps
     $$('#tabs [data-p]').forEach(t => { const idx = S.model.presets[+t.dataset.p] && +S.model.presets[+t.dataset.p].index; t.classList.toggle('running', !!a.length && a.every(M => M.st.preset === idx)); });
   } else if (tabs && !$('#app .bar #tabs')) $('#app .bar').prepend(tabs);

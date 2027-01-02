@@ -903,9 +903,11 @@ async function ampImport(C, n, fresh, quiet) {
   if (C.dly) { const o = 4 + 12 * (n - 1); p.gdelay = Math.round((C.dly[o] | C.dly[o + 1] << 8) * 1e6 / fs); }
   p.apptype = isFir ? '1' : '0'; if (P.fpe) { if (P.fpe.pn) p.name = String(P.fpe.pn).slice(0, 20); if (Array.isArray(P.fpe.xu)) p.unl = P.fpe.xu.filter(x => typeof x === 'string'); } autoLink(p);
   if (P.fpe && Array.isArray(P.fpe.cn)) p.channels.forEach(ch => { const k = +ch.group - 1, nm = P.fpe.cn[k]; if (nm && /^Out \d$/.test(ch.name)) ch.name = String(nm).slice(0, 31); }); // neutral layout: take the way names stored in the amp
-  if (p.infir) { if (!isFir && P.inFir && P.inFir.ok) { const key = p.index + '/in#' + (++S.firSeq); S.firData[key] = P.inFir.c.slice(); Object.assign(p.infir, { key, loaded: true, enabled: P.inFir.on, n: 4500, file: P.inFir.name || 'Amp_Input.txt' }); }
+  if (!p.infir && P.inFir && typeof inFirEnsure === 'function') inFirEnsure(p);
+  const keepGen = p.infir && P.inFir && P.inFir.ok && typeof inFirGen === 'function' && inFirGen(p) && (() => { const g = genInFir(p).c; return g.length === P.inFir.c.length && g.every((v, i) => Math.abs(v - P.inFir.c[i]) < 1e-6); })(); // our computed FIR came back: stay 'computed'
+  if (p.infir && !keepGen) { if (!isFir && P.inFir && P.inFir.ok) { const key = p.index + '/in#' + (++S.firSeq); S.firData[key] = P.inFir.c.slice(); Object.assign(p.infir, { src: 'file', key, loaded: true, enabled: P.inFir.on, n: 4500, file: P.inFir.name || 'Amp_Input.txt' }); }
     else Object.assign(p.infir, { loaded: false, enabled: false, file: '', n: 0 }); }
-  else if (P.inFir) warn.push(_t("slot {n} has an input FIR but the loaded config has no input-FIR object – it isn't taken over", { n }));
+  else if (P.inFir && !keepGen) warn.push(_t("slot {n} has an input FIR but the loaded config has no input-FIR object – it isn't taken over", { n }));
   if (P.inFir && !P.inFir.ok) warn.push(_t('input FIR in slot {n}: checksum mismatch', { n }));
   const ad = isFir ? firAutoAll(S.model, (pp, cc) => pp === p) : []; 
   S.pi = S.model.presets.indexOf(p); commit(); renderAll();
@@ -950,7 +952,7 @@ async function ampActiveToEditor(C) {
 }
 
 function updEdAmpBtn() { const b = document.getElementById('bFromAmp'); if (!b) return; const c = !!AMP.dev; b.hidden = !c;
-  if (c && S.model) { const p = S.model.presets[S.pi]; b.textContent = `↓ ${_t('Preset {n} from {a}', { n: p.index, a: ampNameOf(AMP) || 'Amp' })}`; b.title = _t('Read slot {n} from “{a}” into this preset (Ctrl+Z undoes it)', { n: p.index, a: ampNameOf(AMP) || AMP.info.serial }); } }
+  if (c && S.model) { const p = S.model.presets[S.pi]; b.className = 'hbtn'; b.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M3 13.5h10"/></svg>${_t('From amp')}`; b.title = _t('Read slot {n} from “{a}” into this preset (Ctrl+Z undoes it)', { n: p.index, a: ampNameOf(AMP) || AMP.info.serial }); } }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#tabs')) setTimeout(updEdAmpBtn, 0); });
 
 // outputs as the setup assistant recorded them: [{ d: driver name, w: role }] – compact, empty entries as null

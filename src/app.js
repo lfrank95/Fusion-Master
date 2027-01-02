@@ -537,10 +537,11 @@ function renderEq() {
   const el = $('#meq'); if (!el || !S.model) return; const p = S.model.presets[S.pi], q = p.eq;
   if (!q) { el.innerHTML = `<p class="muted">${_t('No master EQ in this file.')}</p>`; return; }
   el.innerHTML = `<div class="bar"><label class="lg"><input type="checkbox" data-eqon ${q.on ? 'checked' : ''}>${_t('active in preset {n}', { n: esc(p.index) })}</label><span class="muted">${_t('acts on all ways, before the crossover')}</span></div>
-  <table class="bq eqt"><thead><tr><th>#</th><th></th><th>${_t('Type')}</th><th>f / Hz</th><th>Gain</th><th>Q</th></tr></thead><tbody>
+  ${typeof eqInFirBox === 'function' ? eqInFirBox(p) : ''}
+  <table class="bq eqt"><thead><tr><th>#</th><th></th><th>${_t('Type')}</th><th>f / Hz</th><th>Gain</th><th>Q</th>${typeof inFirGen === 'function' && inFirGen(p) ? `<th>${_t('Implementation')}</th>` : ''}</tr></thead><tbody>
   ${q.bands.map((b, j) => { const known = EQ_TYPES[b.type] != null; return `<tr class="${b.enabled && q.on && b.gain !== 0 ? '' : 'off'}"><td>${j + 1}</td><td><input type="checkbox" data-eq="${j}" data-k="enabled" ${b.enabled ? 'checked' : ''}></td>
     <td class="muted">${known ? EQ_TYPES[b.type] : _t('type {t} (unchanged)', { t: b.type })}</td>
-    <td><input class="n" data-eq="${j}" data-k="f" value="${fShow(b.f)}" ${known ? '' : 'disabled'}></td><td><input class="n" data-eq="${j}" data-k="gain" value="${show(b.gain, 1)}" ${known ? '' : 'disabled'}></td><td><input class="n" data-eq="${j}" data-k="q" value="${show(b.q, 3)}" ${known ? '' : 'disabled'}></td></tr>`; }).join('')}</tbody></table>
+    <td><input class="n" data-eq="${j}" data-k="f" value="${fShow(b.f)}" ${known ? '' : 'disabled'}></td><td><input class="n" data-eq="${j}" data-k="gain" value="${show(b.gain, 1)}" ${known ? '' : 'disabled'}></td><td><input class="n" data-eq="${j}" data-k="q" value="${show(b.q, 3)}" ${known ? '' : 'disabled'}></td>${typeof inFirGen === 'function' && inFirGen(p) ? `<td><span class="seg iseg"><button class="sm ${b.fir ? '' : 'on'}" data-eqfir="${j}" data-v="0" title="${_t('as a biquad in the amp')}">IIR</button><button class="sm ${b.fir ? 'on fir' : ''}" data-eqfir="${j}" data-v="1" ${known ? '' : 'disabled'} title="${_t('linear phase in the 4500-tap input FIR')}">FIR</button></span></td>` : ''}</tr>`; }).join('')}</tbody></table>
   <p class="muted">${_t('EQ_NOTE')}</p>`;
 }
 function eqSet(j, key, raw) {
@@ -897,7 +898,7 @@ function renderAll() {
   if (typeof wsStripRender === 'function') { clearTimeout(S._wsT); S._wsT = setTimeout(wsStripRender, 60); } // amp strip: refresh per-preset state
   const m = S.model;
   $('#tabs').innerHTML = m.presets.map((p, i) => { const pend = pnPending(p);
-    return `<button class="tab ${i === S.pi ? 'on' : ''} ${pend ? 'pnp' : ''}" data-p="${i}" title="${_t('Double-click to rename')}">${p.name ? `${p.index} <b class="pnm">${esc(p.name)}</b>` : 'Preset ' + p.index}<small>${p.apptype === '1' ? 'FIR' : inFirOn(p) ? 'IIR+' + _t('in-FIR') : 'IIR'}</small>${pend ? `<i class="pnd" data-tipt="${_t('Name not in the amp yet')}" data-tip="${_t('It goes into the FPE data with the next upload of this preset.')}"></i>` : ''}</button>`; }).join('');
+    return `<button class="tab ${i === S.pi ? 'on' : ''} ${pend ? 'pnp' : ''}" data-p="${i}" title="${_t('Double-click to rename')}"><span class="tl1">Preset ${esc(p.index)}</span><small>${typeof firSplit === 'function' ? { fir: 'FIR 3×1500', in: 'FIR 1×4500', iir: 'IIR' }[firSplit(p)] : p.apptype === '1' ? 'FIR' : 'IIR'}${p.name ? ` · „<b class="pnm">${esc(p.name)}</b>“` : ''}</small>${pend ? `<i class="pnd" data-tipt="${_t('Name not in the amp yet')}" data-tip="${_t('It goes into the FPE data with the next upload of this preset.')}"></i>` : ''}</button>`; }).join('');
   renderInFir(m.presets[S.pi]);
   const p = m.presets[S.pi];
   $('#gdelay').value = show(p.gdelay / 1000, 3);
@@ -984,8 +985,8 @@ function prBadge(g) {
 function updFirRows() { const p = S.model.presets[S.pi]; $$('.ch').forEach(sec => { const ch = p.channels[+sec.dataset.c], el = $('.firrow', sec); if (ch && el) el.innerHTML = firRowHTML(p, ch); }); renderReport(); renderAssist(); renderBaf(); renderTiming(); renderLim();
   $$('.ch em').forEach(em => { const ch = p.channels[+em.closest('.ch').dataset.c]; em.textContent = `${show(ch.delay * 0.0343, 1)} cm · ${Math.round(ch.delay * S.fs / 1e6)} smp`; });
   $$('.ch [data-k="delay"]').forEach(inp => { if (inp !== document.activeElement) inp.value = show(p.channels[+inp.closest('.ch').dataset.c].delay / 1000, 3); }); }
-function ifBtn(b, i, dis) { const on = S.model.presets[S.pi].apptype === '1' && b.lin, act = dis ? '' : `data-act="lin" data-b="${i}"`;
-  return `<span class="seg iseg"><button class="sm ${on ? '' : 'on'}" ${on ? act : ''} ${dis ? 'disabled' : ''} title="${_t('minimum phase · no latency')}">IIR</button><button class="sm ${on ? 'on fir' : ''}" ${on ? '' : act} ${dis ? 'disabled' : ''} title="${_t('linear phase in the FIR · check pre-ringing')}">FIR</button></span>`; }
+function ifBtn(b, i, dis) { const p0 = S.model.presets[S.pi], inm = typeof firSplit === 'function' && firSplit(p0) === 'in'; dis = dis || inm; const on = p0.apptype === '1' && b.lin, act = dis ? '' : `data-act="lin" data-b="${i}"`;
+  return `<span class="seg iseg"><button class="sm ${on ? '' : 'on'}" ${on ? act : ''} ${dis ? 'disabled' : ''} title="${_t('minimum phase · no latency')}">IIR</button><button class="sm ${on ? 'on fir' : ''}" ${on ? '' : act} ${dis ? 'disabled' : ''} title="${inm ? _t('only with the split “per way · 3 × 1500” (tab FIR)') : _t('linear phase in the FIR · check pre-ringing')}">FIR</button></span>`; }
 function linkInfo(b) { const p = S.model.presets[S.pi]; return partners(p, b).map(m => `${p.channels[m.k].name} #${m.i + 1}`).join(', '); }
 function bqRow(b, i, lc) {
   if (b.type === 'xoChild') return `<tr class="child" data-row="${i}"><td>${i + 1}</td><td></td><td colspan="${lc ? 5 : 4}" class="muted">↳ ${_t('part of the crossover above')}</td></tr>`;
