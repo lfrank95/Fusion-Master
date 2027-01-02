@@ -629,6 +629,24 @@ section.ch.sel.flt.tl{border-top-left-radius:0}section.ch.sel.flt.tr{border-top-
 .sufir>span{display:flex;flex-direction:column;gap:3px}.sufir b{color:var(--tx);font-weight:600}.sufir small{font-size:12px;line-height:1.4}
 .sufir .lat{font-family:var(--mono);font-size:11px;font-weight:400;border:1px solid var(--ln);border-radius:999px;padding:1px 7px;margin-left:6px;color:#c3ccd5}
 .sunote{margin-top:10px;padding:9px 12px;border-radius:8px;background:#11161c;color:var(--mu);font-size:12px}
+.xc.xf{position:relative}.xc.xf>.wb{position:absolute;left:6px;top:50%;transform:translateY(-50%);margin:0;z-index:1}.xc.xf:has(>.wb) .n{padding-left:26px}
+
+/* ---- no wrapping that breaks rows ---- */
+.tiles{grid-template-columns:auto repeat(4,minmax(0,1fr)) auto}
+.tile{min-width:0}.tile small,.tile b,.tlab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tile b small{font-size:12px;color:var(--mu)}
+.tbtn{display:flex;flex-direction:column;gap:6px}.tbtn button{white-space:nowrap}
+.xstrip{flex-wrap:nowrap;overflow:hidden}.xstrip>*{flex:none}.xstrip .xln{flex:1 1 8px;min-width:6px}.xchip,.xway{white-space:nowrap}
+@media (max-width:1320px){.xstrip .xchip small{display:none}.xstrip .xlab{display:none}.gtools label.field>span[data-i18n]{display:none}.gtools select{max-width:130px}}
+.gtools{flex-wrap:nowrap;min-width:0}.gtools>*{flex:none}.gtools #legend{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;min-width:0;flex:0 1 auto;scrollbar-width:none}.gtools #legend::-webkit-scrollbar{display:none}.gtools .lg,.gtools button,.gtools label{white-space:nowrap}
+.xr .xsel b,.xr .xsel small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.xr .xlab2{min-width:0}.xr .xlab2 span{min-width:0;overflow:hidden}
+
+.adds>*{white-space:nowrap;flex:none}.adds .slots{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ltab .lr{grid-template-columns:130px minmax(170px,250px) 96px 90px 96px 96px 80px minmax(0,1fr)}.ltab .lr>*{min-width:0;white-space:nowrap}.ltab .lr>*:last-child{overflow:hidden;text-overflow:ellipsis}.ltab .lres b,.ltab .lres span,.ltab .lres small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1320px){
+ .fltw{flex-direction:column}.fltl{padding-right:0}.insp{width:auto;border-left:0;border-top:1px solid var(--ln);padding:12px 0 0;margin-top:10px}
+ .wch small{display:none}.wcf{gap:6px}.wcf .n{width:54px}.wcf label{gap:4px}.wcf .pol{padding:3px 6px}
+ .ltab .lr{grid-template-columns:118px minmax(140px,1fr) 84px 78px 88px 88px 62px minmax(0,.8fr);column-gap:8px}.ltab .lr>*:nth-child(8){overflow:hidden;text-overflow:ellipsis}
+}
 </style>
 </head>
 <body>
@@ -6722,12 +6740,12 @@ function xoTilesHTML(p, M, ti) { // values of the selected transition
   const mx = k => (S.refs[p.index] && S.refs[p.index].ch[p.channels[k].group] ? S.refs[p.index].ch[p.channels[k].group].bqs.length : 15);
   const gap = Math.abs(st.oct) < 0.02 ? _t('symmetric') : st.oct > 0 ? _t('gap {o} oct', { o: show(st.oct, 2) }) : _t('overlap {o} oct', { o: show(-st.oct, 2) });
   const sum = st.sum - st.lvl, ph = Math.abs(st.ph);
-  const tile = (lab, val, cls) => `<div class="tile"><small>${lab}</small><b class="mono ${cls || ''}">${val}</b></div>`;
+  const tile = (lab, val, cls) => `<div class="tile" title="${lab}"><small>${lab}</small><b class="mono ${cls || ''}">${val}</b></div>`;
   return `<div class="tiles"><div class="tlab">${esc(A.name)} ↔ ${esc(B.name)}</div>
     ${tile(_t('Distance'), gap, Math.abs(st.oct) < 0.02 ? '' : 'hint')}
     ${tile(_t('Sum at the transition'), (sum >= 0 ? '+' : '−') + show(Math.abs(sum), 1) + ' dB', Math.abs(sum) > 3 ? 'warn' : Math.abs(sum) > 1.5 ? 'hint' : 'ok')}
     ${tile(_t('Phase difference at fc'), show(st.ph, 0) + '°', ph > 60 ? 'warn' : ph > 30 ? 'hint' : 'ok')}
-    ${tile(_t('IIR slots {a} / {b}', { a: esc(A.name), b: esc(B.name) }), `${iirUse(p, A)} / ${iirUse(p, B)} ${_t('of')} ${mx(t.a)}`)}
+    ${tile(_t('IIR slots'), `${iirUse(p, A)} / ${iirUse(p, B)} <small>${_t('of')} ${mx(t.a)}</small>`)}
     <div class="tbtn"><button class="sm" data-xa="link" data-xk="${t.a}" data-xi="${t.lp}" data-xpk="${t.b}" data-xpi="${t.hp}" ${isXO(a.type) && isXO(b.type) ? '' : 'disabled'}>⛓ ${cpl ? _t('Separate') : _t('Couple again')}</button>
       <button class="sm" data-xa="xsum" data-xt="${ti}" title="${_t('Show only these two ways and their sum in the graph – click again to go back')}">${_t('Check sum')}</button></div></div>`;
 }
@@ -7478,7 +7496,7 @@ Object.assign(I18N_DE, {
   'Input · 1 × 4500 taps': 'Eingang · 1 × 4500 Taps', 'one FIR before the IIR crossover': 'ein FIR vor der IIR-Weiche', 'This amp does not report it': 'Dieser Amp meldet das nicht',
   'Input': 'Eingang', 'before all ways · {n} taps': 'vor allen Wegen · {n} Taps', 'crossover phase': 'Weichen-Phase', '{n} master-EQ bands': '{n} Master-EQ-Bänder', 'nothing yet': 'noch nichts',
   'set in the master EQ': 'im Master-EQ festlegen', 'no file loaded': 'keine Datei geladen', 'Preset {n}: {m}': 'Preset {n}: {m}',
-  'applies to preset {n}': 'gilt für Preset {n}', 'LATENCY': 'LATENZ', 'From amp': 'Aus Amp', 'Latency of preset {n}': 'Latenz von Preset {n}'
+  'applies to preset {n}': 'gilt für Preset {n}', 'LATENCY': 'LATENZ', 'IIR slots': 'IIR-Plätze', 'From amp': 'Aus Amp', 'Latency of preset {n}': 'Latenz von Preset {n}'
 });
 Object.assign(I18N_EN, { 'IN_FIR_NOTE': 'Computed from the phase of the IIR crossover (the sum of the ways becomes linear-phase) and the master-EQ bands set to FIR there. 4500 taps resolve down to about 21 Hz. Latency around 24 ms.' });
 

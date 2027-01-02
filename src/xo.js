@@ -194,12 +194,12 @@ function xoTilesHTML(p, M, ti) { // values of the selected transition
   const mx = k => (S.refs[p.index] && S.refs[p.index].ch[p.channels[k].group] ? S.refs[p.index].ch[p.channels[k].group].bqs.length : 15);
   const gap = Math.abs(st.oct) < 0.02 ? _t('symmetric') : st.oct > 0 ? _t('gap {o} oct', { o: show(st.oct, 2) }) : _t('overlap {o} oct', { o: show(-st.oct, 2) });
   const sum = st.sum - st.lvl, ph = Math.abs(st.ph);
-  const tile = (lab, val, cls) => `<div class="tile"><small>${lab}</small><b class="mono ${cls || ''}">${val}</b></div>`;
+  const tile = (lab, val, cls) => `<div class="tile" title="${lab}"><small>${lab}</small><b class="mono ${cls || ''}">${val}</b></div>`;
   return `<div class="tiles"><div class="tlab">${esc(A.name)} ↔ ${esc(B.name)}</div>
     ${tile(_t('Distance'), gap, Math.abs(st.oct) < 0.02 ? '' : 'hint')}
     ${tile(_t('Sum at the transition'), (sum >= 0 ? '+' : '−') + show(Math.abs(sum), 1) + ' dB', Math.abs(sum) > 3 ? 'warn' : Math.abs(sum) > 1.5 ? 'hint' : 'ok')}
     ${tile(_t('Phase difference at fc'), show(st.ph, 0) + '°', ph > 60 ? 'warn' : ph > 30 ? 'hint' : 'ok')}
-    ${tile(_t('IIR slots {a} / {b}', { a: esc(A.name), b: esc(B.name) }), `${iirUse(p, A)} / ${iirUse(p, B)} ${_t('of')} ${mx(t.a)}`)}
+    ${tile(_t('IIR slots'), `${iirUse(p, A)} / ${iirUse(p, B)} <small>${_t('of')} ${mx(t.a)}</small>`)}
     <div class="tbtn"><button class="sm" data-xa="link" data-xk="${t.a}" data-xi="${t.lp}" data-xpk="${t.b}" data-xpi="${t.hp}" ${isXO(a.type) && isXO(b.type) ? '' : 'disabled'}>⛓ ${cpl ? _t('Separate') : _t('Couple again')}</button>
       <button class="sm" data-xa="xsum" data-xt="${ti}" title="${_t('Show only these two ways and their sum in the graph – click again to go back')}">${_t('Check sum')}</button></div></div>`;
 }

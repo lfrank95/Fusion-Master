@@ -101,7 +101,7 @@ Object.assign(I18N_DE, {
   'Input · 1 × 4500 taps': 'Eingang · 1 × 4500 Taps', 'one FIR before the IIR crossover': 'ein FIR vor der IIR-Weiche', 'This amp does not report it': 'Dieser Amp meldet das nicht',
   'Input': 'Eingang', 'before all ways · {n} taps': 'vor allen Wegen · {n} Taps', 'crossover phase': 'Weichen-Phase', '{n} master-EQ bands': '{n} Master-EQ-Bänder', 'nothing yet': 'noch nichts',
   'set in the master EQ': 'im Master-EQ festlegen', 'no file loaded': 'keine Datei geladen', 'Preset {n}: {m}': 'Preset {n}: {m}',
-  'applies to preset {n}': 'gilt für Preset {n}', 'LATENCY': 'LATENZ', 'From amp': 'Aus Amp', 'Latency of preset {n}': 'Latenz von Preset {n}'
+  'applies to preset {n}': 'gilt für Preset {n}', 'LATENCY': 'LATENZ', 'IIR slots': 'IIR-Plätze', 'From amp': 'Aus Amp', 'Latency of preset {n}': 'Latenz von Preset {n}'
 });
 Object.assign(I18N_EN, { 'IN_FIR_NOTE': 'Computed from the phase of the IIR crossover (the sum of the ways becomes linear-phase) and the master-EQ bands set to FIR there. 4500 taps resolve down to about 21 Hz. Latency around 24 ms.' });
 
