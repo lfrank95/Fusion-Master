@@ -7,5 +7,14 @@
     "roles": ["Subwoofer", "Woofer", "Tweeter"],
     "drivers": ["2x 8\" side subwoofer", "2x 6\" alumina-ceramic woofer", "1\" alumina-ceramic dome tweeter"],
     "note": "Active, cardioid, 3-way (1x100 W + 2x250 W). Hypex DSP3-213 with 9-band EQ and the 30-band AsciLab firmware. Modes: minimum / linear phase."
+  },
+  {
+    "brand": "AsciLab",
+    "model": "Custom (DIY)",
+    "fw": "AsciLab 30-band firmware",
+    "ways": 3,
+    "roles": ["Woofer", "Midrange", "Tweeter"],
+    "drivers": [],
+    "note": "For a DIY/custom speaker running the AsciLab custom firmware (30 input filters, bands 10-30). The crossover is your own design - assign ways and drivers to suit your build."
   }
 ]
