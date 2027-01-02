@@ -40,7 +40,7 @@ function firViewHTML(p) {
       <div class="flgs">${I.map(k => `<span class="flg"><i style="background:${CH_COL[k % 6]}"></i>${esc(p.channels[k].name)}</span>`).join('')}<span class="flg"><i class="dash red"></i>${_t('threshold')}</span></div>
       <canvas id="firPr" height="250" aria-label="${_t('Pre-ringing per frequency')}"></canvas><p class="muted">${_t('comes from windowing and phase EQ together · selected output bold')}</p></section>
     <section class="fpane"><div class="fvh"><b>${_t('Windows compared')}</b><span class="muted">${_t('weighting across the 1500 taps')}</span></div>
-      <div class="flgs">${firWinGroups(p).map(g => `<span class="flg">${g.ks.map(k => `<i style="background:${CH_COL[k % 6]}"></i>`).join('')}${esc(g.label)} · ${g.ks.length === I.length && I.length > 1 ? _t('all outputs') : g.ks.map(k => esc(p.channels[k].name)).join(', ')}</span>`).join('')}</div>
+      <div class="flgs">${firWinGroups(p).length ? '' : `<span class="flg muted">${_t('no generated FIR')}</span>`}${firWinGroups(p).map(g => `<span class="flg">${g.ks.map(k => `<i style="background:${CH_COL[k % 6]}"></i>`).join('')}${esc(g.label)} · ${g.ks.length === I.length && I.length > 1 ? _t('all outputs') : g.ks.map(k => esc(p.channels[k].name)).join(', ')}</span>`).join('')}</div>
       <canvas id="firWin" height="250" aria-label="${_t('Windows compared')}"></canvas>
       <p class="muted">${_t('Wide window (Tukey): steeper, more pre-ringing. Narrow window (Kaiser, Blackman): softer, less pre-ringing.')}</p></section></div>
   ${firImpHTML(p)}`;
@@ -57,24 +57,36 @@ function firImpHTML(p) { const m = S.view.fimp === 'lin' ? 'lin' : 'db', sum = !
     <canvas id="firImp" height="280" aria-label="${_t('Impulse')}"></canvas>
     <p class="muted" id="firImpInfo"></p></section>`; }
 const impCache = {};
-function firImpData(p) { // per way: impulse and envelope on a common time axis
-  const key = JSON.stringify([p.channels, p.apptype, p.gdelay, S.fs, Object.keys(S.firData).length]); if (impCache.key === key) return impCache.d;
-  const fr = linFreqs(), N = LIN.N, ref = Math.min(...p.channels.map(ch => chLatency(p, ch)));
+function firImpData(p) { // per way: impulse and envelope, computed in the time domain so nothing wraps around
+  const key = JSON.stringify([p.channels, p.apptype, p.gdelay, p.eq, p.infir && p.infir.key, S.fs, Object.keys(S.firData).length]); if (impCache.key === key) return impCache.d;
+  const L = 65536, N = 2 * L, fs = S.fs, I = wayIdx(p);
   const lp = f => { const u = f / 20000, q = c => { const r = 1 - u * u, i = c * u, d = r * r + i * i; return [r / d, -i / d]; }, a = q(0.7654), b = q(1.8478); return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; }; // causal 4th-order Butterworth at 20 kHz: hides what nobody hears without adding pre-ringing of its own
-  const ir = spec => { const re = new Float64Array(N), im = new Float64Array(N), ar = new Float64Array(N), ai = new Float64Array(N);
-    for (let k = 0; k <= N / 2; k++) { const w = lp(fr[k]), a = spec[k][0] * w[0] - spec[k][1] * w[1], b = spec[k][0] * w[1] + spec[k][1] * w[0]; re[k] = a; im[k] = b; if (k > 0 && k < N / 2) { re[N - k] = a; im[N - k] = -b; ar[k] = 2 * a; ai[k] = 2 * b; } }
-    im[0] = 0; im[N / 2] = 0; ar[0] = re[0]; ar[N / 2] = re[N / 2]; fft(re, im, true); fft(ar, ai, true); // analytic signal → envelope
-    const env = new Float64Array(N); for (let n = 0; n < N; n++) env[n] = Math.hypot(ar[n], ai[n]); return { h: re, env }; };
-  const I = wayIdx(p), W = {}, specs = {}; I.forEach(k => { specs[k] = elecResp(p, { ...p.channels[k], mute: false }, fr, ref, 0); W[k] = ir(specs[k]); });
-  const sumS = fr.map((_, i) => I.reduce((a, k) => [a[0] + specs[k][i][0], a[1] + specs[k][i][1]], [0, 0])), Sum = ir(sumS);
-  impCache.key = key; return impCache.d = { W, Sum, N, I }; }
+  const inf = inFirOn(p) ? S.firData[p.infir.key] : null; let infS = null;
+  if (inf && inf.length) { const re = new Float64Array(N), im = new Float64Array(N); inf.forEach((v, n) => { re[n] = v; }); fft(re, im, false); infS = [re, im]; }
+  const way = ch => { // unit impulse through delay, FIR, biquads and gain, as the amp runs it
+    const y = new Float64Array(L), d0 = Math.max(0, Math.round((p.gdelay + ch.delay) * 1e-6 * fs)), fc = firCoefs(p, ch);
+    if (fc && fc.c.length) fc.c.forEach((v, n) => { if (d0 + n < L) y[d0 + n] = v; }); else if (d0 < L) y[d0] = 1;
+    const ds = effBq(ch).filter(b => b.enabled && !linActive(p, ch, b)).map(b => b.known ? DSP.design(b, fs) : { b: b.raw.b.map(x => x / Math.pow(10, b.rawG / 20)), a: b.raw.a }).concat(eqDesigns(p));
+    for (const d of ds) { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; const [b0, b1, b2] = d.b, [a1, a2] = d.a;
+      for (let n = 0; n < L; n++) { const x = y[n], v = b0 * x + b1 * x1 + b2 * x2 + a1 * y1 + a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = v; y[n] = v; } }
+    const G = Math.pow(10, ch.gain / 20) * (ch.invert ? -1 : 1); for (let n = 0; n < L; n++) y[n] *= G; return y; };
+  const finish = y => { const re = new Float64Array(N), im = new Float64Array(N); re.set(y); fft(re, im, false);
+    if (infS) for (let k = 0; k < N; k++) { const a = re[k], b = im[k]; re[k] = a * infS[0][k] - b * infS[1][k]; im[k] = a * infS[1][k] + b * infS[0][k]; }
+    const hr = new Float64Array(N), hi = new Float64Array(N), ar = new Float64Array(N), ai = new Float64Array(N);
+    for (let k = 0; k <= N / 2; k++) { const w = lp(k * fs / N), a = re[k] * w[0] - im[k] * w[1], b = re[k] * w[1] + im[k] * w[0];
+      hr[k] = a; hi[k] = b; if (k > 0 && k < N / 2) { hr[N - k] = a; hi[N - k] = -b; ar[k] = 2 * a; ai[k] = 2 * b; } else { ar[k] = a; ai[k] = b; } }
+    fft(hr, hi, true); fft(ar, ai, true); const env = new Float64Array(N); for (let n = 0; n < N; n++) env[n] = Math.hypot(ar[n], ai[n]); return { h: hr, env }; };
+  const W = {}, raw = {}; I.forEach(k => { raw[k] = way(p.channels[k]); W[k] = finish(raw[k]); });
+  const sum = new Float64Array(L); I.forEach(k => { for (let n = 0; n < L; n++) sum[n] += raw[k][n]; });
+  impCache.key = key; return impCache.d = { W, Sum: finish(sum), N, I }; }
 function firImpDraw(p) {
   const c = fcv('firImp'); if (!c) return; const { x, w, h } = c, D = firImpData(p), db = S.view.fimp !== 'lin', sum = !!S.view.fimpSum;
   const R = sum ? D.Sum : D.W[S.ci] || D.W[D.I[0]]; if (!R) return;
   const M = D.N, at = (a, n) => a[((n % M) + M) % M]; // the impulse is circular: what comes before sample 0 sits at the end
   let P = 0, pm = 0; for (let n = 0; n < M; n++) if (Math.abs(R.h[n]) > pm) { pm = Math.abs(R.h[n]); P = n; } if (P > M / 2) P -= M;
   const pk = r => { if (!r.pk) { let a = 0, b = 0; for (let n = 0; n < M; n++) { a = Math.max(a, Math.abs(r.h[n])); b = Math.max(b, r.env[n]); } r.pk = [a || 1, b || 1]; } return r.pk; }; // each curve against its own peak
-  const t0 = -9, t1 = 5, L = 48, Rr = 12, T = 10, B = 24, n0 = P + Math.round(t0 / 1000 * S.fs), n1 = P + Math.round(t1 / 1000 * S.fs);
+  let first = P; { const lim = pk(R)[1] * 0.001; for (let n = P - Math.round(0.02 * S.fs); n < P; n++) if (at(R.env, n) > lim) { first = n; break; } } // as far back as the reference stays above −60 dB, 9 … 20 ms
+  const t0 = -Math.min(20, Math.max(9, Math.ceil((P - first) / S.fs * 1000 + 0.5))), t1 = t0 < -12 ? 8 : 5, L = 48, Rr = 12, T = 10, B = 24, n0 = P + Math.round(t0 / 1000 * S.fs), n1 = P + Math.round(t1 / 1000 * S.fs);
   const tx = n => L + (w - L - Rr) * (n - n0) / (n1 - n0), FL = -80, MONO = '10px ui-monospace, Consolas, monospace';
   const ty = db ? v => T + (h - T - B) * Math.min(1, -v / -FL) : v => T + (h - T - B) * (0.5 - v * 0.47);
   // pre-ringing area
@@ -85,27 +97,31 @@ function firImpDraw(p) {
   if (db) for (let v = 0; v >= FL; v -= 20) { const y = Math.round(ty(v)) + .5; x.strokeStyle = v === 0 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - Rr, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(v + ' dB', L - 4, y); }
   else { [1, 0.5, 0, -0.5, -1].forEach(v => { const y = Math.round(ty(v)) + .5; x.strokeStyle = v === 0 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - Rr, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(show(v, 1), L - 4, y); }); }
   x.textAlign = 'center'; x.textBaseline = 'top';
-  for (let ms = t0; ms <= t1; ms++) { const X = Math.round(tx(P + ms / 1000 * S.fs)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = ms === t0 ? 'left' : ms === t1 ? 'right' : 'center'; x.fillText(ms + ' ms', X, h - B + 6); }
+  for (let ms = t0, st = t1 - t0 > 16 ? 2 : 1; ms <= t1; ms += (ms % st && st > 1 ? 1 : st)) { if (st > 1 && ms % 2) continue; const X = Math.round(tx(P + ms / 1000 * S.fs)) + .5; x.strokeStyle = ms === 0 ? '#3d4855' : '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = ms === t0 ? 'left' : ms === t1 ? 'right' : 'center'; x.fillText(ms + ' ms', X, h - B + 6); }
   const plot = (r, col, lw, dash) => { x.save(); x.beginPath(); x.rect(L, T, w - L - Rr, h - T - B); x.clip(); x.strokeStyle = col; x.lineWidth = lw; x.setLineDash(dash || []); x.beginPath();
     for (let n = n0; n <= n1; n++) { const v = db ? 20 * Math.log10(Math.max(1e-9, at(r.env, n) / pk(r)[1])) : at(r.h, n) / pk(r)[0], X = tx(n), Y = ty(v); n === n0 ? x.moveTo(X, Y) : x.lineTo(X, Y); } x.stroke(); x.restore(); };
   D.I.forEach(k => { if (k !== S.ci || sum) plot(D.W[k], CH_COL[k % 6] + (sum ? '70' : '90'), 1.1); });
   if (!sum) plot(D.W[S.ci], CH_COL[S.ci % 6], 1.8); else plot(D.Sum, '#e9edf1', 1.8, [5, 3]);
   // audibility: pre-masking. A loud onset hides what comes shortly before it; the further before, the quieter it must be.
   // Rough model after Zwicker & Fastl (premasking, about 20 ms long), counted from the start of the main pulse, level against its peak.
-  const MS = Math.round(0.009 * S.fs), prTh = ms => Math.max(-60, -10 - 35 * Math.log10(1 + ms));
+  const MS = Math.round(0.02 * S.fs), prTh = ms => Math.max(-60, -10 - 35 * Math.log10(1 + ms));
   const mask = r => { if (r.mk) return r.mk; let Pp = 0, a = 0; for (let n = 0; n < M; n++) if (Math.abs(r.h[n]) > a) { a = Math.abs(r.h[n]); Pp = n; } if (Pp > M / 2) Pp -= M;
     const e1 = pk(r)[1]; let zc = Pp; while (zc > Pp - MS && at(r.env, zc - 1) >= e1 * 0.1) zc--; // main pulse: the stretch around the peak that stays within −20 dB
-    let mg = 99, mn = null; for (let n = Pp - MS; n < zc; n++) { const e = 20 * Math.log10(Math.max(1e-9, at(r.env, n) / e1)), m = prTh((zc - n) / S.fs * 1000) - e; if (m < mg) { mg = m; mn = n; } }
-    return r.mk = { P: Pp, zc, mg, mn }; };
-  const K = mask(R), dz = K.zc - K.P + P; // reference onset on the drawing's time axis
+    // what frequency the pre-echo has: the ear's time resolution follows its filter bandwidth (ERB), so a low pre-echo may run longer before it is heard
+    const NF = 4096, re = new Float64Array(NF), im = new Float64Array(NF), a0 = Math.max(Pp - MS, zc - NF); for (let n = a0; n < zc; n++) re[n - a0] = at(r.h, n) * (0.5 - 0.5 * Math.cos(Math.PI * 2 * (n - a0 + 0.5) / (zc - a0 + 1)));
+    fft(re, im, false); let sw = 0, sl = 0; for (let k = 1; k < NF / 2; k++) { const f = k * S.fs / NF; if (f < 20 || f > 20000) continue; const pw = re[k] * re[k] + im[k] * im[k]; sw += pw; sl += pw * Math.log(f); }
+    const fc = sw > 0 ? Math.exp(sl / sw) : 1000, erb = f => 24.7 * (4.37 * f / 1000 + 1), sc = Math.max(1, erb(1000) / erb(fc));
+    let mg = 99, mn = null; for (let n = Pp - MS; n < zc; n++) { const e = 20 * Math.log10(Math.max(1e-9, at(r.env, n) / e1)), m = prTh((zc - n) / S.fs * 1000 / sc) - e; if (m < mg) { mg = m; mn = n; } }
+    return r.mk = { P: Pp, zc, mg, mn, fc, sc }; };
+  const K = mask(R), dz = K.zc - K.P + P, SC = K.sc; // reference onset on the drawing's time axis
   if (db) { x.save(); x.beginPath(); x.rect(L, T, w - L - Rr, h - T - B); x.clip();
     // red where the reference curve rises above the pre-masking line
-    x.fillStyle = 'rgba(240,106,90,.35)'; for (let n = n0; n < dz; n++) { const e = 20 * Math.log10(Math.max(1e-9, at(R.env, n) / pk(R)[1])), t = prTh((dz - n) / S.fs * 1000); if (e > t) { const X = tx(n); x.fillRect(X, ty(e), Math.max(1, tx(n + 1) - X), ty(t) - ty(e)); } }
-    x.beginPath(); for (let n = n0, f = true; n <= dz; n++) { const X = tx(n), Y = ty(prTh((dz - n) / S.fs * 1000)); f ? x.moveTo(X, Y) : x.lineTo(X, Y); f = false; }
+    x.fillStyle = 'rgba(240,106,90,.35)'; for (let n = n0; n < dz; n++) { const e = 20 * Math.log10(Math.max(1e-9, at(R.env, n) / pk(R)[1])), t = prTh((dz - n) / S.fs * 1000 / SC); if (e > t) { const X = tx(n); x.fillRect(X, ty(e), Math.max(1, tx(n + 1) - X), ty(t) - ty(e)); } }
+    x.beginPath(); for (let n = n0, f = true; n <= dz; n++) { const X = tx(n), Y = ty(prTh((dz - n) / S.fs * 1000 / SC)); f ? x.moveTo(X, Y) : x.lineTo(X, Y); f = false; }
     x.strokeStyle = '#f07a6a'; x.setLineDash([5, 3]); x.lineWidth = 1.4; x.stroke(); x.setLineDash([2, 3]); x.lineWidth = 1; x.beginPath(); x.moveTo(Math.round(tx(dz)) + .5, T); x.lineTo(Math.round(tx(dz)) + .5, h - B); x.stroke(); x.restore();
     x.font = MONO; x.fillStyle = '#f07a6a'; x.textAlign = 'right'; x.textBaseline = 'bottom'; x.fillText(_t('audible above'), tx(dz) - 6, ty(prTh(0.15)) - 4); }
   const rate = mk => mk.mg >= 6 ? ['ok', _t('inaudible')] : mk.mg >= 0 ? ['hint', _t('masked, little reserve')] : ['warn', _t('possibly audible')];
-  const chip = (nm, col, r) => { const mk = mask(r), [c, t] = rate(mk); return `<span class="imv ${c}"><i style="background:${col}"></i>${esc(nm)}: <b>${t}</b> <small>${mk.mg >= 99 ? '' : mk.mg >= 0 ? _t('{d} dB below', { d: show(Math.min(60, mk.mg), 0) }) : _t('{d} dB above at {t} ms', { d: show(-mk.mg, 0), t: show((mk.mn - mk.P) / S.fs * 1000, 1) })}</small></span>`; };
+  const chip = (nm, col, r) => { const mk = mask(r), [c, t] = rate(mk); return `<span class="imv ${c}"><i style="background:${col}"></i>${esc(nm)}: <b>${t}</b> <small>${mk.mg >= 99 ? '' : mk.mg >= 9.5 ? _t('≥ 10 dB below') : mk.mg >= 0 ? _t('{d} dB below', { d: show(mk.mg, 0) }) : _t('{d} dB above at {t} ms', { d: show(-mk.mg, 0), t: show((mk.mn - mk.P) / S.fs * 1000, 1) })}${mk.mg < 99 ? ' · ' + _t('pre-echo around {f} Hz', { f: fShow(roundF(mk.fc)) }) : ''}</small></span>`; };
   const nm = sum ? _t('Sum') : p.channels[S.ci].name, inf = $('#firImpInfo'), hd = $('#firImpT'); if (hd) hd.textContent = _t('whole way (IIR and FIR), 0 ms = peak of {w}', { w: sum ? _t('the sum') : nm });
   if (inf) inf.innerHTML = `<span class="imh">${_t('Pre-echo vs. pre-masking:')}</span>` + D.I.map(k => chip(p.channels[k].name, CH_COL[k % 6], D.W[k])).join('') + chip(_t('Sum'), '#e9edf1', D.Sum)
     + `<span class="muted imn">${_t('Rough model after Zwicker & Fastl: a loud onset masks what comes up to ~20 ms before it, the further before, the quieter. Red dashed = limit for the selected curve, counted from the start of its main pulse.')}</span>`; }
@@ -136,6 +152,7 @@ function firDraw() {
     [0, 0.5, 1].forEach(v => { const y = Math.round(Y(v)) + .5; x.strokeStyle = v === 0 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(L, y); x.lineTo(w - R, y); x.stroke(); x.fillStyle = '#7d8896'; x.fillText(show(v, 1), L - 4, y); });
     x.textAlign = 'center'; x.textBaseline = 'top'; const n = (I2.length && p.channels[I2[0]].fir && p.channels[I2[0]].fir.maxtaps) || 1500;
     [0, 0.25, 0.5, 0.75, 1].forEach(u => { const X = Math.round(L + (w - L - R) * u) + .5; x.strokeStyle = u === 0.5 ? '#2c3540' : '#1c232b'; x.beginPath(); x.moveTo(X, T); x.lineTo(X, h - B); x.stroke(); x.fillStyle = '#7d8896'; x.textAlign = u === 0 ? 'left' : u === 1 ? 'right' : 'center'; x.fillText(u === 0.5 ? _t('centre') : Math.round(n * u), X, h - B + 6); });
+    if (!firWinGroups(p).length) { x.fillStyle = '#7d8896'; x.font = '12px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(_t('FIRs from a file: the windowing is already in the file'), (L + w - R) / 2, (T + h - B) / 2); }
     firWinGroups(p).forEach(g => { x.beginPath();
       for (let i = 0; i <= 300; i++) { const u = Math.abs(i / 150 - 1), v = g.m === 'opt' ? 1 : firWin(u, g.m, g.taper, g.beta), X = L + (w - L - R) * i / 300, Yv = Y(v); i ? x.lineTo(X, Yv) : x.moveTo(X, Yv); }
       x.strokeStyle = g.ks.length > 1 ? '#e9edf1' : CH_COL[g.ks[0] % 6]; x.lineWidth = g.ks.includes(S.ci) ? 2 : 1.3; if (g.m === 'opt') x.setLineDash([4, 3]); x.stroke(); x.setLineDash([]); }); x.lineWidth = 1; } }
@@ -211,9 +228,9 @@ const presetLabel = p => p.name ? `${p.index} · ${p.name}` : 'Preset ' + p.inde
 // ---------- German for this module and the new parts of the crossover views ----------
 Object.assign(I18N_DE, {
   'whole way (IIR and FIR), 0 ms = peak of {w}': 'ganzer Weg (IIR + FIR) · 0 ms = Spitze von {w}', 'the sum': 'der Summe', 'linear': 'linear', 'Envelope in dB: shows even faint pre-ringing': 'Hüllkurve in dB: zeigt auch leises Vorschwingen',
-  'pre-ringing': 'Vorschwingen', 'all outputs': 'alle Ausgänge', 'centre': 'Mitte', 'audibility limit (pre-masking)': 'Hörgrenze (Vorverdeckung)', 'audible above': 'hörbar oberhalb', 'inaudible': 'nicht hörbar', 'masked, little reserve': 'verdeckt, wenig Reserve', 'possibly audible': 'evtl. hörbar',
-  '{d} dB below': '{d} dB darunter', '{d} dB above at {t} ms': '{d} dB darüber bei {t} ms', 'Pre-echo vs. pre-masking:': 'Vorschwingen gegen Vorverdeckung:',
-  'Rough model after Zwicker & Fastl: a loud onset masks what comes up to ~20 ms before it, the further before, the quieter. Red dashed = limit for the selected curve, counted from the start of its main pulse.': 'Grobes Modell nach Zwicker & Fastl: Ein lauter Einsatz verdeckt, was bis etwa 20 ms davor kommt – je weiter davor, desto leiser muss es sein. Rot gestrichelt = Grenze für die gewählte Kurve, gerechnet ab Beginn ihres Hauptimpulses (ab dort durchgehend über −20 dB).', 'Every curve is scaled to its own peak.': 'Jede Kurve ist auf ihre eigene Spitze bezogen.', 'ringing after': 'Nachschwingen',
+  'pre-ringing': 'Vorschwingen', 'FIRs from a file: the windowing is already in the file': 'FIR aus Datei: die Fensterung steckt schon in der Datei', 'no generated FIR': 'kein berechnetes FIR', 'all outputs': 'alle Ausgänge', 'centre': 'Mitte', 'audibility limit (pre-masking)': 'Hörgrenze (Vorverdeckung)', 'audible above': 'hörbar oberhalb', 'inaudible': 'nicht hörbar', 'masked, little reserve': 'verdeckt, wenig Reserve', 'possibly audible': 'evtl. hörbar',
+  '{d} dB below': '{d} dB darunter', '≥ 10 dB below': '≥ 10 dB darunter', '{d} dB above at {t} ms': '{d} dB darüber bei {t} ms', 'Pre-echo vs. pre-masking:': 'Vorschwingen gegen Vorverdeckung:',
+  'Rough model after Zwicker & Fastl: a loud onset masks what comes up to ~20 ms before it, the further before, the quieter. Red dashed = limit for the selected curve, counted from the start of its main pulse.': 'Grobes Modell nach Zwicker & Fastl: Ein lauter Einsatz verdeckt, was bis etwa 20 ms davor kommt – je weiter davor, desto leiser muss es sein. Tiefe Vorwellen dürfen länger sein, weil das Gehör dort zeitlich gröber auflöst (Bandbreite der Hörfilter). Rot gestrichelt = Grenze für die gewählte Kurve, gerechnet ab Beginn ihres Hauptimpulses (ab dort durchgehend über −20 dB).', 'pre-echo around {f} Hz': 'Vorwelle um {f} Hz', 'Every curve is scaled to its own peak.': 'Jede Kurve ist auf ihre eigene Spitze bezogen.', 'ringing after': 'Nachschwingen',
   '{w}: pre-ringing above −40 dB from {t} ms before the peak · strongest pre-wave {d} dB at {u} ms': '{w}: Vorschwingen über −40 dB ab {t} ms vor der Spitze · stärkste Vorwelle (vor der Hauptspitze) {d} dB bei {u} ms',
   '{w}: no pre-ringing above −40 dB': '{w}: kein Vorschwingen über −40 dB',
   'Ways': 'Wege', 'Woofer': 'Tieftöner', 'Midrange': 'Mitteltöner', 'Tweeter': 'Hochtöner', 'Subwoofer': 'Subwoofer', 'Full range': 'Breitbänder', 'no driver named': 'kein Chassis eingetragen',
