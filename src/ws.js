@@ -108,7 +108,7 @@ function wsSame(w, C, idx) { // does the editor preset (with this amp's values) 
 function wsCompareAll(w, C) { if (!S.model) return; const sent = w.sent[serOf(C)] = w.sent[serOf(C)] || {};
   S.model.presets.forEach((p, idx) => { let r = null; const P = C.presets && C.presets[+p.index], hv = wsPHash(wsVariant(w, C, idx));
     if (P && P.fpe && P.fpe.h && P.fpe.h === hv && C.valid && C.valid[+p.index]) { sent[p.index] = hv; return; } // FPE block in the amp says it's the same editor state – no need to re-encode
-    try { r = wsSame(w, C, idx); } catch (e) { r = null; } if (r === true) sent[p.index] = wsPHash(wsVariant(w, C, idx)); else if (r === false) sent[p.index] = 'differs'; else if (r === 'empty') sent[p.index] = 'empty:' + wsPHash(wsVariant(w, C, idx)); }); }
+    try { r = wsSame(w, C, idx); } catch (e) { r = null; } if (r === true && pnDiff(C, p)) r = false; if (r === true) sent[p.index] = wsPHash(wsVariant(w, C, idx)); else if (r === false) sent[p.index] = 'differs'; else if (r === 'empty') sent[p.index] = 'empty:' + wsPHash(wsVariant(w, C, idx)); }); }
 // ---------- Group membership in the amp (FPE data) ----------
 // Every amp carries its speaker's members (serial, role, name). Another browser can rebuild the group from any one of them.
 function wsGroupMeta(w) {
@@ -140,11 +140,11 @@ async function wsAutoRead(C) {
   if (!C.dev) return;
   try { for (const n of [1, 2, 3]) { C.reading = _t('Reading preset {n} of 3 from {a} …', { n, a: ampRole(C) + ' · ' + ampShort(C) }); wsStripRender(); C.busy = true; await ampReadOne(C, n); C.busy = false; } }
   catch (e) { C.busy = false; C.reading = null; toast(`${ampRole(C)}: ${_t('reading presets')} – ${e.message}`, 1); wsStripRender(); return; }
-  C.reading = null; try { wsGroupFromAmp(C); } catch (e) {} const w = wsOf(serOf(C)); if (!w) { wsStripRender(); return; }
+  C.reading = null; try { wsGroupFromAmp(C); } catch (e) {} try { ampModelCheck(C); } catch (e) {} const w = wsOf(serOf(C)); if (!w) { wsStripRender(); return; }
   let note = '', took = false;
   await wsWith(w, async () => {
     let fresh = false;
-    if (!S.model) { let t = wsTemplate(w); if (!t && ampModule(C) === 'FA253' && typeof blankXml === 'function') { try { t = { xml: await blankXml(), name: 'Config.xml' }; } catch (e) {} } // nothing loaded: neutral FA253 layout, the rest comes from the amp
+    if (!S.model) { let t = wsTemplate(w); if (!t && (ampModule(C) === 'FA253' || ampDsp213(C)) && typeof blankXml === 'function') { try { t = { xml: await blankXml(), name: 'Config.xml' }; } catch (e) {} } // nothing loaded: neutral FA253 layout, the rest comes from the amp
       if (!t) { note = _t('no template'); return; } loadXML(t.xml, t.name, true); fresh = true; }
     const lead = !w.userOpened && (fresh || !w.autoDone) && !wsAmps(w).some(M => M !== C && M._imported);
     if (lead) { let n0 = 0;
@@ -185,7 +185,7 @@ function wsEncodeFor(w, C, idx, n) { // ampEncode reads coefficients from the do
   const P = S.model.presets[idx], v = wsVariant(w, C, idx), keep = P.channels.map(ch => [ch.gain, ch.delay]), gd = P.gdelay;
   try { P.channels.forEach((ch, k) => { ch.gain = v.channels[k].gain; ch.delay = v.channels[k].delay; });
     if (C.dly) { const o = 4 + 12 * (n - 1); P.gdelay = Math.round((C.dly[o] | C.dly[o + 1] << 8) * 1e6 / 93750); } // keep the amp's master delay
-    return ampEncode(P);
+    return ampEncode(P, C);
   } finally { P.channels.forEach((ch, k) => { ch.gain = keep[k][0]; ch.delay = keep[k][1]; }); P.gdelay = gd; writeDoc(); }
 }
 async function wsUpload() { // strip button: push the current preset to every amp of this speaker that differs, in parallel
@@ -212,7 +212,9 @@ function wsTabHTML(g) {
 function wsStripRender() {
   const el = $('#ampStrip'); if (!el) return;
   const live = AMPS.filter(C => C.dev);
-  if (!live.length) { el.hidden = true; return; }
+  if (!live.length) { // nothing connected yet: big connect button (browsers only open the device picker on a click)
+    el.hidden = false; const hid = 'hid' in navigator;
+    el.innerHTML = `<div class="aconn">${hid ? `<button class="pri" id="wsAdd">${_t('Connect Fusion amp')}</button><div><b>${_t('Pick your amp in the browser window and click “Connect”.')}</b><br><small>${_t('One amp per click – press “+ Amp” for the next one. Amps you allowed once connect by themselves next time. Close the Hypex Filter Design first.')}</small></div>` : `<b>${_t('WebHID is missing – please use Chrome or Edge')}</b>`}</div>${CONN_ERR.length ? `<div class="cerr"><b>${_t('Connecting failed')}:</b> ${esc(CONN_ERR.map(x => `${x.dev}${x.step ? ' (' + x.step + ')' : ''}: ${x.msg}`).join(' · '))}<br>${esc(CONN_ERR[0].hint)} <button class="sm ghost" id="connCopy">${_t('Copy details')}</button></div>` : ''}`; return; }
   el.hidden = false; wsAssign();
   if (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'checkbox') return; // don't redraw while the user is typing
   const groups = WS.list.map(w => ({ w, a: live.filter(C => w.members.includes(serOf(C))) })).filter(g => g.a.length);
@@ -224,7 +226,7 @@ function wsStripRender() {
   const rows = grp.map(M => { const i = AMPS.indexOf(M), mu = ampEff(M) & 7;
     return `<tr class="${M === C ? 'sel' : ''}"><td><select data-role="${i}" aria-label="${_t('Role')}">${ROLES.map(r => `<option ${r === ampRole(M) ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
       <td><input class="anm" data-aname="${i}" value="${esc(ampNameOf(M))}" placeholder="${esc('…' + serOf(M).slice(-4))}" aria-label="${_t('Name of this amp')}"></td>
-      <td><button class="ghost amb" data-asel="${i}" title="${esc(serOf(M))}${many ? ' · ' + _t('reference amp for “take from amp” and the Amp tab') : ''}"><span class="mono">${esc(ampModule(M))} · ${esc(serOf(M).slice(-4))}</span>${ampTested(M) ? '' : ` <i class="bad" title="${_t('untested model – writing at your own risk')}">⚠</i>`}</button></td>
+      <td><button class="ghost amb" data-asel="${i}" title="${esc(serOf(M))}${many ? ' · ' + _t('reference amp for “take from amp” and the Amp tab') : ''}"><span class="mono">${esc(ampModule(M))} · ${esc(serOf(M).slice(-4))}</span>${true ? `<i class="oemset" data-amset="${i}" title="${_t('Set up this amp: model, outputs, speaker')}">✎</i>` : ''}${M.info && M.info.caps ? `<small class="mono" title="${esc((M.info.dsp || '') + ' · ' + M.info.caps.outs + ' out · FIR ' + M.info.caps.taps.join('/') + ' + ' + M.info.caps.inTaps)}"> fw ${esc(M.info.caps.fw)}</small>` : ''}${ampTested(M) ? '' : ` <i class="bad" title="${_t('untested model – writing at your own risk')}">⚠</i>`}</button></td>
       <td class="mono">P${M.st.preset}${mu ? ` <i class="mb" title="${_t('A way is muted')}">M</i>` : ''}</td>
       <td><input class="n" data-vol="${i}" value="${show(M.st.vol, 1)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Volume')}"> <small>dB</small></td>
       <td><input class="n" data-gd="${i}" value="${show(ampGd(M) / 1000, 3)}" ${wr(M) ? '' : 'disabled'} aria-label="${_t('Master delay')}"> <small>ms</small></td>
@@ -232,7 +234,7 @@ function wsStripRender() {
     + offl.map(s => `<tr class="muted"><td>${esc((metaOf(s).role) || '–')}</td><td colspan="6">…${esc(s.slice(-4))} · ${_t('not connected')}</td></tr>`).join('');
   const allRow = many ? `<tr class="all"><td></td><td colspan="2">${_t('all')} <small class="muted">${_t('(balance stays)')}</small></td><td></td><td><input class="n" data-volall="1" value="${show(grp[0].st.vol, 1)}" ${grp.every(wr) ? '' : 'disabled'} title="${_t('All amps of the group by the same step – the balance stays')}"> <small>dB</small></td><td></td><td></td></tr>` : '';
   // ways: shared by the whole speaker; M/S act on every amp of it
-  const tiles = [0, 1, 2].map(o => {
+  const tiles = [0, 1, 2].slice(0, typeof spkWays === 'function' ? spkWays() : 3).map(o => {
     const k = p ? p.channels.findIndex(ch => +ch.group === o + 1) : -1, ch = k >= 0 ? p.channels[k] : null, G = grp.length ? grp : [C];
     const bit = key => { const n = G.filter(M => ((M[key] || 0) >> o) & 1).length; return n === G.length ? 'on' : n ? 'part' : ''; };
     const um = bit('um'), so = bit('solo'), dim = G.every(M => (ampEff(M) >> o) & 1);
@@ -269,7 +271,7 @@ function wsStripRender() {
       <table class="amem"><thead><tr><th>${_t('Role')}</th><th>${_t('Name')}</th><th>Amp</th><th>${_t('running')}</th><th><i class="lv"></i>${_t('Volume')}</th><th><i class="lv"></i>${_t('Master delay')}</th><th class="smc"><div class="smh"><div>${METER_TICKS.filter(t => t !== -3).map(t => `<s style="left:${metPos(t)}%">${t}</s>`).join('')}</div><span><i class="lv"></i>${_t('Output')}</span></div></th></tr></thead><tbody>${rows}${allRow}</tbody></table>
       <div class="atiles">${tiles}</div>
       ${upRow}
-      ${metaOn() ? `<small class="muted anote" title="${_t('Can be switched in the Amp tab')}">${_t('FPE data is written too (test)')}</small>` : ''}
+      ${metaOn() ? `<small class="muted anote" title="${_t('Can be switched in the Amp tab')}">${_t('FPE data is written too')}</small>` : ''}
     </div></div>`;
 }
 // active preset of the whole speaker: one click switches every amp of the group
@@ -300,9 +302,11 @@ async function wsVolSet(M, v) { if (!M || !M.st) return; return ampWriteStatus((
 function wsBind() {
   const el = $('#ampStrip'); if (!el || el._b) return; el._b = 1;
   el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.asel != null && e.target.closest('[data-amset]')) { const M = AMPS[+e.target.closest('[data-amset]').dataset.amset]; if (M) ampModelAsk(M); return; }
     if (b.dataset.asel != null) { wsSelectAmp(AMPS[+b.dataset.asel]); return; }
     if (b.dataset.wsel != null) { const w = WS.list.find(x => x.id === b.dataset.wsel), a = w ? wsAmps(w) : []; if (a.length) wsSelectAmp(a.includes(AMP) ? AMP : a.sort((x, y) => ROLES.indexOf(ampRole(x)) - ROLES.indexOf(ampRole(y)))[0]); return; }
     if (b.id === 'wsAdd') { ampConnect(true).then(wsSync); return; }
+    if (b.id === 'connCopy') { const t = connDetails(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(_t('Copied – paste it into your message')), () => prompt(_t('Copy details'), t)); return; }
     if (b.id === 'wsCpl') { wsDlgOpen(); return; }
     if (b.id === 'wsCopy') { wsCopyOpen(); return; }
     if (b.id === 'wsUp') { wsUpload(); return; }
@@ -412,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => { wsBind(); wsDlgBind(); });
 function wsFirLib() { const o = {}; if (S.model) S.model.presets.forEach(p => p.channels.forEach(ch => { if (p.apptype === '1' && ch.fir && ch.fir.src === 'gen') { const sp = firSpec(p, ch), k = 'h' + firSig(sp); o[k] = sp; } })); return o; }
 
 // ---------- Speaker model per amp, copying presets between speakers ----------
-const ampModule = C => (C && C.info && C.info.model) || '';
+const ampModule = C => { const i = C && C.info; if (!i) return ''; return ampIsOem(C) && ampMeta(C).ampModel ? `${ampMeta(C).ampModel} (OEM)` : (i.model || ''); };
 const metaOf = ser => ampMetaAll()[ser] || {};
 function wsInfo(w) { // model(s) and amp module(s) of a speaker (remembered ones too, for members that aren't connected)
   const spk = new Set(), mod = new Set(), roles = [];
