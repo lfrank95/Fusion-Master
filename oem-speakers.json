@@ -6,6 +6,6 @@
     "ways": 3,
     "roles": ["Subwoofer", "Woofer", "Tweeter"],
     "drivers": ["2x 8\" side subwoofer", "2x 6\" alumina-ceramic woofer", "1\" alumina-ceramic dome tweeter"],
-    "note": "Aktiv, kardioid, 3 Wege (1x100 W + 2x250 W). Hypex DSP3-213 mit 9-Band-EQ und 30-Band-AsciLab-Firmware. Modi: Minimum-/Linearphase."
+    "note": "Active, cardioid, 3-way (1x100 W + 2x250 W). Hypex DSP3-213 with 9-band EQ and the 30-band AsciLab firmware. Modes: minimum / linear phase."
   }
 ]
